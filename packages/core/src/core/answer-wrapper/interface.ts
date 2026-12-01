@@ -42,12 +42,15 @@ export interface AnswererWrapper {
 	/** 附带请求头 */
 	headers: Record<string, string>;
 	/**
-	 * 是否把题目里的图片以 base64 文本形式拼进题干
+	 * 是否把题目里的图片（公式/图表）以多模态 `image_url` 段附在消息里
 	 *
 	 * 只有 AI 答题这类对话接口才该开启：题目里的图片对普通题库接口没有意义。
 	 * 开启后由宿主注册的图片解析器把图片下载压缩成 `data:image/...;base64,...`，
-	 * 由核心层直接写进最后一条 user 消息的纯文本里 —— 全程不使用多模态
-	 * `content` 数组，任何 OpenAI 兼容网关都能原样接收。
+	 * 核心层把它们作为标准 OpenAI 多模态段追加到 user 消息，并把题干里那段
+	 * 无意义的图片地址换成「［图片N］」占位符。
+	 *
+	 * 注意：纯文本模型（DeepSeek 等）会拒绝 `image_url` 段，此时走
+	 * {@link setPayloadRetryHandler} 的降级重试，去掉图片再发。
 	 */
 	inlineImages?: boolean;
 	/**

@@ -1,4 +1,5 @@
 import { AnswererWrapper, SearchInformation, Result } from './interface';
+import { attachQuestionImages } from './question-images';
 import { request } from '../utils/request';
 import { $ } from '../../utils';
 
@@ -7,26 +8,32 @@ export const AnswerWrapperHandlerConfig = {
 	timeout_seconds: 60
 };
 
-let _sizeErrorRetryHandler: ((error: any, data: any) => Promise<any | undefined>) | undefined;
+/** 载荷重试：体积超限 / 模型不支持多模态时，由宿主改写请求数据重发 */
+let _payloadRetryHandler: ((error: any, data: any) => Promise<any | undefined>) | undefined;
 
-export function setSizeErrorRetryHandler(fn: ((error: any, data: any) => Promise<any | undefined>) | undefined) {
-	_sizeErrorRetryHandler = fn;
+export function setPayloadRetryHandler(fn: ((error: any, data: any) => Promise<any | undefined>) | undefined) {
+	_payloadRetryHandler = fn;
 }
 
-function isSizeError(error: any): boolean {
-	const msg = typeof error === 'string' ? error : error?.message || error?.toString?.() || String(error || '');
-	return /413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(msg);
-}
+/** @deprecated 旧名字，保留兼容；新代码用 {@link setPayloadRetryHandler} */
+export const setSizeErrorRetryHandler = setPayloadRetryHandler;
 
 /**
  * 题目图片解析器：把题目里的图片地址转成 base64 data URL（由宿主注册）
  *
- * 宿主要负责下载 + 压缩，核心层只做「拼进题干」这一步，
+ * 宿主要负责下载 + 压缩，核心层只做「拼进消息」这一步，
  * 这样 core 不依赖 DOM/画布，脚本管理器环境也能跑。
+ *
+ * 返回数组最好与入参**等长**（失败位留 undefined），这样「［图片N］」编号
+ * 才能和题干位置严格对应；只返回成功项也兼容，按顺序尽力配对。
  */
-let _questionImageResolver: ((urls: string[]) => Promise<string[]>) | undefined;
+let _questionImageResolver:
+	| ((urls: string[]) => Promise<(string | null | undefined)[]>)
+	| undefined;
 
-export function setQuestionImageResolver(fn: ((urls: string[]) => Promise<string[]>) | undefined) {
+export function setQuestionImageResolver(
+	fn: ((urls: string[]) => Promise<(string | null | undefined)[]>) | undefined
+) {
 	_questionImageResolver = fn;
 }
 
@@ -53,53 +60,20 @@ function emitAnswerProgress(event: AnswerProgressEvent) {
 }
 
 /**
- * 去掉题干里被 `optimizationElementWithImage` 换进去的图片地址
+ * 重试载荷的判定：体积超限，或模型不吃多模态
  *
- * 只删我们自己注入的那几条（精确匹配），避免误伤题目正文里的链接。
+ * 后者在默认模型（DeepSeek）上很典型：`image_url` 段会被服务端当成非法结构拒绝
+ * （`invalid type: sequence, expected a string`），此时去掉图片重发还能答，
+ * 不重发就是整道题失败。
  */
-function stripInjectedImageUrls(text: string, urls: string[]): string {
-	let out = text;
-	for (const url of urls) {
-		if (url && out.includes(url)) out = out.split(url).join('');
+function isRetryablePayloadError(error: any): boolean {
+	const msg = typeof error === 'string' ? error : error?.message || error?.toString?.() || String(error || '');
+	if (/413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(msg)) {
+		return true;
 	}
-	return out;
-}
-
-/**
- * 把题目图片以 base64 文本拼到题干末尾
- *
- * 不用多模态 `content` 数组：各家网关对数组结构支持参差不齐，
- * 一个 400 就让整道题失败。纯文本里带 `data:image/...;base64,...`
- * 是最保守的形式，发不出去至少不会报错。
- */
-function attachInlineImages(requestData: any, originalUrls: string[], dataUrls: string[]): boolean {
-	const messages = requestData?.messages;
-	if (!Array.isArray(messages) || dataUrls.length === 0) return false;
-	let target: any;
-	for (let i = messages.length - 1; i >= 0; i--) {
-		if (messages[i] && messages[i].role === 'user') {
-			target = messages[i];
-			break;
-		}
-	}
-	if (!target) return false;
-
-	const block =
-		`\n\n【题目图片】共 ${dataUrls.length} 张，均为 base64 编码：\n` +
-		dataUrls.map((url, i) => `[图片${i + 1}]\n${url}`).join('\n');
-
-	/** 参考资料里也可能有数组形式的 content，找到第一段文本往里追加 */
-	if (Array.isArray(target.content)) {
-		const textPart = target.content.find((part: any) => part && part.type === 'text' && typeof part.text === 'string');
-		if (textPart) {
-			textPart.text = stripInjectedImageUrls(textPart.text, originalUrls) + block;
-		} else {
-			target.content.unshift({ type: 'text', text: block.trim() });
-		}
-	} else {
-		target.content = stripInjectedImageUrls(String(target.content ?? ''), originalUrls) + block;
-	}
-	return true;
+	return /image_url|image[\s_-]?url|not support.*image|image.*not.*support|vision|multimodal|invalid type: sequence|expected a string/i.test(
+		msg
+	);
 }
 
 /**
@@ -236,26 +210,49 @@ export async function defaultAnswerWrapperHandler(
 				}
 
 				/**
-				 * 题目里带图片时，把图片的 base64 拼进题干
+				 * 题目里带图片（公式/图表）时，以多模态 `image_url` 段附加到消息里
+				 *
+				 * 默认上限 30 张：题干 1 张 + 四个选项各 1 张只是最小值，组合题、材料题
+				 * 一题就能带七八张，旧上限会把后半截图直接丢掉，模型就缺信息可选。
+				 * 宿主要有自己的节奏（比如整卷重做按设置放宽/收紧），用 `imagesLimit` 覆盖。
+				 * 请求体超限时 `isRetryablePayloadError` 还会兜一次，不会因此整题失败。
 				 *
 				 * 输出预算不设：不写 max_tokens，交给服务端按模型默认上限处理。
 				 */
+				const imageLimit = Math.max(1, Number((env as any)?.imagesLimit) || 30);
 				const sourceImages: string[] = Array.isArray(env?.images)
-					? (env.images as any[]).filter((u) => typeof u === 'string' && u).slice(0, 4)
+					? ((env.images as any[]).filter((u) => typeof u === 'string' && u).slice(0, imageLimit) as string[])
 					: [];
-				let imagesAttached = false;
-				if (wrapper.inlineImages === true && sourceImages.length > 0 && Array.isArray(requestData?.messages)) {
+				/**
+				 * 宿主已经把这题的多张图合成了一张「题目卡片」
+				 *
+				 * 此时 `env.images` 里的原图地址仍然要传进来 —— 它们只用来把题干里的裸 URL
+				 * 抹成占位符；真正附加给模型的只有这一张卡片。
+				 */
+				const questionCard =
+					typeof (env as any)?.questionCard === 'string' ? String((env as any).questionCard) : '';
+				let imagesAttached = 0;
+				if (
+					wrapper.inlineImages === true &&
+					Array.isArray(requestData?.messages) &&
+					(questionCard || sourceImages.length > 0)
+				) {
 					try {
-						const resolved = _questionImageResolver ? await _questionImageResolver(sourceImages) : sourceImages;
-						if (resolved && resolved.length) {
-							imagesAttached = attachInlineImages(requestData, sourceImages, resolved);
+						if (questionCard) {
+							imagesAttached = attachQuestionImages(requestData, sourceImages, [questionCard], {
+								flatPlaceholders: true,
+								note: '（本题图片较多，已把题干、选项和图片按卷面顺序合并成一张整题截图，见上方图片）'
+							});
+						} else {
+							const resolved = _questionImageResolver ? await _questionImageResolver(sourceImages) : sourceImages;
+							imagesAttached = attachQuestionImages(requestData, sourceImages, resolved);
 						}
 					} catch (err) {
-						console.log('题目图片处理失败，按纯文本发送', err);
+						console.log('题目图片处理失败，按纯文字发送', err);
 					}
 				}
-				if (imagesAttached) {
-					console.log(`已把 ${sourceImages.length} 张题目图片以 base64 拼进题干`);
+				if (imagesAttached > 0) {
+					console.log(`已把 ${imagesAttached} 张题目图片以多模态形式附在消息里`);
 				}
 
 				/** 发一次请求，超时返回 undefined */
@@ -321,10 +318,15 @@ export async function defaultAnswerWrapperHandler(
 
 				collect(responseData, requestData);
 			} catch (error) {
-				// 大小错误自动重试（如压缩图片后重发）
-				if (_sizeErrorRetryHandler && isSizeError(error) && url && requestData) {
+				/**
+				 * 载荷问题自动重试：
+				 * - 体积超限 → 宿主压缩后再发；
+				 * - 模型不支持多模态 → 宿主去掉 `image_url` 段，按纯文字再发。
+				 * 重发之前不能把这道题判死，否则「带公式的题」永远是空答案。
+				 */
+				if (_payloadRetryHandler && isRetryablePayloadError(error) && url && requestData) {
 					try {
-						const newData = await _sizeErrorRetryHandler(error, JSON.parse(JSON.stringify(requestData)));
+						const newData = await _payloadRetryHandler(error, JSON.parse(JSON.stringify(requestData)));
 						if (newData) {
 							const retryResponse = await Promise.race([
 								request(url.toString(), {
@@ -372,7 +374,7 @@ export async function defaultAnswerWrapperHandler(
 							}
 						}
 					} catch (retryError) {
-						console.error('大小错误重试失败', retryError);
+						console.error('载荷重试失败（体积/多模态）', retryError);
 					}
 				}
 				console.error(error);

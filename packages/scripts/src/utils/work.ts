@@ -239,11 +239,14 @@ export function optimizationElementWithImage(root: HTMLElement, clone_node: bool
  *
  * 题干提取走的是 `innerText`，图片在文字里只是一段 URL；那串地址对模型毫无意义。
  * 这里只负责「有哪些图」，下载、压缩、转 base64 交给宿主注册的解析器
- * （见 `setQuestionImageResolver`），最后以纯文本形式拼回题干。
+ * （见 `setQuestionImageResolver`），最后由核心层以多模态 `image_url` 段附在消息里。
+ *
+ * 默认收 6 张：题干 1 张 + 四个选项各 1 张才是完整的一题，收 4 张会丢掉最后一个
+ * 选项的图，模型等于少一个选项可选。
  *
  * 过滤掉小图标：选项前的对勾、装饰性 png 既占 token 又干扰模型。
  */
-export function collectQuestionImages(elements: (HTMLElement | undefined | null)[], limit = 4): string[] {
+export function collectQuestionImages(elements: (HTMLElement | undefined | null)[], limit = 6): string[] {
 	const urls: string[] = [];
 	for (const el of elements) {
 		if (!el) continue;
