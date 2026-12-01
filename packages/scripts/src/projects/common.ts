@@ -7,8 +7,9 @@ import {
 	$,
 	WorkUploadType,
 	AnswerWrapperHandlerConfig,
-	setSizeErrorRetryHandler,
+	setPayloadRetryHandler,
 	setQuestionImageResolver,
+	stripQuestionImages,
 	setAnswerProgressListener
 } from '@honghu/core';
 import { $message, h, $gm, $store, Project, Script, $modal, StoreListenerType, $ui, cors } from 'easy-us';
@@ -23,6 +24,21 @@ import { trustedClick } from '../utils/safe-click';
 import { OFFICIAL_SITE, GITHUB_REPO, GITCODE_REPO, GITHUB_ISSUES, GITCODE_ISSUES } from '../utils/links';
 
 const TAB_WORK_RESULTS_KEY = 'common.work-results.results';
+
+/** 整卷重做时「提交给 AI 的卷面」：tab 级存储，关标签页/重启浏览器就没了 */
+const TAB_WORK_AI_PAPER_KEY = 'common.work-results.ai-paper';
+
+interface AiPaperSnapshot {
+	/** 第几轮重做 */
+	round: number;
+	/** 这次发给 AI 的题目数 */
+	count: number;
+	/** 随请求附带的图片张数 */
+	images: number;
+	/** 真正发给模型的整段提示词 */
+	text: string;
+	at: number;
+}
 
 /**
  * AI 的默认接口与模型
@@ -346,6 +362,24 @@ export const CommonProject = Project.create({
 					defaultValue: [] as AnswererWrapper[],
 					/** 走 answer-config-sync 的双向通道，不再参与桌面端的全量配置同步，避免两条通道互相覆盖 */
 					extra: { appConfigSync: false }
+				},
+				/**
+				 * 每次提问附带的题目图片上限
+				 *
+				 * 公式/图表题不发图，模型只能看文字瞎猜；但张数太多会撑爆请求体
+				 * （网关常见 1MB 上限，超了直接 413）。30 张压缩后约 200KB 出头，
+				 * 主流多模态模型都吃得下，所以默认给到 30，觉得慢可以往下调。
+				 */
+				answerImagesLimit: {
+					label: '每次提问附带的题目图片上限（张）',
+					defaultValue: 30,
+					attrs: {
+						type: 'number',
+						min: 1,
+						step: 1,
+						max: 100,
+						title: '单题提问和整卷重做时，随请求附带的题目图片张数上限。发得越多覆盖的题目越全，但请求体也越大。默认 30'
+					}
 				},
 				/**
 				 * 禁用的题库
@@ -1231,6 +1265,17 @@ export const CommonProject = Project.create({
 					defaultValue: true,
 					extra: { appConfigSync: false }
 				},
+				/**
+				 * 多图题合并成一张题目卡片
+				 *
+				 * 一题带好几张图（公式 + 图表 + 每个选项一张）时，分开发图模型容易把图和选项配错；
+				 * 合成一张「题干文字 + 图片 + 选项」的卡片后只有一张图、顺序和卷面一致。
+				 * 单图题不合成（原图更清晰），所以默认开没有代价。
+				 */
+				aiQuestionCard: {
+					defaultValue: true,
+					extra: { appConfigSync: false }
+				},
 				referenceDocs: {
 					defaultValue: [] as ReferenceDoc[],
 					extra: { appConfigSync: false }
@@ -1378,6 +1423,22 @@ export const CommonProject = Project.create({
 						return $store.setTab(TAB_WORK_RESULTS_KEY, data);
 					},
 					/**
+					 * 记下「这一轮提交给 AI 的整卷」
+					 *
+					 * 结果面板上会多一个「AI 卷面」入口，点开能看到模型实际收到的题干、
+					 * 选项、上次答案和图片编号 —— 排查「AI 为什么把对的改错了」全靠它。
+					 * 只写 tab 级存储：这是本次答题现场，关标签页/重启浏览器就该清掉。
+					 */
+					setAiPaper(paper: AiPaperSnapshot | null) {
+						return $store.setTab(TAB_WORK_AI_PAPER_KEY, paper);
+					},
+					getAiPaper(): Promise<AiPaperSnapshot | null> {
+						return $store.getTab(TAB_WORK_AI_PAPER_KEY);
+					},
+					clearAiPaper() {
+						return $store.setTab(TAB_WORK_AI_PAPER_KEY, null);
+					},
+					/**
 					 * 刷新搜索结果状态，清空搜索结果，置顶搜索结果面板
 					 */
 					init(opts?: { questionPositionSyncHandlerType?: keyof typeof state.workResult.questionPositionSyncHandler }) {
@@ -1387,6 +1448,8 @@ export const CommonProject = Project.create({
 						CommonProject.scripts.workResults.methods.refreshState();
 						// 清空搜索结果
 						CommonProject.scripts.workResults.methods.clearResults();
+						// 上一份「AI 卷面」也一起清掉，别把上一张卷子的内容带到这次
+						CommonProject.scripts.workResults.methods.clearAiPaper();
 					},
 					/**
 					 * 创建搜索结果面板
@@ -1408,6 +1471,30 @@ export const CommonProject = Project.create({
 
 						list.onscroll = () => {
 							scrollPercent = list.scrollTop / list.scrollHeight;
+						};
+
+						/**
+						 * 「AI 卷面」入口：重做过一轮之后才有
+						 *
+						 * 把真正发给模型的整段提示词摆出来（题干、选项、上次答案、图片编号），
+						 * 是只读查看，弹窗里可以直接全选复制，方便对照「AI 到底看到了什么」。
+						 */
+						const createAiPaperLink = (paper: AiPaperSnapshot | null) => {
+							if (!paper) return null;
+							const link = h('a', `AI 卷面（第${paper.round}轮）`, (btn) => {
+								btn.style.cursor = 'pointer';
+								btn.onclick = () => {
+									$modal.prompt({
+										width: 820,
+										content: `第 ${paper.round} 轮提交给 AI 的整卷（${paper.count} 题，随请求附图 ${paper.images} 张），可直接全选复制：`,
+										modalInputType: 'textarea',
+										inputDefaultValue: paper.text,
+										onConfirm: () => {}
+									});
+								};
+							});
+							link.title = '查看这一轮真正发给 AI 的题干、选项、上次答案和图片编号';
+							return link;
 						};
 
 						/** 给序号设置样式 */
@@ -1437,6 +1524,8 @@ export const CommonProject = Project.create({
 						const render = debounce(async () => {
 							const results: SimplifyWorkResult[] | undefined =
 								await CommonProject.scripts.workResults.methods.getResults();
+							/** 有整卷重做的卷面才给「AI 卷面」入口 */
+							const aiPaper = (await CommonProject.scripts.workResults.methods.getAiPaper()) || null;
 
 							if (results?.length) {
 								// 如果序号指向的结果为空，则代表已经被清空，则重新让index变成0
@@ -1610,6 +1699,7 @@ export const CommonProject = Project.create({
 											[
 												h('span', `已搜题: ${this.cfg.requestedCount}/${this.cfg.totalQuestionCount}`),
 												h('span', `已答题: ${this.cfg.resolvedCount}/${this.cfg.totalQuestionCount}`),
+												...(aiPaper ? [createAiPaperLink(aiPaper)!] : []),
 												h('a', '提示', (btn) => {
 													btn.style.cursor = 'pointer';
 													btn.onclick = () => {
@@ -1664,6 +1754,8 @@ export const CommonProject = Project.create({
 						this.onConfigChange('requestedCount', render);
 						this.onConfigChange('resolvedCount', render);
 						$store.addChangeListener(TAB_WORK_RESULTS_KEY, render);
+						/** 卷面一写进来就重渲染，入口立刻出现，不用等下一次结果更新 */
+						$store.addChangeListener(TAB_WORK_AI_PAPER_KEY, render);
 
 						return container;
 					}
@@ -2158,6 +2250,7 @@ interface ReferenceDoc {
 
 const AI_SYSTEM_PROMPT =
 	'你是一个答题助手。请严格依据给出的「题目」和「选项」作答，只能从给定选项里选，禁止编造选项，也不允许给出选项之外的内容。\n' +
+	'题目或选项里出现「［图片N］」时，表示该处是一张随消息附上的题目图片，［图片1］即第一张题目图片（参考资料里的图片不计入编号）；必须结合图片里的公式、图表、符号作答。\n' +
 	'输出要求（必须严格遵守；只输出答案本身，不要解释、不要理由、不要标点、不要引号、不要重复题干）：\n' +
 	'1. 单选题(single)：只输出所选项的字母，例如 A；不要输出选项文字。\n' +
 	'2. 多选题(multiple)：只输出所有正确选项的字母，用 # 分隔，例如 A#B#C。\n' +
@@ -2333,6 +2426,16 @@ function compressDataUrl(dataUrl: string, maxSize = 2 * 1024 * 1024, maxDim = 19
 			ctx.fillStyle = '#ffffff';
 			ctx.fillRect(0, 0, w, h);
 			ctx.drawImage(img, 0, 0, w, h);
+			/**
+			 * 公式/线条图先用 PNG：JPEG 的振铃会让下标、分数线糊成一团，
+			 * 视觉模型和 OCR 都容易认错；线条图 PNG 的体积通常也不比 JPEG 大。
+			 * 体积超预算（照片类）再退回 JPEG 逐级降质。
+			 */
+			const png = canvas.toDataURL('image/png');
+			if (png.length <= maxSize * 1.37) {
+				resolve(png);
+				return;
+			}
 			let quality = 0.85;
 			let result = canvas.toDataURL('image/jpeg', quality);
 			while (result.length > maxSize * 1.37 && quality > 0.3) {
@@ -2385,11 +2488,45 @@ async function compressMessagesForRetry(messages: any[]): Promise<any[] | undefi
 	return compressed ? newMessages : undefined;
 }
 
-setSizeErrorRetryHandler(async (_error: any, data: any) => {
+/** 视觉能力提示只弹一次，别每题都糊用户一脸 */
+let visionUnsupportedWarned = false;
+
+function warnVisionUnsupportedOnce() {
+	if (visionUnsupportedWarned) return;
+	visionUnsupportedWarned = true;
+	$message.warn({
+		content:
+			'当前 AI 模型不支持图片输入，公式/图片题已改为纯文字作答（基本靠猜）。建议在「AI 配置」里换成支持图片输入的模型（如 deepseek v4.1 flash、kimi 3.0 等）。',
+		duration: 20
+	});
+}
+
+/**
+ * 载荷重试：体积超限 / 模型不支持多模态时改写请求数据
+ *
+ * 纯文本模型（默认的 DeepSeek）收到 `image_url` 段会直接 400，此时必须把图片段
+ * 摘掉再发一次，否则「带公式的题」整道题都是空的 —— 这正是用户反馈的现象。
+ */
+setPayloadRetryHandler(async (_error: any, data: any) => {
 	if (!data || !Array.isArray(data.messages)) return undefined;
-	const newMessages = await compressMessagesForRetry(data.messages);
-	if (!newMessages) return undefined;
-	return { ...data, messages: newMessages };
+	let changed = false;
+
+	/** 1) 模型不吃多模态：去掉 image_url 段，题干里的「［图片N］」占位保留 */
+	const removed = stripQuestionImages(data.messages);
+	if (removed > 0) {
+		changed = true;
+		console.log(`模型不支持图片输入，已去掉 ${removed} 张题目图片后重试`);
+		warnVisionUnsupportedOnce();
+	}
+
+	/** 2) 体积超限：把内联的 base64 再压小一号 */
+	const shrunk = await compressMessagesForRetry(data.messages);
+	if (shrunk) {
+		data.messages = shrunk;
+		changed = true;
+	}
+
+	return changed ? data : undefined;
 });
 
 /** 题目图片 → data URL 的缓存，避免同一张图（同一节里的重复公式）反复下载压缩 */
@@ -2453,41 +2590,343 @@ function fetchImageAsDataUrl(url: string): Promise<string> {
 	});
 }
 
-/**
- * 把题目里的图片整理成 base64 文本
+/* ------------------------------------------------------------------ *
+ * 多图题合并成一张「题目卡片」
  *
- * 超星这类平台的公式图地址往往要带 cookie / referer，模型侧去下载大概率 403，
+ * 一题带好几张图（题干一张 + 每个选项各一张）时，分开发图模型经常把图和
+ * 选项配错；合成一张「题干文字 + 图片 + 四个选项」的卡片后只有一张图，
+ * 顺序和卷面完全一致。单图题不合成 —— 原图更清晰。
+ * ------------------------------------------------------------------ */
+
+/** 已生成的卡片 data URL：解析器见到它就原样发送，不再按张数降档压缩 */
+const questionCardDataUrls = new Set<string>();
+
+/** 卡片缓存：重做会反复问同一题，别重复绘制 */
+const questionCardCache = new Map<string, string>();
+
+/** 「多图题合并成一张图」开关（默认开） */
+export function aiQuestionCardEnabled(): boolean {
+	try {
+		return (CommonProject.scripts.aiSettings.cfg as any).aiQuestionCard !== false;
+	} catch {
+		return true;
+	}
+}
+
+const CARD_WIDTH = 1100;
+const CARD_PAD = 30;
+const CARD_LINE_HEIGHT = 34;
+const CARD_FONT = '22px -apple-system,"PingFang SC","Microsoft YaHei","Heiti SC",sans-serif';
+const CARD_HEAD_FONT = 'bold 24px -apple-system,"PingFang SC","Microsoft YaHei","Heiti SC",sans-serif';
+const CARD_NOTE_FONT = '17px -apple-system,"PingFang SC","Microsoft YaHei","Heiti SC",sans-serif';
+/** 长图会被模型降采样到长边 1568，排到 5000 以上等于白排 */
+const CARD_MAX_HEIGHT = 5200;
+const CARD_MAX_IMAGE_HEIGHT = 900;
+/** 单张卡片默认体积预算：一张就够，不用跟别的图分额度 */
+const CARD_DEFAULT_MAX_BYTES = 160 * 1024;
+
+type CardOp =
+	| { kind: 'head'; lines: string[] }
+	| { kind: 'text'; lines: string[]; indent: number; note?: boolean }
+	| { kind: 'image'; img: HTMLImageElement; w: number; h: number }
+	| { kind: 'space'; h: number };
+
+function escapeRegExp(text: string): string {
+	return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** 按像素宽换行；英文尽量在空格处断开，中文按字断 */
+function wrapCardText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+	const out: string[] = [];
+	for (const paragraph of String(text || '').split('\n')) {
+		if (!paragraph) {
+			out.push('');
+			continue;
+		}
+		let line = '';
+		for (const ch of paragraph) {
+			const next = line + ch;
+			if (line && ctx.measureText(next).width > maxWidth) {
+				/** 行末是英文单词时回到最近的空格，避免把单词劈成两半 */
+				const cut = line.lastIndexOf(' ');
+				if (cut > line.length * 0.6) {
+					out.push(line.slice(0, cut));
+					line = line.slice(cut + 1) + ch;
+				} else {
+					out.push(line);
+					line = ch;
+				}
+			} else {
+				line = next;
+			}
+		}
+		out.push(line);
+	}
+	return out;
+}
+
+function loadCardImage(dataUrl: string): Promise<HTMLImageElement | undefined> {
+	return new Promise((resolve) => {
+		try {
+			const img = new Image();
+			const timer = setTimeout(() => resolve(undefined), 8000);
+			img.onload = () => {
+				clearTimeout(timer);
+				resolve(img.naturalWidth > 0 ? img : undefined);
+			};
+			img.onerror = () => {
+				clearTimeout(timer);
+				resolve(undefined);
+			};
+			img.src = dataUrl;
+		} catch {
+			resolve(undefined);
+		}
+	});
+}
+
+/** data URL 的字节数粗估（base64 膨胀 4/3） */
+function estimateDataUrlBytes(dataUrl: string): number {
+	const comma = dataUrl.indexOf(',');
+	return Math.round((dataUrl.length - comma - 1) * 0.75);
+}
+
+/**
+ * 把一道题排成一张卡片图
+ *
+ * 文字和图片按**原文顺序**交替绘制 —— 题干里的图片地址本来就是内联在文字里的
+ * （`optimizationElementWithImage` 在每个 img 后插了一段隐藏的地址文本），
+ * 所以只要按地址切分原文，就能在不碰 DOM 的情况下还原「图在哪句话后面」。
+ *
+ * 任何一步失败都返回 undefined，调用方退回「文字 + 分散图片」的老路径。
+ */
+export async function buildQuestionCardImage(params: {
+	title: string;
+	options?: string[];
+	imageUrls: string[];
+	index?: number;
+	typeLabel?: string;
+	maxBytes?: number;
+}): Promise<string | undefined> {
+	if (!aiQuestionCardEnabled()) return undefined;
+	if (typeof document === 'undefined') return undefined;
+	const urls = Array.from(new Set((params.imageUrls || []).filter((url) => typeof url === 'string' && url)));
+	if (urls.length < 2) return undefined;
+
+	const title = String(params.title || '');
+	const options = (params.options || []).map((option) => String(option || ''));
+	const budget = Math.max(
+		60 * 1024,
+		Math.min(Number(params.maxBytes) || CARD_DEFAULT_MAX_BYTES, CARD_DEFAULT_MAX_BYTES)
+	);
+	const cacheKey = `${budget}|${title}|${options.join('\u0001')}|${urls.join('\u0001')}`;
+	const cached = questionCardCache.get(cacheKey);
+	if (cached) return cached;
+
+	try {
+		const dataUrls = await Promise.all(
+			urls.map(async (url) => {
+				if (/^data:image\//i.test(url)) return url;
+				try {
+					return await fetchImageAsDataUrl(url);
+				} catch {
+					return undefined;
+				}
+			})
+		);
+		const loaded = await Promise.all(dataUrls.map((dataUrl) => (dataUrl ? loadCardImage(dataUrl) : undefined)));
+		const urlSet = new Set(urls);
+		const imageByUrl = new Map<string, HTMLImageElement>();
+		urls.forEach((url, i) => {
+			const img = loaded[i];
+			if (img) imageByUrl.set(url, img);
+		});
+
+		const canvas = document.createElement('canvas');
+		const measure = canvas.getContext('2d');
+		if (!measure) return undefined;
+
+		const contentWidth = CARD_WIDTH - CARD_PAD * 2;
+		const ops: CardOp[] = [];
+		const head = `【第 ${params.index ?? 1} 题】${params.typeLabel ? `[${params.typeLabel}]` : ''}`;
+		measure.font = CARD_HEAD_FONT;
+		ops.push({ kind: 'head', lines: wrapCardText(measure, head, contentWidth) });
+		ops.push({ kind: 'space', h: 10 });
+
+		const pushRich = (text: string, indent: number, note?: boolean) => {
+			const parts = String(text || '').split(new RegExp(`(${urls.map(escapeRegExp).join('|')})`, 'g'));
+			measure.font = note ? CARD_NOTE_FONT : CARD_FONT;
+			for (const part of parts) {
+				if (!part) continue;
+				if (urlSet.has(part)) {
+					const img = imageByUrl.get(part);
+					if (!img) {
+						ops.push({ kind: 'text', lines: ['［图片］'], indent, note });
+						continue;
+					}
+					const naturalW = img.naturalWidth || contentWidth;
+					const naturalH = img.naturalHeight || Math.round(contentWidth * 0.6);
+					let w = Math.min(contentWidth - indent, naturalW);
+					let h = naturalH * (w / naturalW);
+					if (h > CARD_MAX_IMAGE_HEIGHT) {
+						w = w * (CARD_MAX_IMAGE_HEIGHT / h);
+						h = CARD_MAX_IMAGE_HEIGHT;
+					}
+					if (w > 0 && h > 0) ops.push({ kind: 'image', img, w, h });
+				} else {
+					for (const line of wrapCardText(measure, part, contentWidth - indent)) {
+						ops.push({ kind: 'text', lines: [line], indent, note });
+					}
+				}
+			}
+		};
+
+		pushRich(title, 0);
+		ops.push({ kind: 'space', h: 8 });
+		options.forEach((option, i) => {
+			pushRich(`${String.fromCharCode(65 + i)}. ${option}`, 18);
+			ops.push({ kind: 'space', h: 4 });
+		});
+		measure.font = CARD_NOTE_FONT;
+		ops.push({ kind: 'space', h: 8 });
+		ops.push({
+			kind: 'text',
+			lines: wrapCardText(measure, '（本题已合并为一张图片，图文顺序与卷面一致）', contentWidth),
+			indent: 0,
+			note: true
+		});
+
+		let totalHeight = CARD_PAD * 2;
+		for (const op of ops) {
+			if (op.kind === 'space') totalHeight += op.h;
+			else if (op.kind === 'image') totalHeight += op.h + 10;
+			else totalHeight += op.lines.length * CARD_LINE_HEIGHT + (op.kind === 'head' ? 4 : 0);
+		}
+		const scale = totalHeight > CARD_MAX_HEIGHT ? CARD_MAX_HEIGHT / totalHeight : 1;
+
+		canvas.width = CARD_WIDTH;
+		canvas.height = Math.max(140, Math.ceil(totalHeight * scale));
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return undefined;
+		ctx.fillStyle = '#ffffff';
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.scale(scale, scale);
+		ctx.textBaseline = 'top';
+
+		let y = CARD_PAD;
+		for (const op of ops) {
+			if (op.kind === 'space') {
+				y += op.h;
+				continue;
+			}
+			if (op.kind === 'image') {
+				ctx.drawImage(op.img, CARD_PAD, y, op.w, op.h);
+				y += op.h + 10;
+				continue;
+			}
+			if (op.kind === 'head') ctx.font = CARD_HEAD_FONT;
+			else ctx.font = op.note ? CARD_NOTE_FONT : CARD_FONT;
+			ctx.fillStyle = op.kind === 'head' ? '#101010' : op.note ? '#6e6e73' : '#1d1d1f';
+			const x = CARD_PAD + (op.kind === 'text' ? op.indent : 0);
+			op.lines.forEach((line, i) => ctx.fillText(line, x, y + i * CARD_LINE_HEIGHT));
+			y += op.lines.length * CARD_LINE_HEIGHT + (op.kind === 'head' ? 4 : 0);
+		}
+
+		/** 体积控制：先降质量，仍超出预算就放弃合成，别把请求体撑爆 */
+		let out = canvas.toDataURL('image/jpeg', 0.86);
+		for (const quality of [0.72, 0.6]) {
+			if (estimateDataUrlBytes(out) <= budget) break;
+			out = canvas.toDataURL('image/jpeg', quality);
+		}
+		if (estimateDataUrlBytes(out) > budget * 1.6) {
+			console.log(`题目卡片压不到预算内（${Math.round(estimateDataUrlBytes(out) / 1024)}KB），改回分图发送`);
+			return undefined;
+		}
+
+		questionCardDataUrls.add(out);
+		if (questionCardCache.size > 24) questionCardCache.clear();
+		questionCardCache.set(cacheKey, out);
+		return out;
+	} catch (err) {
+		console.log('题目卡片生成失败，按原方式发图', err);
+		return undefined;
+	}
+}
+
+/**
+ * 把题目里的图片整理成 data URL
+ *
+ * 超星这类平台的公式图地址往往要带 cookie / UA 白名单，模型侧去下载大概率 403，
  * 所以先在本地取回，再压到 800px / 48KB 以内。
  *
- * 这里压缩不是为了「限制输入长度」，而是因为 base64 是以纯文本内联进题干的，
- * 每 3~4 个字符就是 1 个 token：一张 200KB 的原图 ≈ 7 万 token，4 张就能把
- * 上下文直接撑爆。压到 48KB 后单张约 1.7 万 token，属于能发得出去的范围。
+ * 这里压缩不是为了「限制输入长度」而是为了能发得出去：原图动辄一两百 KB，
+ * 6 张放进一个请求体就是 1MB+，很多网关直接 413。压到 48KB 后单张约 6~10KB。
+ *
+ * 返回值与入参**等长**：失败的位置留 `undefined`，这样核心层才能把「［图片N］」
+ * 编号和题干位置对齐（旧实现只返回成功项，一张失败后面全部错位）。
  * 任何一张失败都只是少一张图，不能让整道题失败。
  */
-async function resolveQuestionImagesInline(urls: string[]): Promise<string[]> {
-	const out: string[] = [];
-	/** 所有图片 base64 字符数之和的上限，超了就丢弃后面的图 */
-	const TOTAL_LIMIT = 200 * 1024;
+async function resolveQuestionImagesInline(urls: string[]): Promise<(string | undefined)[]> {
+	const out: (string | undefined)[] = [];
+	/**
+	 * 按张数自适应降档
+	 *
+	 * 公式图是黑白线条图，600px 宽依然看得清分数线、上下标；
+	 * 但张数一多就得让每张更小一点，否则整卷 20 张按 800px/48KB 压缩会到 1MB+，网关直接 413。
+	 * 档位同时作为缓存 key 的一部分：同一张图在单题模式（大图）和整卷模式（小图）下各存一份，
+	 * 否则整卷命中单题的缓存会拿到大图，反而被总量上限丢掉。
+	 */
+	const tier =
+		urls.length > 12
+			? { perImage: 20 * 1024, maxDim: 620 }
+			: urls.length > 6
+			? { perImage: 32 * 1024, maxDim: 720 }
+			: { perImage: 48 * 1024, maxDim: 800 };
+	/** 所有图片 base64 字符数之和的上限：给足每张的满额，多出来的（下载失败等）自然靠张数控制 */
+	const TOTAL_LIMIT = Math.max(320 * 1024, urls.length * tier.perImage);
 	let total = 0;
 	for (const url of urls) {
 		try {
-			let dataUrl = aiImageCache.get(url);
+			/**
+			 * 已经合成好的题目卡片：按原尺寸原样发送
+			 *
+			 * 卡片是按可读性排版的（1100px 宽），再按张数降到 620px 字就糊了；
+			 * 体积在合并时已经按张数分过预算，这里不能再套用「每张 20KB」的档位。
+			 */
+			if (questionCardDataUrls.has(url)) {
+				out.push(url);
+				continue;
+			}
+			const cacheKey = `${tier.maxDim}|${url}`;
+			let dataUrl = aiImageCache.get(cacheKey);
 			if (!dataUrl) {
 				dataUrl = url.startsWith('data:') ? url : await fetchImageAsDataUrl(url);
-				dataUrl = await compressDataUrl(dataUrl, 48 * 1024, 800);
-				if (aiImageCache.size > 40) aiImageCache.clear();
-				aiImageCache.set(url, dataUrl);
+				/** `perImage` 是 dataUrl 字符预算，压缩器按「原始字节」衡量，除回 base64 的 4/3 膨胀 */
+				dataUrl = await compressDataUrl(dataUrl, Math.round(tier.perImage / 1.37), tier.maxDim);
+				if (aiImageCache.size > 120) aiImageCache.clear();
+				aiImageCache.set(cacheKey, dataUrl);
 			}
-			if (!dataUrl || !/^data:image\//i.test(dataUrl)) continue;
+			if (!dataUrl || !/^data:image\//i.test(dataUrl)) {
+				out.push(undefined);
+				continue;
+			}
 			if (total + dataUrl.length > TOTAL_LIMIT) {
-				console.log('题目图片总量过大，剩余图片不再发送');
-				break;
+				console.log('题目图片总量过大，剩余图片不再发送：' + url);
+				out.push(undefined);
+				continue;
 			}
 			total += dataUrl.length;
 			out.push(dataUrl);
 		} catch (e) {
 			console.log('题目图片读取失败，已跳过：' + url, e);
+			out.push(undefined);
 		}
+	}
+	if (urls.length > 6) {
+		console.log(
+			`题目图片 ${urls.length} 张，按 ${tier.maxDim}px / ${Math.round(tier.perImage / 1024)}KB 档压缩，` +
+				`合计 ${Math.round(total / 1024)}KB`
+		);
 	}
 	return out;
 }
@@ -3051,6 +3490,11 @@ function createAiConfigCard() {
 		aiCfg.aiModel = modelInput.value;
 	};
 	const thinkingInput = h('input', { type: 'checkbox', checked: aiCfg.aiThinking !== false });
+	/** 多图题合并开关：只影响「这一题有几张图」的发送方式，单图题仍是原图 */
+	const questionCardInput = h('input', { type: 'checkbox', checked: aiCfg.aiQuestionCard !== false });
+	questionCardInput.onchange = () => {
+		aiCfg.aiQuestionCard = questionCardInput.checked;
+	};
 	/**
 	 * 开关一变就写进「已启用」的那份 wrapper
 	 *
@@ -3207,6 +3651,11 @@ function createAiConfigCard() {
 			thinkingInput,
 			h('span', {}, '开启思考模式'),
 			h('span', { className: 'ai-cfg-check-hint' }, '（更准确，每题多等十几秒）')
+		]),
+		h('label', { className: 'ai-cfg-check' }, [
+			questionCardInput,
+			h('span', {}, '多图题合并成一张图'),
+			h('span', { className: 'ai-cfg-check-hint' }, '（一题 ≥2 张图时，把题干文字和图片排成一张卡片再发给 AI）')
 		]),
 		h('div', { className: 'ai-cfg-btn-row' }, [enableBtn, disableBtn, testBtn]),
 		statusEl,

@@ -19,7 +19,7 @@ import { $modal, h, $store, MessageElement, Project, Script, $el, $gm, $$el, $ui
 // 超星繁体字库随脚本打包，不再从 CDN 拉取
 import cxFontTableRaw from '../resources/font/table.json?raw';
 
-import { CommonProject } from './common';
+import { aiQuestionCardEnabled, buildQuestionCardImage, CommonProject } from './common';
 import { workNotes, volume, playbackRate, dropdownStyle } from '../utils/configs';
 import {
 	answerWrapperEmptyWarning,
@@ -1074,10 +1074,96 @@ interface PaperQuestion {
 	title: string;
 	type?: string;
 	options: string[];
+	/**
+	 * 题干/选项里的图片地址（公式、图表）
+	 *
+	 * 纯图片题的题干正文只有一个 URL，光靠文字等于空题，重算时必须把图一起发给 AI。
+	 */
+	images?: string[];
 	/** 上一轮实际提交的答案 */
 	oldAnswer: string;
 	/** 平台批改标记：这题上次是错的（`marking_cuo`）；没读到标记时保持 undefined */
 	wrong?: boolean;
+}
+
+/** 「AI答题」是否在启用列表里 —— 只有它会读 `questionCard`，没启用就别白画卡片 */
+function aiAnswererEnabled(wrappers: any[]): boolean {
+	return (wrappers || []).some((wrapper) => wrapper && wrapper.name === 'AI答题');
+}
+
+/** 题型的中文名：提示词和题目卡片共用一份，免得两处写歪 */
+const PAPER_TYPE_LABELS: Record<string, string> = {
+	single: '单选题',
+	multiple: '多选题',
+	judgement: '判断题',
+	completion: '填空题',
+	/** 阅读/完形/连线题不走选择题的字母规则，单独标出来免得 AI 套错格式 */
+	reader: '阅读理解',
+	fill: '完形填空',
+	line: '连线题',
+	unknown: '未标注题型'
+};
+
+/**
+ * 最近一次整卷重做失败的具体原因
+ *
+ * 以前失败只打印一条 console.warn，弹窗统一说「AI 没有给出可用的新答案」——
+ * 用户无从判断到底是超时、HTTP 报错、还是返回的不是 JSON。这里把原因留下来，
+ * 弹窗和轨迹里都能看到，排查不用再猜。
+ */
+let lastRedoAiError = '';
+
+/** 记下失败原因并返回 null，供各失败分支统一使用 */
+function failRedo(reason: string): null {
+	lastRedoAiError = String(reason || '未知原因').replace(/\s+/g, ' ').slice(0, 160);
+	traceRedo(`AI 重做失败：${lastRedoAiError}`);
+	return null;
+}
+
+/** 弹窗里附在后面的失败原因；没有记录时返回空串 */
+function redoFailDetail(): string {
+	return lastRedoAiError ? `\n原因：${lastRedoAiError}` : '';
+}
+
+/**
+ * 把 JSON 数组里的每一项转成「题号 + 答案」
+ *
+ * 兼容几种常见写法：`{i,a}`、`{index,answer}`、答案是数组（多选给成 `["A","C"]`）。
+ * 转换失败或题号不合法就跳过，交给调用方判断「一条都没解析出来」。
+ */
+function toAnswerPairs(list: any[]): { index: number; answer: string }[] {
+	const out: { index: number; answer: string }[] = [];
+	for (const item of list) {
+		if (!item || typeof item !== 'object') continue;
+		const index = Number(item.i ?? item.index ?? item.q ?? item.no);
+		const raw = item.answer ?? item.a ?? item.answers;
+		const answer = Array.isArray(raw) ? raw.map((v: any) => String(v)).join('#') : String(raw ?? '').trim();
+		if (!Number.isFinite(index) || !answer) continue;
+		out.push({ index, answer });
+	}
+	return out;
+}
+
+/**
+ * 兜底解析：从「被截断 / 夹着解释文字」的返回里逐条抠 `{i, answer}`
+ *
+ * 整卷输出比单题长得多，模型经常在最后一道题写到一半就断掉（或先来一段
+ * 「好的，以下是重做后的答案：」再给数组）。这时整体 `JSON.parse` 必然失败，
+ * 但只要前半段完整，逐条抠出来仍然可以作答 —— 比整卷判死、白等一百多秒强。
+ */
+function salvageAnswerPairs(text: string): { index: number; answer: string }[] {
+	const out: { index: number; answer: string }[] = [];
+	const pattern = /"(?:i|index|q|no)"\s*:\s*(\d+)[\s\S]{0,200}?"(?:answer|a|answers)"\s*:\s*("(?:[^"\\]|\\.)*"|\[[^\]]*\])/g;
+	let match: RegExpExecArray | null;
+	while ((match = pattern.exec(text))) {
+		const index = Number(match[1]);
+		try {
+			const value = JSON.parse(match[2]);
+			const answer = Array.isArray(value) ? value.map((v: any) => String(v)).join('#') : String(value).trim();
+			if (Number.isFinite(index) && answer) out.push({ index, answer });
+		} catch {}
+	}
+	return out;
 }
 
 /**
@@ -1089,24 +1175,18 @@ interface PaperQuestion {
 async function requestPaperRedoByAI(
 	paper: PaperQuestion[],
 	score: number | undefined,
-	passScore: number,
 	round: number,
 	history?: { round: number; answers: Record<string, string> }[]
 ): Promise<Record<string, string> | null> {
+	/** 每次请求重新记录，别让上一轮的失败原因挂在这一轮 */
+	lastRedoAiError = '';
+
 	const wrappers = (CommonProject.scripts.settings.cfg.answererWrappers || []) as any[];
 	const aiWrapper = wrappers.find((item) => item && item.name === 'AI答题');
 	if (!aiWrapper) {
-		traceRedo('AI 重做失败：没有找到「AI答题」配置');
-		return null;
+		return failRedo('没有找到「AI答题」配置，请先在题库里启用 AI 答题');
 	}
 
-	const typeLabel: Record<string, string> = {
-		single: '单选题',
-		multiple: '多选题',
-		judgement: '判断题',
-		completion: '填空题',
-		unknown: '未标注题型'
-	};
 	/** 某道题在历次重做里都提交过什么（按轮次列出来，AI 才知道哪些组合已经试错） */
 	const pastAnswers = (title: string): string[] => {
 		const items: string[] = [];
@@ -1131,9 +1211,130 @@ async function requestPaperRedoByAI(
 	const useFocus = focus.length > 0 && focus.length < paper.length;
 	const targets = useFocus ? focus : paper;
 
-	const lines = targets
+	/**
+	 * 纯图片题：去掉图片地址后，题干和选项几乎一个字都不剩
+	 *
+	 * 这种题（超星公式题最典型）只发文字等于让 AI 猜，必须把图一起发。
+	 */
+	const isImageOnly = (q: PaperQuestion) => {
+		const text = [q.title, ...q.options]
+			.join('\n')
+			.replace(/https?:\/\/[^\s"'）)]+/g, '')
+			.replace(/［图片\d*］|\[图片\]/g, '')
+			.trim();
+		return text.length < 6;
+	};
+	/**
+	 * 整卷图片上限
+	 *
+	 * 真正的瓶颈是请求体字节数（不少网关超过 1MB 直接 413）和上下文里的图片张数，
+	 * 不是 base64 字符数 —— `image_url` 段是服务端解码后按分辨率算视觉 token 的。
+	 * 张数读全局设置（默认 30，压完约 200KB，仍在线内），嫌慢可以往下调。
+	 */
+	const MAX_REDO_IMAGES = answerImagesLimit();
+	/**
+	 * 带图的题分两档吃额度
+	 *
+	 * `primary` 纯图片题：不发图就是空题，先满足它们；
+	 * `secondary` 有文字但带图：文字本身能读懂大半，图是加分项 ——
+	 * 但**额度还剩就一定要发**，不能因为「这题有字」把图白白丢掉。
+	 * 旧逻辑只给 primary 发图，一张只有几道公式题、其余题各带一张图表的卷子，
+	 * 结果是一张图都没发出去。
+	 */
+	const imageCandidates = targets.filter((q) => (q.images || []).length > 0);
+	const primaryImageQuestions = imageCandidates.filter((q) => isImageOnly(q));
+	const secondaryImageQuestions = imageCandidates.filter((q) => !isImageOnly(q));
+	const allImageUrls: string[] = [];
+	for (const q of imageCandidates) {
+		for (const url of q.images || []) if (url && !allImageUrls.includes(url)) allImageUrls.push(url);
+	}
+	/**
+	 * 一题多图 → 先合成一张题目卡片
+	 *
+	 * 卡片里已经按卷面顺序排好题干、选项和各自的图，整卷里这类题只占 1 张额度，
+	 * 既省额度又不会让模型把选项和图配错。合成失败（或无 canvas）就退回原来的分图逻辑。
+	 */
+	const questionCards = new Map<PaperQuestion, string>();
+	if (aiQuestionCardEnabled()) {
+		const cardQuestions = imageCandidates.filter((q) => (q.images || []).length >= 2);
+		if (cardQuestions.length > 0) {
+			/** 卡片总量压在 700KB 内，剩下的留给文字和单图题 */
+			const perCard = Math.max(
+				70 * 1024,
+				Math.min(160 * 1024, Math.floor((700 * 1024) / cardQuestions.length))
+			);
+			const built = await Promise.all(
+				cardQuestions.map((q) =>
+					buildQuestionCardImage({
+						title: q.title,
+						options: q.options || [],
+						imageUrls: q.images || [],
+						index: q.index,
+						typeLabel: PAPER_TYPE_LABELS[q.type || 'unknown'],
+						maxBytes: perCard
+					}).catch(() => undefined)
+				)
+			);
+			cardQuestions.forEach((q, i) => {
+				const card = built[i];
+				if (card) questionCards.set(q, card);
+			});
+			if (questionCards.size > 0) {
+				traceRedo(`已把 ${questionCards.size} 道多图题合成题目卡片`);
+			}
+		}
+	}
+	/**
+	 * 按题轮转取图：第一轮每题拿题干图，第二轮再补选项图……
+	 *
+	 * 旧的「按出现顺序取前 N 张」在公式卷上很糟：前 3 题就把额度吃光，
+	 * 后面十几题一张图都看不到，AI 只能瞎猜。轮转能让尽量多的题「至少看到题干」。
+	 */
+	const imageUrls: string[] = [];
+	const fillImages = (list: PaperQuestion[]) => {
+		/** 已合成卡片的题先各占 1 张（替代原来那串原图），剩下的额度再轮转分给别的题 */
+		for (const q of list) {
+			const card = questionCards.get(q);
+			if (!card || imageUrls.includes(card)) continue;
+			if (imageUrls.length >= MAX_REDO_IMAGES) break;
+			imageUrls.push(card);
+		}
+		const rest = list.filter((q) => !questionCards.has(q));
+		const maxDepth = rest.reduce((max, q) => Math.max(max, (q.images || []).length), 0);
+		for (let depth = 0; depth < maxDepth && imageUrls.length < MAX_REDO_IMAGES; depth++) {
+			for (const q of rest) {
+				const url = (q.images || [])[depth];
+				if (!url || imageUrls.includes(url)) continue;
+				if (imageUrls.length >= MAX_REDO_IMAGES) break;
+				imageUrls.push(url);
+			}
+		}
+	};
+	fillImages(primaryImageQuestions);
+	fillImages(secondaryImageQuestions);
+	if (imageCandidates.length > 0) {
+		const covered = (list: PaperQuestion[]) =>
+			list.filter((q) => {
+				/** 合成卡片的题看卡片在不在，别用原图判（原图已经被卡片替代） */
+				const card = questionCards.get(q);
+				if (card) return imageUrls.includes(card);
+				return (q.images || []).some((url) => imageUrls.includes(url));
+			}).length;
+		const primaryCovered = covered(primaryImageQuestions);
+		const secondaryCovered = covered(secondaryImageQuestions);
+		const missed = imageCandidates.length - primaryCovered - secondaryCovered;
+		$console.info(
+			`第 ${round} 轮重做：随请求附上 ${imageUrls.length} 张题目图片` +
+				`（纯图片题 ${primaryCovered}/${primaryImageQuestions.length} 道` +
+				`、带文字题 ${secondaryCovered}/${secondaryImageQuestions.length} 道` +
+				(missed > 0 ? `，${missed} 道因数量上限没附图` : '') +
+				`）`
+		);
+	}
+
+	let lines = targets
 		.map((q) => {
-			const head = `${q.index}. [${typeLabel[q.type || 'unknown'] || q.type || '未标注题型'}] ${q.title}`;
+			const head = `${q.index}. [${PAPER_TYPE_LABELS[q.type || 'unknown'] || q.type || '未标注题型'}] ${q.title}`;
 			/**
 			 * 选项文本自带「A 」「B.」这类前缀（超星 li 的文本就是这样），
 			 * 直接再拼一层编号会变成 `A. A 学习…`，AI 容易看串。这里先剥掉已有的。
@@ -1161,14 +1362,37 @@ async function requestPaperRedoByAI(
 		})
 		.join('\n\n');
 
+	/**
+	 * 没能附进请求的图（超出张数上限 / 重复）在提示词里抹成 `[图片]`
+	 *
+	 * 核心层只会替换真正随请求发出去的地址，剩下的裸 URL 会原样留在题干里当噪音，
+	 * 既占 token 又容易让模型把地址当成题目内容。
+	 */
+	for (const url of allImageUrls) {
+		if (imageUrls.includes(url)) continue;
+		lines = lines.split(url).join('[图片]');
+	}
+
 	const prompt =
 		`下面是一次在线作业的完整题目、选项、上次提交的答案，以及前几轮重做时用过的答案（都已判错）。\n` +
 		(useFocus
 			? `本次**只需要重做其中 ${targets.length} 道错题**（平台已批改，其余题上次是对的，不要出现在答案里）。\n`
 			: '') +
+		(questionCards.size > 0
+			? `其中 ${questionCards.size} 道题图片较多，已把整道题（题干、选项、图片按卷面顺序）排成一张图片附在后面，` +
+			  `题干里出现的 [图片] 指的就是那张卡片里的内容，看卡片即可。\n`
+			: '') +
 		(typeof score === 'number' && score > 0
-			? `上次得分 ${score} 分，及格线 ${passScore} 分，说明里面有错误答案。\n`
-			: `上次没有通过（平台提示未达到及格线 ${passScore} 分），说明里面有错误答案。\n`) +
+			? `上次得分 ${score} 分，但没有通过，说明里面有错误答案。\n`
+			: `上次没有通过平台判定，说明里面有错误答案。\n`) +
+		/**
+		 * 提示词里不提分数线，也不提「及格线」这个概念
+		 *
+		 * 各卷要求不一样（有的 80、90，甚至必须全对），一旦提到某个门槛，
+		 * AI 就会觉得「错一两道也能过」，改答案时偷懒；提错门槛更误导。
+		 * 直接按「每一题都得对」交代，才是唯一安全的说法。
+		 */
+		`这次必须每一题都答对才算通过，请按「全部答对」的标准重做。\n` +
 		`请重新作答：逐题检查上次的答案，错的改掉，对的保留。\n\n` +
 		`输出要求（必须严格遵守）：\n` +
 		`1. 只输出一个 JSON 数组，不要输出解释、前后缀，也不要包代码块标记。\n` +
@@ -1178,11 +1402,26 @@ async function requestPaperRedoByAI(
 		`单选输出 1 个字母（如 A）；多选输出字母并用 # 分隔（如 A#C）；` +
 		`判断题输出所选选项的字母（如 B）；填空题输出要填的内容，多个空用 # 分隔。\n` +
 		`5. 判断题也是选择题：禁止输出「对」「错」「正确」「错误」，只输出字母。\n` +
-		`6. 「历次作答」里已经试过且没通过的组合，不要原样重复，换更可能正确的答案。\n\n` +
+		`6. 「历次作答」里已经试过且没通过的组合，不要原样重复，换更可能正确的答案。\n` +
+		(imageCandidates.length
+			? `7. 题目或选项里的「［图片N］」表示该处是随消息附上的第 N 张图片（按出现顺序编号），` +
+			  `纯图片题必须看图作答；出现「[图片]」表示该处有图但本次请求没附上（数量限制），` +
+			  `这类题请按最可能的情况作答，不要跳过。\n\n`
+			: '\n') +
 		`题目如下：\n${lines}`;
 
 	/** 提示词里的 `${...}` 会被题库占位符替换器当成变量，先拆开 */
 	const safePrompt = prompt.replace(/\$\{/g, '$ {');
+
+	/**
+	 * 把这一轮真正发给 AI 的卷面存到结果面板
+	 *
+	 * 排查「AI 为什么把对的改错了」全靠它：面板上点「AI 卷面」就能看到模型实际
+	 * 收到的题干、选项、上次答案和图片编号，不用再翻控制台。用原始 `prompt`
+	 * （占位符没被拆开的那份），跟模型看到的完全一致。
+	 * 只进 tab 级存储，关标签页/重启浏览器就清掉。
+	 */
+	rememberAiPaper({ round, count: targets.length, images: imageUrls.length, text: prompt });
 
 	const wrapper: any = {
 		name: 'AI整卷重做',
@@ -1191,15 +1430,26 @@ async function requestPaperRedoByAI(
 		type: 'GM_xmlhttpRequest',
 		contentType: 'json',
 		headers: { ...(aiWrapper.headers || {}) },
+		/** 纯图片题的图要真的发给模型看，而不是把 base64 当文本塞进 prompt */
+		inlineImages: true,
 		data: {
 			model: aiWrapper.data?.model,
 			temperature: 0,
+			/**
+			 * 思考模式跟「AI答题」保持一致
+			 *
+			 * 用户关掉思考时，单题 wrapper 里是 `thinking:{type:'disabled'}`；
+			 * 整卷这里以前是手写的 data，没带这个字段 → 服务端按默认（开）处理，
+			 * 整卷输出本来就长，开思考后极易超时或只在 reasoning 里写完、content 为空，
+			 * 表现就是「AI 没有给出可用的新答案」。这里原样继承用户的开关。
+			 */
+			...((aiWrapper.data as any)?.thinking ? { thinking: (aiWrapper.data as any).thinking } : {}),
 			/** 输出预算不设限：整卷的 JSON 比单题长得多，交给服务端按模型上限处理 */
 			messages: [
 				{
 					role: 'system',
 					content:
-						'你是答题助手。用户会给你一整份作业的题目、选项和他上次提交的答案，并告诉你这份卷子没及格。\n' +
+						'你是答题助手。用户会给你一整份作业的题目、选项和他上次提交的答案，并说明上次没有通过。\n' +
 						'你的任务是把错的答案改对、保留对的答案，并按要求的 JSON 格式整卷输出。\n' +
 						'每一题都必须给出答案：题目信息不全、公式看不清、你也不确定时同样要给最可能的答案，' +
 						'禁止留空、禁止输出「无法确定」「不知道」这类说明，也禁止把某题从结果里省掉。'
@@ -1218,58 +1468,84 @@ async function requestPaperRedoByAI(
 	 *
 	 * `defaultAnswerWrapperHandler` 内部是 `Promise.race([request, sleep(60s)])`，
 	 * 60 秒一到就返回 undefined、判「题库请求超时」—— 实测整卷 5 题配推理模型经常跑过 60 秒，
-	 * 表现就是「AI 一直失败、轮次反复从头来」。这里临时放宽到 180 秒，请求结束再还原。
+	 * 表现就是「AI 一直失败、轮次反复从头来」。这里临时放宽到 300 秒（5 分钟），请求结束再还原。
+	 * 给「开了思考 + 卷子里有图 + 十来道题」留足余量：这类请求经常 2~4 分钟才吐完 JSON，
+	 * 宁可多等也不要在快写满时被掐断。
 	 */
 	const previousTimeout = AnswerWrapperHandlerConfig.timeout_seconds;
-	AnswerWrapperHandlerConfig.timeout_seconds = 180;
+	AnswerWrapperHandlerConfig.timeout_seconds = 300;
 	let infos: Awaited<ReturnType<typeof defaultAnswerWrapperHandler>>;
 	try {
-		infos = await defaultAnswerWrapperHandler([wrapper], {});
+		infos = await defaultAnswerWrapperHandler([wrapper], {
+			/** 纯图片题的公式图：由核心层换成「［图片N］」+ 多模态 image_url */
+			images: imageUrls,
+			imagesLimit: Math.max(1, imageUrls.length)
+		});
 	} finally {
 		AnswerWrapperHandlerConfig.timeout_seconds = previousTimeout;
 	}
 	const content = infos?.[0]?.results?.[0]?.answer || '';
 	if (!content) {
-		const reason = infos?.[0]?.error || '未知原因（返回为空）';
+		const reason = String(infos?.[0]?.error || '返回为空（请求超时或接口报错）');
 		$console.warn('AI 整卷重做没有返回内容：' + reason);
-		traceRedo(`AI 重做失败：${String(reason).slice(0, 90)}`);
-		return null;
+		return failRedo(reason);
 	}
 
 	let text = String(content).trim();
 	text = text.replace(/^```[a-zA-Z]*\s*/, '').replace(/```\s*$/, '');
+
+	let pairs: { index: number; answer: string }[] = [];
 	const start = text.indexOf('[');
 	const end = text.lastIndexOf(']');
-	if (start === -1 || end <= start) {
-		$console.warn('AI 整卷重做返回的不是 JSON 数组，已忽略：' + text.slice(0, 120));
-		traceRedo(`AI 重做失败：返回非 JSON（${text.slice(0, 60)}）`);
-		return null;
+	if (start !== -1 && end > start) {
+		try {
+			const parsed = JSON.parse(text.slice(start, end + 1));
+			if (Array.isArray(parsed)) pairs = toAnswerPairs(parsed);
+		} catch (e: any) {
+			$console.warn('AI 整卷重做返回的 JSON 解析失败，尝试逐条抠取：' + ((e && e.message) || e));
+		}
 	}
 
-	let list: any;
-	try {
-		list = JSON.parse(text.slice(start, end + 1));
-	} catch (e: any) {
-		const reason = (e && e.message) || String(e);
-		$console.warn('AI 整卷重做返回的 JSON 解析失败：' + reason);
-		traceRedo(`AI 重做失败：JSON 解析失败（${String(reason).slice(0, 60)}）`);
-		return null;
+	/** 整体解析不出（被截断 / 夹着解释）就逐条抠，能救几题算几题 */
+	if (pairs.length === 0) {
+		pairs = salvageAnswerPairs(text);
+		if (pairs.length > 0) {
+			traceRedo(`AI 返回被截断，逐条抠出 ${pairs.length} 题答案`);
+		}
 	}
-	if (!Array.isArray(list)) return null;
+	if (pairs.length === 0) {
+		$console.warn('AI 整卷重做返回的不是可用 JSON，已忽略：' + text.slice(0, 160));
+		return failRedo(`返回内容不是可解析的 JSON 数组（开头：${text.slice(0, 60) || '空'}）`);
+	}
+
+	/**
+	 * 「只重做错题」时，把 AI 的重新编号映射回原题号
+	 *
+	 * 提示词给的是卷面原题号（如 2、5、7），但模型经常按输出顺序重新编号成 1、2、3；
+	 * 直接拿 `paper[index-1]` 查会把答案填到不相干的题上。只有当 AI 的题号
+	 * 与错题集完全不重合、又恰好是连续的 1..N 时才这么映射，正常情况不动。
+	 */
+	if (useFocus && targets.length > 1) {
+		const expected = new Set(targets.map((q) => q.index));
+		const indexes = pairs.map((p) => p.index);
+		const overlapped = indexes.some((index) => expected.has(index));
+		const renumbered =
+			!overlapped && indexes.length === targets.length && indexes.every((index, i) => index === i + 1);
+		if (renumbered) {
+			traceRedo(`AI 用了重新编号 1..${targets.length}，已按顺序映射回原题号`);
+			pairs = pairs.map((item, i) => ({ index: targets[i].index, answer: item.answer }));
+		}
+	}
 
 	const answers: Record<string, string> = {};
-	for (const item of list) {
-		if (!item || typeof item !== 'object') continue;
-		const index = Number(item.i ?? item.index ?? item.q);
-		const answer = String(item.answer ?? item.a ?? '').trim();
-		if (!Number.isFinite(index) || !answer) continue;
-		const question = paper[index - 1];
+	for (const item of pairs) {
+		const question = paper[item.index - 1];
 		if (!question || !question.title) continue;
-		answers[question.title] = answer;
+		answers[question.title] = item.answer;
 	}
 	if (Object.keys(answers).length === 0) {
-		$console.warn('AI 整卷重做解析出来的答案是空的');
-		return null;
+		$console.warn(`AI 整卷重做解析出来的答案是空的（题号对不上卷面，共 ${pairs.length} 条）`);
+		return failRedo(`题号与卷面不一致（AI 给了 ${pairs.length} 条，题号 ${pairs[0]?.index} 起）`);
 	}
 	$console.info(
 		`第 ${round} 轮重做：拿到 ${Object.keys(answers).length}/${targets.length} 道题的新答案${
@@ -1565,48 +1841,70 @@ function pickRedoOptions(options: HTMLElement[], answer: string): HTMLElement[] 
 	return picked;
 }
 
-/** 读重做计划（sessionStorage：同标签页刷新后仍在，关标签页即失效） */
+/** 结果面板里「AI 卷面」的 tab 级存储键（与 common 面板约定，不跨重启） */
+const WORK_AI_PAPER_KEY = 'common.work-results.ai-paper';
+
+interface AiPaperSnapshot {
+	/** 第几轮重做 */
+	round: number;
+	/** 这次发给 AI 的题目数 */
+	count: number;
+	/** 随请求附带的图片张数 */
+	images: number;
+	/** 真正发给模型的整段提示词 */
+	text: string;
+	at: number;
+}
+
+/** 记下这一轮提交给 AI 的卷面，供结果面板回看 */
+function rememberAiPaper(snapshot: Omit<AiPaperSnapshot, 'at'>) {
+	try {
+		Promise.resolve($store.setTab(WORK_AI_PAPER_KEY, { ...snapshot, at: Date.now() })).catch(() => {});
+	} catch {}
+}
+
 /**
- * 重做计划的三处存储
+ * 重做计划的存储
  *
- * 主存 `localStorage`：整页刷新、甚至客户端重启（浏览器恢复会话）都不丢 ——
- * sessionStorage 一旦碰上重启就没了，表现就是「刷新后直接拿旧答案提交」。
- * 同时写一份 sessionStorage 作为兼容，读的时候两边都看。
- * 靠 `ts`（20 分钟）收敛，过期即失效，不会长期把页面拽回旧测验。
+ * **只写 sessionStorage**：轮次、上一轮答案都是「这一次答题现场」的状态，
+ * 同一标签页刷新还在（刷新后接力作答靠它），关标签页 / 重启浏览器就清掉。
+ * 之前存 localStorage，重启浏览器后仍然带着「已重做 N 轮」，手动重新进测验时
+ * 直接被判「次数用完」而放弃，看起来就是「重做再也不会自动开始了」。
+ * 旧版本写下的 localStorage 记录在读取时顺手清掉，避免继续干扰。
+ * 仍靠 `ts`（20 分钟）收敛，避免一个标签页挂太久把页面拽回旧测验。
  */
 function readRedoPlan(): WorkRedoPlan | undefined {
-	/** 两处都看，取 ts 较新的那份：旧记录不能压过刚写入的新计划 */
-	let best: WorkRedoPlan | undefined;
-	for (const store of [localStorage, sessionStorage]) {
-		try {
-			const raw = store.getItem(WORK_REDO_KEY);
-			if (!raw) continue;
-			const plan = JSON.parse(raw) as WorkRedoPlan;
-			if (!plan || typeof plan !== 'object' || !plan.answers) continue;
-			if (plan.ts && Date.now() - Number(plan.ts) > REDO_PLAN_TTL_MS) {
-				try {
-					store.removeItem(WORK_REDO_KEY);
-				} catch {}
-				continue;
-			}
-			if (!best || Number(plan.ts || 0) > Number(best.ts || 0)) best = plan;
-		} catch {}
+	try {
+		/** 兼容清理：老版本写在 localStorage 里的计划一律作废 */
+		localStorage.removeItem(WORK_REDO_KEY);
+	} catch {}
+
+	try {
+		const raw = sessionStorage.getItem(WORK_REDO_KEY);
+		if (!raw) return undefined;
+		const plan = JSON.parse(raw) as WorkRedoPlan;
+		if (!plan || typeof plan !== 'object' || !plan.answers) return undefined;
+		if (plan.ts && Date.now() - Number(plan.ts) > REDO_PLAN_TTL_MS) {
+			try {
+				sessionStorage.removeItem(WORK_REDO_KEY);
+			} catch {}
+			return undefined;
+		}
+		return plan;
+	} catch {
+		return undefined;
 	}
-	return best;
 }
 
 function writeRedoPlan(plan: WorkRedoPlan) {
-	const payload = JSON.stringify({ ...plan, ts: Date.now() });
-	for (const store of [localStorage, sessionStorage]) {
-		try {
-			store.setItem(WORK_REDO_KEY, payload);
-		} catch {}
-	}
+	try {
+		sessionStorage.setItem(WORK_REDO_KEY, JSON.stringify({ ...plan, ts: Date.now() }));
+	} catch {}
 	traceRedo(`写入计划 round=${plan.round} 题数=${Object.keys(plan.answers).length} 小节=${plan.chapterId || '-'}`);
 }
 
 function clearRedoPlan() {
-	for (const store of [localStorage, sessionStorage]) {
+	for (const store of [sessionStorage, localStorage]) {
 		try {
 			store.removeItem(WORK_REDO_KEY);
 		} catch {}
@@ -1626,6 +1924,66 @@ function traceRedo(message: string) {
 		list.push(`${new Date().toLocaleTimeString()} ${message}`);
 		localStorage.setItem(key, JSON.stringify(list.slice(-80)));
 	} catch {}
+}
+
+/** 图片上限的兜底值：设置没读到（脚本未加载 / 配置是脏数据）时用它 */
+const DEFAULT_ANSWER_IMAGES_LIMIT = 30;
+
+/**
+ * 单次提问附带的题目图片上限（张）
+ *
+ * 由「全局设置 → 每次提问附带的题目图片上限」控制。公式/图表题不发图模型只能瞎猜，
+ * 但张数太多会把请求体撑到网关的 1MB 上限之外（直接 413），所以做成可调的。
+ */
+function answerImagesLimit(): number {
+	try {
+		const raw = Number((CommonProject.scripts.settings.cfg as any)?.answerImagesLimit);
+		if (Number.isFinite(raw) && raw >= 1) return Math.floor(raw);
+	} catch {}
+	return DEFAULT_ANSWER_IMAGES_LIMIT;
+}
+
+/**
+ * 快照里的题型判定
+ *
+ * 优先用 answerer 写回的 `ctx.type`（引擎只在默认 work 对象下自己填，cx 是自定义函数）。
+ * 拿不到就依次兜底：隐藏域 `answertype` → 题干里的「[多选题]」标签 → 选项形态。
+ * 这个标注直接进 AI 的提示词，标成「未标注题型」时 AI 分不清单选/多选，
+ * 多选题很容易只给一个字母 —— 所以宁可多猜一层，也不要留空。
+ */
+function resolvePaperQuestionType(ctx: any): string {
+	const fromCtx = ctx?.type as string | undefined;
+	if (fromCtx && fromCtx !== 'unknown') return fromCtx;
+
+	/** 非预览模式的作业页会混进多个干扰 input，优先取 `name="typeN"` 的那个 */
+	const inputs = ((ctx?.elements?.type || []) as HTMLInputElement[]).filter(Boolean);
+	const picked = inputs.find((el) => /type\d+/.test(el?.getAttribute?.('name') || '')) || inputs[0];
+	const byInput = picked ? getQuestionType(parseInt(picked.value)) : undefined;
+	if (byInput && byInput !== 'reader') return byInput;
+
+	/** 共用案例题：每个子题没有隐藏域，题型只写在题干标签里 */
+	const label = ((ctx?.elements?.title || []) as (HTMLElement | undefined)[])
+		.map((el) => (el ? el.textContent || '' : ''))
+		.join(' ');
+	if (/多选/.test(label)) return 'multiple';
+	if (/单选/.test(label)) return 'single';
+	if (/判断/.test(label)) return 'judgement';
+	if (/填空/.test(label)) return 'completion';
+
+	const options = ((ctx?.elements?.options || []) as HTMLElement[]).filter(Boolean);
+	/** 可选文本域只可能是填空 */
+	if (options.some((el) => el.tagName === 'TEXTAREA')) return 'completion';
+	/** 两个选项、文字就是「对/错」：判断题的另一种常见形态 */
+	if (options.length === 2) {
+		const texts = options.map((el) =>
+			String(el.innerText || el.textContent || '')
+				.replace(/^[A-H][\s.．、,，:：)）]+/, '')
+				.trim()
+		);
+		if (texts.every((text) => /^(对|错|正确|错误|是|否|√|×|T|F)$/i.test(text))) return 'judgement';
+	}
+
+	return byInput || 'unknown';
 }
 
 /**
@@ -1648,6 +2006,17 @@ function buildPaperSnapshotFromResults(
 				optimizationElementWithImage(option, true).innerText.trim()
 			);
 			/**
+			 * 把题干和选项里的图片地址一并带上
+			 *
+			 * 重算时如果只发文字，纯图片题（题干就是一个公式截图）在 prompt 里只剩一串 URL，
+			 * 和第一次作答踩的是同一个坑；这些地址会在请求阶段被换成「［图片N］」并附上图片本体。
+			 */
+			/** 每题最多 9 张：多选最多 8 个选项 + 1 张题干图，默认的 6 张会丢选项 */
+			const images = collectQuestionImages(
+				[...(ctx?.elements?.title || []), ...(ctx?.elements?.options || [])],
+				9
+			);
+			/**
 			 * 「上次作答」优先从**卷面选中态**读
 			 *
 			 * 不能用 `searchInfos[0]`：那可能是题库缓存 / 上一轮 AI 的答案，
@@ -1661,7 +2030,7 @@ function buildPaperSnapshotFromResults(
 				: String(
 						(ctx?.searchInfos || []).map((info: any) => info?.results?.[0]?.answer).find((answer: any) => answer) || ''
 				  ).trim();
-			return { index: i + 1, title, type: ctx?.type as string | undefined, options, oldAnswer };
+			return { index: i + 1, title, type: resolvePaperQuestionType(ctx), options, images, oldAnswer };
 		})
 		.filter((question) => !!question.title)
 		.map((question, i) => ({ ...question, index: i + 1 }));
@@ -1682,6 +2051,13 @@ function readPopupText(): { text: string; visible: boolean } {
 		const box = doc.querySelector<HTMLElement>('#workpop');
 		const content = doc.querySelector<HTMLElement>('#popcontent');
 		const text = (content?.textContent || '').replace(/\s+/g, ' ').trim();
+		/**
+		 * 只判 `display`
+		 *
+		 * 不要再叠加 `visibility` / `height`：平台给 `#workpop` 常驻 `visibility:hidden`
+		 * 或高度为 0 的样式，只在打开时改 display。判得太严会把真弹窗也读成「不存在」，
+		 * 于是「是否提交」没人点、判定弹窗也读不到，整条提交流程空转。
+		 */
 		const visible = box ? getComputedStyle(box).display !== 'none' : false;
 		return { text, visible };
 	} catch {
@@ -1711,6 +2087,92 @@ async function waitFailPopupText(timeout = 6000): Promise<string> {
 	return '';
 }
 
+/**
+ * 点掉平台弹层里的「确定」
+ *
+ * 这套弹层是通用的 `popup(content, ok, cancel, okcallback)`，确定按钮的 id 固定为
+ * `#popok`，比按文案扫元素稳得多；扫不到才退回按文案找。
+ */
+function clickPopupOk(): string {
+	const PICK = /^(确定|确认|是|好的|提交|确定提交)$/;
+	for (const scope of [document, top?.document]) {
+		try {
+			if (!scope) continue;
+			const ok = scope.querySelector<HTMLElement>('#popok');
+			const style = ok ? scope.defaultView?.getComputedStyle(ok) : null;
+			if (ok && style && style.display !== 'none') {
+				const label = (ok.innerText || (ok as HTMLInputElement).value || '确定').trim();
+				ok.click();
+				return label || '确定';
+			}
+		} catch {}
+	}
+	for (const scope of [document, top?.document]) {
+		try {
+			if (!scope) continue;
+			for (const root of Array.from(
+				scope.querySelectorAll<HTMLElement>('#workpop, .popDiv, .layui-layer')
+			)) {
+				const btn = (Array.from(
+					root.querySelectorAll('a, button, input[type="button"], span')
+				) as HTMLElement[]).find((el) => {
+					const label = (el.innerText || (el as HTMLInputElement).value || '').replace(/\s+/g, '');
+					if (!PICK.test(label)) return false;
+					const rect = el.getBoundingClientRect();
+					return rect.width > 0 && rect.height > 0;
+				});
+				if (btn) {
+					const label = (btn.innerText || (btn as HTMLInputElement).value || '确定').trim();
+					btn.click();
+					return label || '确定';
+				}
+			}
+		} catch {}
+	}
+	return '';
+}
+
+/** 等弹层收起来；超时就把 `#workpop` 直接隐藏，别让一个框卡住整条流程 */
+async function waitPopupClosed(timeout = 4000): Promise<boolean> {
+	const deadline = Date.now() + timeout;
+	while (Date.now() < deadline) {
+		if (!readPopupText().visible) return true;
+		await $.sleep(200);
+	}
+	try {
+		const box = top?.document?.querySelector<HTMLElement>('#workpop');
+		if (box) box.style.display = 'none';
+	} catch {}
+	return false;
+}
+
+/**
+ * 点掉「是否提交」确认框
+ *
+ * 提交是两段式：`btnBlueSubmit()` 只负责弹框，真正提交挂在确认按钮上
+ * （`submitCheckTimes()`，新版就是 `#popok` 的 onclick）。框不点掉，卷子既不会
+ * 提交、也不会出现「未达到及格线」—— 现象就是一个确认框挂在那儿不动。
+ * 判定弹窗（不及格）必须留给判定逻辑，所以这里显式排掉。
+ */
+async function confirmSubmitPopup(timeout = 5000): Promise<boolean> {
+	const CONFIRM = /(是否|确认|确定).{0,12}(提交|交卷|保存)|提交(作业|试卷|本次)?\s*[？?]/;
+	const SKIP = /(未达到及格线|不及格|未及格|提交成功|已提交|作业已完成|已保存)/;
+	const deadline = Date.now() + timeout;
+	while (Date.now() < deadline) {
+		const { text, visible } = readPopupText();
+		if (visible && text && CONFIRM.test(text) && !SKIP.test(text)) {
+			const label = clickPopupOk();
+			if (label) {
+				$console.info(`提交确认框「${text.slice(0, 60)}」→ 已点「${label}」`);
+				await $.sleep(600);
+				return true;
+			}
+		}
+		await $.sleep(300);
+	}
+	return false;
+}
+
 function workOrExam(
 	type: 'work' | 'exam' = 'work',
 	{
@@ -1731,6 +2193,9 @@ function workOrExam(
 		CommonProject.scripts.workResults.methods.init({
 			questionPositionSyncHandlerType: 'cx'
 		});
+	} else {
+		/** 非预览模式不清搜索结果，但上一张卷子的「AI 卷面」不能留到这一次 */
+		CommonProject.scripts.workResults.methods.clearAiPaper();
 	}
 
 	/**
@@ -1754,10 +2219,22 @@ function workOrExam(
 	const passScore = Number(redoCfg.passScore ?? 60);
 	const maxRedoRounds = Math.max(0, Math.min(5, Number(redoCfg.aiRedoRounds ?? 5)));
 
-	const redoPlan = readRedoPlan();
+	/**
+	 * 读重做计划
+	 *
+	 * 轮次已经用尽（或者干脆关掉了重做）就当场作废：留着只会让「手动重新进作业」
+	 * 也当成次数用完而不再重做。清掉之后这一趟就是全新一轮，重新开始重做。
+	 */
+	let redoPlan = readRedoPlan();
+	if (redoPlan && (redoPlan.round || 0) >= maxRedoRounds) {
+		traceRedo(`旧计划已用满 ${redoPlan.round}/${maxRedoRounds} 轮，作废并重新开始`);
+		clearRedoPlan();
+		redoPlan = undefined;
+	}
 	/** 本轮要用的「整卷答案」：只有重做轮才非空，普通答题一律走题库 / AI 单题 */
-	const aiOverride: Record<string, string> = (redoPlan && redoPlan.answers) || {};
-	const hasOverride = Object.keys(aiOverride).length > 0;
+	const aiOverride: Record<string, string> = { ...((redoPlan && redoPlan.answers) || {}) };
+	/** 会在原地重算时被改写（同一页里换答案），所以不能用 const */
+	let hasOverride = Object.keys(aiOverride).length > 0;
 	if (hasOverride) {
 		$message.info({
 			content: `正在用 AI 的第 ${(redoPlan?.round || 1) + 1} 轮答案重新作答（上次 ${(redoPlan?.scores || []).join(' / ') || '?'} 分）`,
@@ -1836,20 +2313,45 @@ function workOrExam(
 					const typeInput = elements.type[0] as HTMLInputElement;
 					const type = (typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined) || 'unknown';
 					/**
+					 * 写回 ctx.type
+					 *
+					 * 引擎只在「默认 work 对象」时才填 `ctx.type`；cx 用的是自定义 work 函数，
+					 * 所以这里一直是空的 —— 整卷重做的提示词取 `ctx.type` 时就全变成「未标注题型」，
+					 * AI 分不清单选/多选，容易漏答或多答。
+					 */
+					if (type !== 'unknown') (ctx as any).type = type;
+					/**
 					 * 重做轮：直接用 AI 给的新答案，不再走题库 / 单题 AI。
 					 * 用题干做 key —— 引擎按顺序回调不保证，题干是这里唯一稳定的锚点。
 					 */
 					const searchFresh = async () => {
 						await $.sleep((period ?? 3) * 1000);
+						/** 逐个选项取文本：join 后再 split('\n') 会把「选项内部换行」当成新选项 */
+						const optionTexts =
+							type === 'completion'
+								? []
+								: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText);
+						/** 题干/选项里的公式、图表：多模态接口会随题一起收到 */
+						const images = collectQuestionImages([...elements.title, ...ctx.elements.options]);
+						/** 一题多图：合成一张卡片，免得模型把图和选项配错（单图题不动） */
+						const questionCard =
+							images.length >= 2 && aiAnswererEnabled(answererWrappers)
+								? await buildQuestionCardImage({
+										title,
+										options: optionTexts,
+										imageUrls: images,
+										typeLabel: PAPER_TYPE_LABELS[type]
+								  })
+								: undefined;
 						return defaultAnswerWrapperHandler(answererWrappers, {
 							type,
 							title,
-							options:
-								type === 'completion'
-									? ''
-									: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join('\n'),
+							options: optionTexts.join('\n'),
 							/** 题干/选项里的公式、图表：多模态接口会随题一起收到 */
-							images: collectQuestionImages([...elements.title, ...ctx.elements.options])
+							images,
+							/** 单题也可能带一串图（组合题），张数上限跟全局设置走 */
+							imagesLimit: answerImagesLimit(),
+							questionCard
 						});
 					};
 
@@ -2050,7 +2552,7 @@ function workOrExam(
 	const buildPaperSnapshot = (results: any[]): PaperQuestion[] =>
 		buildPaperSnapshotFromResults(results, workOrExamQuestionTitleTransform);
 
-	/** 提交整卷：先调页面自带的提交函数，没有按钮就点一下，再确认一次 */
+	/** 提交整卷：先调页面自带的提交函数，没有按钮就点一下，再点掉「是否提交」 */
 	const submitWorkPaper = async () => {
 		const callPageFn = (name: string) => {
 			for (const scope of [window as any, top as any]) {
@@ -2063,11 +2565,27 @@ function workOrExam(
 			}
 			return false;
 		};
+
 		if (!callPageFn('btnBlueSubmit')) {
 			document.querySelector<HTMLElement>('#tiJiao, .btnSubmit, [onclick*="btnBlueSubmit"]')?.click();
 		}
-		await $.sleep(3000);
-		callPageFn('submitCheckTimes');
+
+		/** 读到确认框就点掉；读不到才退回原来那句 `submitCheckTimes()` */
+		const confirmed = await confirmSubmitPopup();
+		if (!confirmed) {
+			callPageFn('submitCheckTimes');
+			await $.sleep(800);
+			/**
+			 * `submitCheckTimes` 在 2024/4 之后的版本里已经不负责关框（章节测验那边也有
+			 * 同样的注释），调完还是挂着就直接按 id 点一次「确定」。
+			 */
+			const leftover = readPopupText();
+			if (leftover.visible && !/(未达到及格线|不及格|未及格)/.test(leftover.text)) {
+				const label = clickPopupOk();
+				if (label) $console.info(`submitCheckTimes 没能关掉确认框，已改点「${label}」`);
+			}
+		}
+
 		/**
 		 * 这里**不要**急着关弹窗：`未达到及格线，请重做` 就写在 `#workpop #popcontent` 里，
 		 * 关掉等于把唯一的判定信号抹掉（之前就是这么写的，所以永远读不到不及格）。
@@ -2216,23 +2734,59 @@ function workOrExam(
 	};
 
 	/**
-	 * 点弹窗里的「重做 / 再做一次 / 重新答题」
+	 * 点弹窗里的「确定 / 重做 / 再做一次 / 重新答题」
 	 *
-	 * 命中就说明平台自己会带我们回卷子，比 reload 更贴合平台流程；
-	 * 点完等卷子出现，等不到再由调用方回退成 reload。
+	 * 超星「未达到及格线，请重做」弹层的按钮就是**确定**（`popup(content, '确定', ...)`），
+	 * 点掉之后卷子原地回到可作答状态，不需要刷新；有些版本给的是「重做」，一并兜住。
 	 */
 	const clickRedoButton = async (): Promise<boolean> => {
-		const REDO = /^(重做|再做一次|重新答题|重新作答|重新做)$/;
+		const REDO = /^(确定|确认|好的|重做|再做一次|重新答题|重新作答|重新做)$/;
+		/** 只点真的看得见的按钮：「确认提交」那个弹层里同样有「确定」，点隐藏的那个等于没点 */
+		const isVisible = (el: HTMLElement) => {
+			const rect = el.getBoundingClientRect();
+			if (rect.width <= 0 || rect.height <= 0) return false;
+			const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+			return !!style && style.visibility !== 'hidden' && style.display !== 'none';
+		};
+		const popupNow = readPopupText();
+		const redoing = popupNow.visible && /(未达到及格线|不及格|未及格|请重做)/.test(popupNow.text);
 		for (const scope of [document, top?.document]) {
 			try {
-				const candidates = Array.from(
-					scope?.querySelectorAll('a, button, input[type="button"], .popDiv span, .layui-layer-btn a') || []
+				if (!scope) continue;
+				/**
+				 * 弹层的确定按钮有固定 id，优先直点
+				 *
+				 * `popup(content, '确定', ...)` 生成的就是 `#popok`，比按文案扫元素稳得多。
+				 * 只在弹窗内容确实是「不及格/请重做」时才点：`#workpop` 是复用的，
+				 * 此刻万一是「确认提交」弹层，点下去等于提前交卷。
+				 */
+				const okButton = scope.querySelector<HTMLElement>('#popok');
+				if (redoing && okButton && isVisible(okButton)) {
+					okButton.click();
+					traceRedo('点击弹层 #popok（确定）');
+					await $.sleep(1200);
+					return true;
+				}
+				/** 弹层里的按钮优先，避免撞上卷子正文里的同名按钮 */
+				const popupRoots = Array.from(
+					scope.querySelectorAll('.layui-layer, .popDiv, #workpop, .maskDiv, #popcontent') || []
 				) as HTMLElement[];
+				const candidates = [
+					...popupRoots.flatMap(
+						(root) =>
+							Array.from(root.querySelectorAll('a, button, input[type="button"], span')) as HTMLElement[]
+					),
+					/** 全页兜底时必须排掉题目区：「确定」两个字在卷子里也可能出现 */
+					...(Array.from(scope.querySelectorAll('a, button, input[type="button"]')) as HTMLElement[]).filter(
+						(el) => !el.closest('.questionLi, .TiMu')
+					)
+				];
 				for (const el of candidates) {
 					const label = ((el.innerText || (el as HTMLInputElement).value || el.textContent || '') as string)
 						.replace(/\s+/g, '')
 						.trim();
 					if (!label || label.length > 8 || !REDO.test(label)) continue;
+					if (!isVisible(el)) continue;
 					el.click();
 					await $.sleep(1500);
 					return true;
@@ -2243,94 +2797,199 @@ function workOrExam(
 	};
 
 	/**
+	 * 等不及格弹窗关掉
+	 *
+	 * 只认「弹窗消失」这一个信号，理由：
+	 * - 旧判据还要 `.questionLi .answerBg` 存在，但填空题、连线题、判断说明题根本没有
+	 *   `.answerBg`（选项在 `.textDIV` / `.eidtDiv`），整卷只要有一道这种题，
+	 *   就会被判成「复位失败」然后白刷一次页面 —— 用户看到的就是「点完直接刷新了」。
+	 * - 平台点掉「确定」后卷子本来就是原地复位，不需要等任何东西，所以这里只等弹层收起来。
+	 * - 超时也不 reload：弹层还在就手动隐藏，直接进重答，让 `doWork` 自己判断点不点得上。
+	 *   真正只读的卷子会在重答阶段 0 题成功，那时才回退刷新。
+	 */
+	const waitPopupGone = async (timeout = 4000): Promise<boolean> => {
+		const deadline = Date.now() + timeout;
+		while (Date.now() < deadline) {
+			if (!readPopupText().visible) return true;
+			await $.sleep(200);
+		}
+		try {
+			const box = top?.document?.querySelector<HTMLElement>('#workpop');
+			if (box) {
+				box.style.display = 'none';
+				traceRedo('弹窗 4 秒没关掉，已手动隐藏后继续重答');
+				return false;
+			}
+		} catch {}
+		return false;
+	};
+
+	/**
 	 * 提交作业；不及格且配置了 AI 答题时整卷重做
 	 *
-	 * 流程：提交 → 读分 → 不及格就把「整卷 + 上次答案」发给 AI → reload 重进卷子
-	 * → 用 AI 的新答案再答一遍 → 再提交……最多 `aiRedoRounds` 轮。
-	 * 为什么每轮都要 reload：卷子上的选项只能加不能减，同一页上换答案是改不干净的。
+	 * 流程：提交 → 读分 → 不及格就把「整卷 + 上次答案」发给 AI → 卷子复位 →
+	 * 用 AI 的新答案重答一遍 → 再提交……最多 `aiRedoRounds` 轮。
+	 *
+	 * **每轮都不刷新页面**：平台弹窗点掉以后卷子原地就回到可作答状态，
+	 * 上一轮的选项还预选着也没关系 —— `clearQuestionSelections` 本来就是为这个场景写的。
+	 * 刷新会把学习页的进度冲掉、还要靠 sessionStorage 接力，只有实在点不动卷子时才回退成 reload。
 	 */
-	const submitAndRedoIfFailed = async (results: any[]) => {
+	const submitAndRedoIfFailed = async (initialResults: any[]) => {
 		/** `redoEnabled` 已包含「作业 + 显式勾选 + 配了 AI」三个条件，这里不再重复判断 */
 		if (!redoEnabled) {
 			if (hasOverride) clearRedoPlan();
 			return;
 		}
 
-		const round = redoPlan?.round || 0;
-		const paper = buildPaperSnapshot(results);
+		let results = initialResults;
+		let paper = buildPaperSnapshot(results);
 		if (paper.length === 0) {
 			$console.warn('整卷重做：没有从页面上取到题目，跳过');
 			clearRedoPlan();
 			return;
 		}
 
-		$message.info({ content: '正在提交作业…', duration: 3 });
-		const recorder = createDialogRecorder();
-		await submitWorkPaper();
-		const verdict = await readSubmitVerdict(recorder);
-		recorder.stop();
-		$console.info(
-			`作业提交结果：${verdict.failed ? '未达到及格线' : '已及格 / 未读到判定'} · ${verdict.reason || '无弹窗文本'}`
-		);
+		/**
+		 * 原地循环时 `redoPlan` 不会跟着变（那是页面加载时读的常量），
+		 * 轮次和历次答案要在本地维护，否则轮次永远停在 0，会无限重做。
+		 */
+		let plan = redoPlan;
+		let round = plan?.round || 0;
 
-		if (!verdict.failed) {
-			clearRedoPlan();
+		/** 一轮 = 提交 → 判定 → 重算 → 原地重答，循环到及格 / 轮次用尽 */
+		for (;;) {
+			$message.info({ content: '正在提交作业…', duration: 3 });
+			const recorder = createDialogRecorder();
+			await submitWorkPaper();
+			const verdict = await readSubmitVerdict(recorder);
+			recorder.stop();
+			$console.info(
+				`作业提交结果：${verdict.failed ? '未达到及格线' : '已及格 / 未读到判定'} · ${verdict.reason || '无弹窗文本'}`
+			);
+
+			if (!verdict.failed) {
+				clearRedoPlan();
+				try {
+					(top as any).$?.('#workpop')?.hide?.();
+				} catch {}
+				$message.success({
+					content: verdict.score !== undefined ? `作业得分 ${verdict.score}，已及格。` : '作业已提交。',
+					duration: 0
+				});
+				return;
+			}
+
+			if (round >= maxRedoRounds) {
+				clearRedoPlan();
+				$modal.alert({
+					content: `作业未达到及格线（${verdict.reason || '平台提示需重做'}），已经重做 ${round} 轮，不再重试。`
+				});
+				return;
+			}
+
+			/**
+			 * AI 进度提示：拿句柄，算完立刻关掉
+			 *
+			 * `duration: 0` 在 easy-us 里等于「永不自动关闭」，算完不手动 remove 就会一直挂在页面上，
+			 * 内容还停在「正在重算」。这里同时给 120 秒兜底，万一异常没走到 remove 也会自己消失。
+			 */
+			const aiTip = $message.info({
+				content: `AI 正在重算整卷（${paper.length} 题），通常 5~20 秒…`,
+				duration: 120
+			});
+			const aiStartedAt = Date.now();
+			const answers = await requestPaperRedoByAI(paper, verdict.score ?? 0, round + 1, plan?.history);
+			const aiCost = Date.now() - aiStartedAt;
+			$console.info(`第 ${round + 1} 轮重做：AI 用时 ${aiCost}ms`);
+			aiTip?.remove();
+			if (!answers) {
+				clearRedoPlan();
+				$modal.alert({
+					content: `作业未达到及格线，但 AI 没有给出可用的新答案，已停止重做。${redoFailDetail()}`
+				});
+				return;
+			}
+
+			const nextPlan = {
+				round: round + 1,
+				answers,
+				scores: [...(plan?.scores || []), verdict.score ?? 0],
+				history: archiveRedoHistory(plan)
+			};
+			writeRedoPlan(nextPlan);
+			plan = nextPlan;
+			round = nextPlan.round;
+
+			$message.info({ content: `第 ${round} 轮重做：正在重新打开卷子`, duration: 5 });
+			await $.sleep(400);
+
+			/**
+			 * 点掉平台弹窗（确定 / 重做）：卷子原地复位，不刷新
+			 *
+			 * 平台点完「确定」立刻就能重答，所以这里不再「等卷子变成可作答」——
+			 * 那个等待既慢又会把填空/连线题误判成复位失败，最后白刷一次页面。
+			 */
+			const redoClicked = await clickRedoButton();
+			const popupGone = await waitPopupGone();
+			traceRedo(
+				`第 ${round} 轮：重做按钮${redoClicked ? '已点击' : '未找到'}，` +
+					`弹窗${popupGone ? '已关闭' : '残留已隐藏'}，直接原地重答`
+			);
+
+			/**
+			 * 换成本轮 AI 的答案
+			 *
+			 * answerer 里 `hasOverride` 分支会先 `clearQuestionSelections` 再点新选项，
+			 * 所以上一轮的预选不会和新答案混在一起（多选最容易被这个坑到）。
+			 */
+			for (const key of Object.keys(aiOverride)) delete aiOverride[key];
+			Object.assign(aiOverride, answers);
+			hasOverride = true;
+
+			$message.info({ content: `第 ${round} 轮重做：正在按新答案重新作答`, duration: 8 });
 			try {
-				(top as any).$?.('#workpop')?.hide?.();
-			} catch {}
-			$message.success({
-				content: verdict.score !== undefined ? `作业得分 ${verdict.score}，已及格。` : '作业已提交。',
-				duration: 0
-			});
-			return;
-		}
+				results = await worker.doWork();
+			} catch (error: any) {
+				/**
+				 * 卷子刚复位的那一瞬间，`.questionLi` 可能还没渲染出来，
+				 * `doWork` 会直接抛「未找到任何题目」。等一拍重试一次，别立刻刷页面。
+				 */
+				const reason = (error && error.message) || error;
+				traceRedo(`第 ${round} 轮：首次重答抛错（${String(reason).slice(0, 50)}），2 秒后重试`);
+				await $.sleep(2000);
+				try {
+					results = await worker.doWork();
+				} catch (retryError: any) {
+					const retryReason = (retryError && retryError.message) || retryError;
+					$console.warn('原地重答失败，回退成刷新重进：' + retryReason);
+					traceRedo(`第 ${round} 轮：重答两次都抛错，回退 reload`);
+					location.reload();
+					return;
+				}
+			}
 
-		if (round >= maxRedoRounds) {
-			clearRedoPlan();
-			$modal.alert({
-				content: `作业未达到及格线（${verdict.reason || '平台提示需重做'}），已经重做 ${round} 轮，不再重试。`
-			});
-			return;
-		}
+			paper = buildPaperSnapshot(results);
+			if (paper.length === 0) {
+				traceRedo(`第 ${round} 轮：重答后取不到题目，回退 reload`);
+				location.reload();
+				return;
+			}
 
-		/**
-		 * AI 进度提示：拿句柄，算完立刻关掉
-		 *
-		 * `duration: 0` 在 easy-us 里等于「永不自动关闭」，算完不手动 remove 就会一直挂在页面上，
-		 * 内容还停在「正在重算」。这里同时给 120 秒兜底，万一异常没走到 remove 也会自己消失。
-		 */
-		const aiTip = $message.info({ content: `AI 正在重算整卷（${paper.length} 题），通常 5~20 秒…`, duration: 120 });
-		const aiStartedAt = Date.now();
-		const answers = await requestPaperRedoByAI(paper, verdict.score ?? 0, passScore, round + 1, redoPlan?.history);
-		const aiCost = Date.now() - aiStartedAt;
-		$console.info(`第 ${round + 1} 轮重做：AI 用时 ${aiCost}ms`);
-		aiTip?.remove();
-		if (!answers) {
-			clearRedoPlan();
-			$modal.alert({ content: `作业未达到及格线，但 AI 没有给出可用的新答案，已停止重做。` });
-			return;
+			/**
+			 * 一题都没点上说明卷子还是只读（平台把选项禁用了），这时再提交也是原样不及格，
+			 * 刷新重进更省事。
+			 */
+			const filled = results.filter((item: any) => item?.result?.finish).length;
+			if (filled === 0) {
+				$console.warn('重答没有点上任何选项，回退成刷新重进');
+				traceRedo(`第 ${round} 轮：0 题作答成功，回退 reload`);
+				location.reload();
+				return;
+			}
+			traceRedo(`第 ${round} 轮：原地重答 ${filled}/${results.length} 题，准备再次提交`);
+			$message.info({ content: `第 ${round} 轮重做：已重答 ${filled} 题，即将再次提交`, duration: 4 });
+			await $.sleep(1500);
 		}
-
-		writeRedoPlan({
-			round: round + 1,
-			answers,
-			scores: [...(redoPlan?.scores || []), verdict.score ?? 0],
-			history: archiveRedoHistory(redoPlan)
-		});
-		$message.info({ content: `第 ${round + 1} 轮重做：正在重新打开卷子`, duration: 5 });
-		await $.sleep(1200);
-
-		/**
-		 * 优先点平台弹窗里的「重做」：超星有些作业只认这个入口，
-		 * 直接刷新反而停在「已提交」的结果页。
-		 */
-		const clicked = await clickRedoButton();
-		if (clicked) {
-			$message.info({ content: '已点击平台的重做按钮，等待卷子重新打开…', duration: 0 });
-			await $.sleep(4000);
-		}
-		/** 没点按钮 / 点了没反应 / 点的不是重开卷子：自己刷新，plan 在 sessionStorage 里接力 */
-		location.reload();
 	};
 
 	if (preview_mode) {
@@ -3856,8 +4515,21 @@ const JobRunner = {
 		const chapterRedoCfg = (CXProject.scripts.work?.cfg || {}) as any;
 		/** 面板上的「不及格时 AI 整卷重做」开关（学习脚本自己那一份，默认开） */
 		const chapterRedoEnabled = (CXProject.scripts.study.cfg as any).enableChapterRedo !== false;
-		const chapterPassScore = Number(chapterRedoCfg.passScore ?? 60);
+		/** 章节测验只按弹窗文案判不及格，不读分数线，所以这里只需要轮次上限 */
 		const chapterMaxRounds = Math.max(0, Math.min(5, Number(chapterRedoCfg.aiRedoRounds ?? 5)));
+
+		/**
+		 * 轮次已用尽的旧计划当场作废
+		 *
+		 * 以前「次数用完 → 清计划」只在提交判定的那一瞬间发生；如果用户是重启浏览器
+		 * 或隔天手动点进测验，计划还躺在存储里，一进来就被判「已经重做 N 轮」，
+		 * 连一次重做机会都不给。这里按当前配置重新判定：用满即作废，从头再来。
+		 */
+		if (chapterRedoPlan && (chapterRedoPlan.round || 0) >= chapterMaxRounds) {
+			traceRedo(`章节测验：旧计划已用满 ${chapterRedoPlan.round}/${chapterMaxRounds} 轮，作废并重新开始`);
+			clearRedoPlan();
+			chapterRedoPlan = undefined;
+		}
 
 		let chapterOverride: Record<string, string> = (chapterRedoPlan && chapterRedoPlan.answers) || {};
 
@@ -3910,13 +4582,7 @@ const JobRunner = {
 					duration: 120
 				});
 				const aiStartedAt = Date.now();
-				const answers = await requestPaperRedoByAI(
-					paper,
-					undefined,
-					chapterPassScore,
-					roundNo,
-					chapterRedoPlan.history
-				);
+				const answers = await requestPaperRedoByAI(paper, undefined, roundNo, chapterRedoPlan.history);
 				const aiCost = Date.now() - aiStartedAt;
 				$console.info(`第 ${roundNo} 轮重做：AI 用时 ${aiCost}ms`);
 				traceRedo(`AI 用时 ${aiCost}ms`);
@@ -3955,14 +4621,17 @@ const JobRunner = {
 					});
 					chapterOverride = {};
 					traceRedo(`AI 没有给出可用答案，保留第 ${chapterRedoPlan.round} 轮计数，本轮改用题库`);
-					$modal.alert({ content: 'AI 没能给出可用的新答案，本轮改用题库答案作答（轮次保留，不会无限重试）。' });
+					$modal.alert({
+						content: `AI 没能给出可用的新答案，本轮改用题库答案作答（轮次保留，不会无限重试）。${redoFailDetail()}`
+					});
 				}
 			}
 			/** 重新读一次，后续用最新的 round / answers */
 			chapterRedoPlan = readRedoPlan();
 		}
 
-		const hasChapterOverride = Object.keys(chapterOverride).length > 0;
+		/** 原地重做时会被改写（同页换答案），所以不能用 const */
+		let hasChapterOverride = Object.keys(chapterOverride).length > 0;
 		if (hasChapterOverride) {
 			const msg = `章节测验：使用 AI 第 ${chapterRedoPlan?.round || 1} 轮答案重新作答（${Object.keys(chapterOverride).length} 题）`;
 			$console.info(msg);
@@ -3971,7 +4640,8 @@ const JobRunner = {
 			traceRedo('章节测验：没有读到重做答案，按普通流程（卷面已有答案会直接提交）');
 		}
 
-		const frameWindow = frame.contentWindow;
+		/** iframe 重载后 `contentWindow` 会换新对象，原地重做时要跟着更新 */
+		let frameWindow = frame.contentWindow;
 
 		/**
 		 * 先等测验页面可交互
@@ -4006,12 +4676,20 @@ const JobRunner = {
 		 * 最后只点中其中一个选项，其余子题一个都没答 —— 提交后就是「测验未完成」。
 		 * 这里把每个 `readCompreHensionItem` 当成独立题目交给答题器。
 		 */
-		const questionRoots: HTMLElement[] = [];
-		for (const root of TiMu as HTMLElement[]) {
-			const items = Array.from(root.querySelectorAll<HTMLElement>('.readCompreHensionItem'));
-			if (items.length > 0) questionRoots.push(...items);
-			else questionRoots.push(root);
-		}
+		/** 按给定 document 收集题目单元（把共用案例题拆成子题） */
+		const collectQuestionRoots = (doc: Document | null | undefined): HTMLElement[] => {
+			const roots: HTMLElement[] = [];
+			if (!doc) return roots;
+			const { TiMu: doms } = domSearchAll({ TiMu: '.TiMu' }, doc);
+			for (const root of doms as HTMLElement[]) {
+				const items = Array.from(root.querySelectorAll<HTMLElement>('.readCompreHensionItem'));
+				if (items.length > 0) roots.push(...items);
+				else roots.push(root);
+			}
+			return roots;
+		};
+
+		const questionRoots: HTMLElement[] = collectQuestionRoots(frameWindow?.document);
 		if (questionRoots.length !== (TiMu as HTMLElement[]).length) {
 			const msg = `检测到共用案例题：${TiMu.length} 个大题拆成 ${questionRoots.length} 道子题分别作答`;
 			$console.info(msg);
@@ -4067,10 +4745,16 @@ const JobRunner = {
 			);
 		};
 
-		/** 新建答题器 */
-		const worker = new HonghuWorker({
-			root: questionRoots,
-			elements: {
+		/**
+		 * 新建答题器
+		 *
+		 * 做成工厂而不是直接 new：原地重做时平台会把测验 iframe 里的卷子重建成新 DOM，
+		 * 旧的 `questionRoots` 元素全部失效，必须按新 document 重新收集再建一个。
+		 */
+		const createWorker = (roots: HTMLElement[]) =>
+			new HonghuWorker({
+				root: roots,
+				elements: {
 				title: [
 					(root) => $el('.Zy_TItle .clearfix', root),
 					/** 共用案例题的子问题：题干在 `i.index` 右侧的 `.clearfix` 里 */
@@ -4098,19 +4782,44 @@ const JobRunner = {
 				const title = chapterTestTaskQuestionTitleTransform(elements.title);
 				if (title) {
 					const type = resolveQuestionType(elements);
+					/**
+					 * 写回 ctx.type
+					 *
+					 * 自定义 work 函数下引擎不会自己填这个字段，整卷重做的提示词取它就会
+					 * 全写成「未标注题型」。共用案例题没有 `answertype` 隐藏域，靠
+					 * `resolveQuestionType` 从题干标签推断，也必须一并写回。
+					 */
+					if (type && type !== 'unknown') (ctx as any).type = type;
 
 					/** 重做轮：直接用 AI 给的新答案，用题干做锚点（引擎回调顺序不保证） */
 					const searchFresh = async () => {
 						await $.sleep((period ?? 3) * 1000);
+						/** 逐个选项取文本：join 后再 split('\n') 会把「选项内部换行」当成新选项 */
+						const optionTexts =
+							type === 'completion'
+								? []
+								: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText);
+						/** 题干/选项里的公式、图表：多模态接口会随题一起收到 */
+						const images = collectQuestionImages([...elements.title, ...ctx.elements.options]);
+						/** 一题多图：合成一张卡片，免得模型把图和选项配错（单图题不动） */
+						const questionCard =
+							images.length >= 2 && aiAnswererEnabled(answererWrappers)
+								? await buildQuestionCardImage({
+										title,
+										options: optionTexts,
+										imageUrls: images,
+										typeLabel: PAPER_TYPE_LABELS[type]
+								  })
+								: undefined;
 						return defaultAnswerWrapperHandler(answererWrappers, {
 							type,
 							title,
-							options:
-								type === 'completion'
-									? ''
-									: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join('\n'),
+							options: optionTexts.join('\n'),
 							/** 题干/选项里的公式、图表：多模态接口会随题一起收到 */
-							images: collectQuestionImages([...elements.title, ...ctx.elements.options])
+							images,
+							/** 单题也可能带一串图（组合题），张数上限跟全局设置走 */
+							imagesLimit: answerImagesLimit(),
+							questionCard
 						});
 					};
 
@@ -4405,9 +5114,12 @@ const JobRunner = {
 					});
 				}
 			}
-		});
+			});
 
-		const results = await worker.doWork();
+		/** 原地重做时要换成新卷子上的答题器，所以不能是 const */
+		let worker = createWorker(questionRoots);
+
+		let results = await worker.doWork();
 
 		const msg = `答题完成，将等待 ${stopSecondWhenFinish} 秒后进行保存或提交。`;
 		$console.info(msg);
@@ -4446,12 +5158,39 @@ const JobRunner = {
 			}
 			return false;
 		};
+
+		/**
+		 * 等测验 iframe 里换成一张可作答的卷子（原地重做用）
+		 *
+		 * 平台点掉「请重做」后会把卷子重建成空白新卷，DOM 整体换新、也可能重载 iframe，
+		 * 所以不能拿旧 document 做锚，只能反复看「有没有题 + 能不能点」。
+		 * 判据放宽到填空题的 textarea，免得整卷只有填空时被判成没复位。
+		 */
+		const waitQuizRedoable = async (timeout = 12000): Promise<boolean> => {
+			const deadline = Date.now() + timeout;
+			while (Date.now() < deadline) {
+				await $.sleep(500);
+				try {
+					const doc = frame.contentWindow?.document;
+					if (!doc || doc.readyState !== 'complete') continue;
+					if (doc.querySelectorAll('.TiMu').length === 0) continue;
+					const answerable =
+						doc.querySelectorAll('li[onclick^="addChoice"]').length > 0 ||
+						doc.querySelectorAll('li[onclick^="addMultipleChoice"]').length > 0 ||
+						doc.querySelectorAll('.answerBg .answer_p').length > 0 ||
+						doc.querySelectorAll('.TiMu textarea').length > 0;
+					if (answerable) return true;
+				} catch {}
+			}
+			return false;
+		};
+
 		/**
 		 * 不及格 → AI 整卷重做（章节测验）
 		 *
-		 * 只刷新**测验自己的 iframe**，绝不动整个课程页：
-		 * 测验是课程页里的一个任务点标签，刷课程页会把标签状态丢掉，回到默认的「上一节」。
-		 * 返回 true 表示新卷子已经就绪，调用方可以递归重答一轮。
+		 * 点掉弹窗后卷子原地复位，直接重算 + 重答，**不刷新页面**。
+		 * 只有卷子确实复位不了（12 秒还没有可作答的题）才回退成刷新课程页的老路。
+		 * 返回 true 表示已经原地重答完，调用方可以接着提交下一轮。
 		 */
 		const prepareChapterRedo = async (failText: string): Promise<boolean> => {
 			const round = chapterRedoPlan?.round || 0;
@@ -4520,128 +5259,225 @@ const JobRunner = {
 			})();
 
 			/**
-			 * 存快照就刷新，**AI 留到新页面再算**
+			 * 点掉「未达到及格线，请重做」弹窗 —— 卷子当场原地复位
 			 *
-			 * 以前是「算完 AI（5~20 秒）→ 再等 1.2 秒 → 刷新」，页面一直停在
-			 * 「已提交」的结果页上，看起来像死机。现在提交判完不及格就立刻往回跳，
-			 * 新页面在测验页里显示进度并重算，感知上是「一提交就回到测验」。
+			 * 平台点完确定就是一张可作答的新卷，不需要刷新整个课程页。刷新会丢掉
+			 * 任务点标签状态、还得重新定位小节，用户看到的就是「又跳回测试页」。
 			 */
-			writeRedoPlan({
-				round: round + 1,
-				answers: {},
-				pending: true,
-				paper,
-				onlyTitles,
+			const clicked = clickPopupOk();
+			traceRedo(`第 ${round + 1} 轮：点掉判定弹窗${clicked ? `（${clicked}）` : '（没找到确定按钮）'}`);
+			await waitPopupClosed(3000);
+
+			/** 等 iframe 里的卷子回到可作答状态（平台会整体重建 DOM） */
+			if (!(await waitQuizRedoable(12000))) {
+				/** 复位不了才走老路：写待重做快照 + 刷新课程页，交给新页面重算 */
+				writeRedoPlan({
+					round: round + 1,
+					answers: {},
+					pending: true,
+					paper,
+					onlyTitles,
+					scores: [...(chapterRedoPlan?.scores || []), 0],
+					chapterId: quizChapterId,
+					history: archiveRedoHistory(chapterRedoPlan)
+				});
+				traceRedo(`卷子 12 秒没有复位，写快照并回退刷新（第 ${round + 1} 轮）`);
+				$message.info({ content: `第 ${round + 1} 轮重做：卷子未复位，回退刷新`, duration: 5 });
+				try {
+					(top as any).$?.('#workpop')?.hide?.();
+				} catch {}
+				await $.sleep(400);
+				try {
+					top?.location.reload();
+				} catch (e: any) {
+					$console.warn('刷新失败：' + ((e && e.message) || e));
+					clearRedoPlan();
+				}
+				return false;
+			}
+
+			/** 卷子已复位：AI 重算 → 原地重答，全程不刷新 */
+			/** iframe 可能重载过，window 要换成新对象，否则后面的提交还打在旧 window 上 */
+			frameWindow = frame.contentWindow || frameWindow;
+
+			/**
+			 * 复位后如果是整卷空白的卷子，就不能只补错题
+			 *
+			 * 平台「重做」给的是空白卷，`onlyTitles` 只重答错题、对题一律跳过，
+			 * 结果对题全空着交，分数反而更低。只有卷面还留着上一轮答案时才只补错题。
+			 */
+			let focusTitles = onlyTitles;
+			const afterReset = countUnansweredQuestions(frameWindow?.document);
+			if (focusTitles && afterReset.total > 0 && afterReset.unanswered === afterReset.total) {
+				focusTitles = undefined;
+				traceRedo('复位后是空白卷，改为整卷重做（否则对题会空着交）');
+			}
+
+			const roundNo = round + 1;
+			const aiTip = $message.info({
+				content: `AI 正在重算${focusTitles ? ` ${focusTitles.length} 道错题` : `整卷 ${paper.length} 题`}，通常 10~60 秒…`,
+				duration: 120
+			});
+			const aiStartedAt = Date.now();
+			const answers = await requestPaperRedoByAI(paper, undefined, roundNo, chapterRedoPlan?.history);
+			const aiCost = Date.now() - aiStartedAt;
+			$console.info(`第 ${roundNo} 轮重做：AI 用时 ${aiCost}ms`);
+			traceRedo(`AI 用时 ${aiCost}ms`);
+			aiTip?.remove();
+
+			/** 轮次不管成败都要往上走，撞到上限自然停，不会无限重试 */
+			const nextPlan: WorkRedoPlan = {
+				round: roundNo,
+				answers: answers || {},
+				pending: false,
+				onlyTitles: focusTitles,
 				scores: [...(chapterRedoPlan?.scores || []), 0],
 				chapterId: quizChapterId,
 				history: archiveRedoHistory(chapterRedoPlan)
-			});
-			traceRedo(`写入待重做快照（第 ${round + 1} 轮），立即刷新，AI 在测验页重算`);
-			$message.info({ content: `第 ${round + 1} 轮重做：返回测验页，AI 将在那里重算`, duration: 5 });
-			try {
-				(top as any).$?.('#workpop')?.hide?.();
-			} catch {}
-			/** 只留一点点时间让提示条渲染，不再等 AI */
-			await $.sleep(400);
+			};
+			writeRedoPlan(nextPlan);
+			chapterRedoPlan = nextPlan;
 
-			$console.info(`第 ${round + 1} 轮重做：刷新课程页，回到小节 ${quizChapterId || '(未知)'}`);
-			try {
-				top?.location.reload();
-			} catch (e: any) {
-				$console.warn('刷新失败：' + ((e && e.message) || e));
-				clearRedoPlan();
+			if (!answers || !Object.keys(answers).length) {
+				traceRedo('AI 没有给出可用答案，停止原地重做');
+				$modal.alert({ content: `AI 没能给出可用的新答案，本轮停止重做。${redoFailDetail()}` });
 				return false;
 			}
+
+			traceRedo(`AI 返回 ${Object.keys(answers).length} 题答案，原地重答`);
+			chapterOverride = answers;
+			hasChapterOverride = true;
+
+			/** 卷子重建过，题目 DOM 全是新的，答题器必须跟着重建 */
+			const roots = collectQuestionRoots(frame.contentWindow?.document);
+			if (!roots.length) {
+				traceRedo('新卷子没有找到题目，回退刷新');
+				try {
+					top?.location.reload();
+				} catch {}
+				return false;
+			}
+			worker = createWorker(roots);
+			const redone = await worker.doWork();
+			const filled = redone.filter((item: any) => item?.result?.finish).length;
+			results = redone;
+			if (filled === 0) {
+				traceRedo(`第 ${roundNo} 轮：一题都没点上，回退刷新`);
+				try {
+					top?.location.reload();
+				} catch {}
+				return false;
+			}
+			traceRedo(`第 ${roundNo} 轮：原地重答 ${filled}/${redone.length} 题，准备再次提交`);
+			$message.info({ content: `第 ${roundNo} 轮重做：已重答 ${filled} 题，即将再次提交`, duration: 4 });
+			await $.sleep(1200);
 			return true;
 		};
 
-		/** 非空表示这次提交没及格，需要在 uploadHandler 之后重做一轮 */
+		/**
+		 * 一轮 = 提交 → 判定 → 原地重做
+		 *
+		 * 不及格时**不刷新页面**：点掉弹窗后卷子当场复位，AI 重算完就在同一页重答，
+		 * 答完接着提交下一轮，直到及格 / 轮次用尽。以前是「判定不及格 → 刷新课程页」，
+		 * 用户看到的就是「刚点完确定就跳回测试页」，而且刷新还会把本节的任务点状态丢掉。
+		 * 只有卷子确实复位不了才回退刷新，那段逻辑在 `prepareChapterRedo` 里。
+		 */
 		let pendingRedo = '';
 
-		// 处理提交
-		await worker.uploadHandler({
-			type: upload,
-			results,
-			async callback(finishedRate, uploadable) {
-				const msg = `完成率 ${finishedRate.toFixed(2)}% :  ${uploadable ? '3秒后将自动提交' : '3秒后将自动保存'} `;
-				$console.info(msg);
-				$message.success({ content: msg, duration: 3 });
-
-				/**
-				 * 白卷拦截
-				 *
-				 * 完成率是「解析到答案的比例」，不是「卷面真的选了的比例」——
-				 * 选项选择器没匹配到时解析依然算成功，于是会出现「一题没选就提交」。
-				 * 只有**一道选择题都没选**才拦（部分未答仍按 upload 阈值走）。
-				 */
-				const blank = countUnansweredQuestions(frameWindow?.document);
-				if (uploadable && blank.total > 0 && blank.unanswered === blank.total) {
-					/**
-					 * 白卷 + 有重做计划 → 大概率是「计划里的答案跟这张卷子对不上」，
-					 * 直接清掉，下一次进来按普通流程作答。不清的话每次都会拿同一批
-					 * 答案再空点一遍，然后被拦、被跳走，这一节永远做不完。
-					 */
-					if (chapterRedoPlan) {
-						clearRedoPlan();
-						traceRedo('白卷拦截：已清空重做计划，下次按普通流程作答');
-					}
-					$modal.alert({
-						content: `检测到 ${blank.total} 道题一道都没选中（可能是选项结构变化或答案未生效），已取消自动提交，避免交白卷。`
-					});
-					traceRedo(`白卷拦截：${blank.unanswered}/${blank.total} 题未选，取消提交`);
-					return;
-				}
-
-				await $.sleep(3000);
-
-				if (uploadable) {
-					// @ts-ignore 提交
-					frameWindow.btnBlueSubmit();
-
-					await $.sleep(3000);
-					/** 确定按钮 */
-					// @ts-ignore 确定
-					frameWindow.submitCheckTimes();
-					/** 只要一点点延迟让弹窗有机会出现，剩下的交给下面的轮询，不要在这里干等 */
-					await $.sleep(600);
+		for (;;) {
+			pendingRedo = '';
+			await worker.uploadHandler({
+				type: upload,
+				results,
+				async callback(finishedRate, uploadable) {
+					const msg = `完成率 ${finishedRate.toFixed(2)}% :  ${uploadable ? '3秒后将自动提交' : '3秒后将自动保存'} `;
+					$console.info(msg);
+					$message.success({ content: msg, duration: 3 });
 
 					/**
-					 * 先读弹窗再关：`未达到及格线，请重做` 就写在 `#popcontent` 里。
-					 * 以前这里直接 hide，等于把唯一的判定信号抹掉了。
+					 * 白卷拦截
+					 *
+					 * 完成率是「解析到答案的比例」，不是「卷面真的选了的比例」——
+					 * 选项选择器没匹配到时解析依然算成功，于是会出现「一题没选就提交」。
+					 * 只有**一道选择题都没选**才拦（部分未答仍按 upload 阈值走）。
 					 */
-					const failText = await waitFailPopupText();
-					if (failText) {
-						/** 交给 uploadHandler 之后处理：那里才好递归重答一轮 */
-						pendingRedo = failText;
+					const blank = countUnansweredQuestions(frameWindow?.document);
+					if (uploadable && blank.total > 0 && blank.unanswered === blank.total) {
+						/**
+						 * 白卷 + 有重做计划 → 大概率是「计划里的答案跟这张卷子对不上」，
+						 * 直接清掉，下一次进来按普通流程作答。不清的话每次都会拿同一批
+						 * 答案再空点一遍，然后被拦、被跳走，这一节永远做不完。
+						 */
+						if (chapterRedoPlan) {
+							clearRedoPlan();
+							traceRedo('白卷拦截：已清空重做计划，下次按普通流程作答');
+						}
+						$modal.alert({
+							content: `检测到 ${blank.total} 道题一道都没选中（可能是选项结构变化或答案未生效），已取消自动提交，避免交白卷。`
+						});
+						traceRedo(`白卷拦截：${blank.unanswered}/${blank.total} 题未选，取消提交`);
 						return;
 					}
 
-					// @ts-ignore 2024/4 更新后上方函数无法关闭弹窗，需要手动关闭确定弹窗
-					top.$('#workpop').hide();
-				} else {
-					// @ts-ignore 禁止弹窗
-					frameWindow.alert = () => {};
-					// @ts-ignore 暂时保存
-					frameWindow.noSubmit();
+					await $.sleep(3000);
+
+					if (uploadable) {
+						// @ts-ignore 提交
+						frameWindow.btnBlueSubmit();
+
+						/**
+						 * 提交是两段式：`btnBlueSubmit()` 只弹「是否提交」，
+						 * 点掉确认框才会真的交卷。不点就永远停在那儿，
+						 * 既没有提交成功、也没有不及格弹窗。
+						 */
+						await $.sleep(1200);
+						if (!(await confirmSubmitPopup())) {
+							// @ts-ignore 确定按钮
+							frameWindow.submitCheckTimes?.();
+							await $.sleep(800);
+							const leftover = readPopupText();
+							if (leftover.visible && !/(未达到及格线|不及格|未及格)/.test(leftover.text)) {
+								clickPopupOk();
+							}
+						}
+
+						/** 判分是异步的，留够时间让弹窗出来；不要在这里干等，下面会轮询 */
+						await $.sleep(2500);
+
+						/**
+						 * 先读弹窗再关：`未达到及格线，请重做` 就写在 `#popcontent` 里。
+						 * 以前这里直接 hide，等于把唯一的判定信号抹掉了。
+						 */
+						const failText = await waitFailPopupText();
+						if (failText) {
+							/** 交给循环后面的就地重做 */
+							pendingRedo = failText;
+							return;
+						}
+
+						/** 及格 / 未知：把弹窗收掉，别挡着面板 */
+						try {
+							(top as any).$?.('#workpop')?.hide?.();
+						} catch {}
+					} else {
+						// @ts-ignore 禁止弹窗
+						frameWindow.alert = () => {};
+						// @ts-ignore 暂时保存
+						frameWindow.noSubmit();
+					}
 				}
-			}
-		});
+			});
+
+			if (!pendingRedo) break;
+
+			/** 原地重做一轮；返回 false 表示放弃或已经回退刷新，直接收尾 */
+			const redone = await prepareChapterRedo(pendingRedo);
+			if (!redone) break;
+		}
 
 		// 还原尺寸状态
 		if (visual_state === 'minimize' && CommonProject.scripts.render.cfg.visual !== 'minimize') {
 			CORSUtils.panelMinimize();
-		}
-
-		/**
-		 * 不及格：准备好新一轮答案、把测验 iframe 刷成新卷子，然后递归重答
-		 *
-		 * 只刷新测验 iframe，页面停在测验上；收尾（关面板 / emit done）交给新一轮，
-		 * 所以这里直接 return，不再往下走。
-		 */
-		if (pendingRedo) {
-			const scheduled = await prepareChapterRedo(pendingRedo);
-			/** 已经安排重做：页面马上刷新，收尾交给新页面 */
-			if (scheduled) return;
 		}
 
 		worker.emit('done');
