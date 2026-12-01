@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="b374b443-4d75-4bc2-a70b-8686eb8f3328";
+var __HH_BRIDGE_KEY__="9a5b7e64-ee05-4d8d-9ebb-0bd999393114";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -4695,18 +4695,99 @@ try {
       }
     };
   }
+  function questionImagePlaceholder(index) {
+    return `［图片${index}］`;
+  }
+  function collectResolvedImages(urls, resolved) {
+    if (!Array.isArray(resolved) || resolved.length === 0 || urls.length === 0)
+      return [];
+    const out = [];
+    const limit = Math.min(urls.length, resolved.length);
+    for (let i = 0; i < limit; i++) {
+      const dataUrl = resolved[i];
+      if (!dataUrl || typeof dataUrl !== "string")
+        continue;
+      out.push({ url: urls[i], dataUrl, index: out.length + 1 });
+    }
+    return out;
+  }
+  function attachQuestionImages(requestData, originalUrls, resolved, options) {
+    var _a;
+    const messages = requestData == null ? void 0 : requestData.messages;
+    if (!Array.isArray(messages))
+      return 0;
+    const images = collectResolvedImages(originalUrls, resolved);
+    if (images.length === 0)
+      return 0;
+    let target;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i] && messages[i].role === "user") {
+        target = messages[i];
+        break;
+      }
+    }
+    if (!target)
+      return 0;
+    const withPlaceholders = (text) => {
+      let out = text;
+      if (!(options == null ? void 0 : options.flatPlaceholders)) {
+        for (const img of images) {
+          if (!img.url)
+            continue;
+          out = out.split(img.url).join(questionImagePlaceholder(img.index));
+        }
+      }
+      for (const url of originalUrls) {
+        if (!url || !out.includes(url))
+          continue;
+        out = out.split(url).join("[图片]");
+      }
+      if (options == null ? void 0 : options.note)
+        out = `${out}
+${options.note}`;
+      return out;
+    };
+    const imageParts = images.map((img) => ({ type: "image_url", image_url: { url: img.dataUrl } }));
+    if (Array.isArray(target.content)) {
+      const textPart = target.content.find(
+        (part) => part && part.type === "text" && typeof part.text === "string"
+      );
+      if (textPart)
+        textPart.text = withPlaceholders(textPart.text);
+      else
+        target.content.unshift({ type: "text", text: questionImagePlaceholder(1) });
+      target.content.push(...imageParts);
+    } else {
+      target.content = [{ type: "text", text: withPlaceholders(String((_a = target.content) != null ? _a : "")) }, ...imageParts];
+    }
+    return images.length;
+  }
+  function stripQuestionImages(messages) {
+    var _a;
+    let removed = 0;
+    for (const msg2 of messages || []) {
+      if (!msg2 || !Array.isArray(msg2.content))
+        continue;
+      const kept = msg2.content.filter((part) => {
+        const isImage = part && (part.type === "image_url" || part.type === "image");
+        if (isImage)
+          removed++;
+        return !isImage;
+      });
+      if (kept.length === msg2.content.length)
+        continue;
+      msg2.content = kept.length === 0 ? "" : kept.length === 1 && ((_a = kept[0]) == null ? void 0 : _a.type) === "text" ? kept[0].text : kept;
+    }
+    return removed;
+  }
   const AnswerWrapperHandlerConfig = {
     timeout_seconds: 60
   };
-  let _sizeErrorRetryHandler;
-  function setSizeErrorRetryHandler(fn) {
-    _sizeErrorRetryHandler = fn;
+  let _payloadRetryHandler;
+  function setPayloadRetryHandler(fn) {
+    _payloadRetryHandler = fn;
   }
-  function isSizeError(error) {
-    var _a;
-    const msg2 = typeof error === "string" ? error : (error == null ? void 0 : error.message) || ((_a = error == null ? void 0 : error.toString) == null ? void 0 : _a.call(error)) || String(error || "");
-    return /413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(msg2);
-  }
+  const setSizeErrorRetryHandler = setPayloadRetryHandler;
   let _questionImageResolver;
   function setQuestionImageResolver(fn) {
     _questionImageResolver = fn;
@@ -4722,44 +4803,15 @@ try {
       console.log("答题进度回调异常", err);
     }
   }
-  function stripInjectedImageUrls(text, urls) {
-    let out = text;
-    for (const url of urls) {
-      if (url && out.includes(url))
-        out = out.split(url).join("");
-    }
-    return out;
-  }
-  function attachInlineImages(requestData, originalUrls, dataUrls) {
+  function isRetryablePayloadError(error) {
     var _a;
-    const messages = requestData == null ? void 0 : requestData.messages;
-    if (!Array.isArray(messages) || dataUrls.length === 0)
-      return false;
-    let target;
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i] && messages[i].role === "user") {
-        target = messages[i];
-        break;
-      }
+    const msg2 = typeof error === "string" ? error : (error == null ? void 0 : error.message) || ((_a = error == null ? void 0 : error.toString) == null ? void 0 : _a.call(error)) || String(error || "");
+    if (/413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(msg2)) {
+      return true;
     }
-    if (!target)
-      return false;
-    const block = `
-
-【题目图片】共 ${dataUrls.length} 张，均为 base64 编码：
-` + dataUrls.map((url, i) => `[图片${i + 1}]
-${url}`).join("\n");
-    if (Array.isArray(target.content)) {
-      const textPart = target.content.find((part) => part && part.type === "text" && typeof part.text === "string");
-      if (textPart) {
-        textPart.text = stripInjectedImageUrls(textPart.text, originalUrls) + block;
-      } else {
-        target.content.unshift({ type: "text", text: block.trim() });
-      }
-    } else {
-      target.content = stripInjectedImageUrls(String((_a = target.content) != null ? _a : ""), originalUrls) + block;
-    }
-    return true;
+    return /image_url|image[\s_-]?url|not support.*image|image.*not.*support|vision|multimodal|invalid type: sequence|expected a string/i.test(
+      msg2
+    );
   }
   function assertFinalAnswerPresent(responseData, results) {
     var _a, _b, _c, _d;
@@ -4832,20 +4884,27 @@ ${url}`).join("\n");
           } else {
             throw new Error("不支持的请求方式");
           }
-          const sourceImages = Array.isArray(env == null ? void 0 : env.images) ? env.images.filter((u) => typeof u === "string" && u).slice(0, 4) : [];
-          let imagesAttached = false;
-          if (wrapper.inlineImages === true && sourceImages.length > 0 && Array.isArray(requestData == null ? void 0 : requestData.messages)) {
+          const imageLimit = Math.max(1, Number(env == null ? void 0 : env.imagesLimit) || 30);
+          const sourceImages = Array.isArray(env == null ? void 0 : env.images) ? env.images.filter((u) => typeof u === "string" && u).slice(0, imageLimit) : [];
+          const questionCard = typeof (env == null ? void 0 : env.questionCard) === "string" ? String(env.questionCard) : "";
+          let imagesAttached = 0;
+          if (wrapper.inlineImages === true && Array.isArray(requestData == null ? void 0 : requestData.messages) && (questionCard || sourceImages.length > 0)) {
             try {
-              const resolved = _questionImageResolver ? await _questionImageResolver(sourceImages) : sourceImages;
-              if (resolved && resolved.length) {
-                imagesAttached = attachInlineImages(requestData, sourceImages, resolved);
+              if (questionCard) {
+                imagesAttached = attachQuestionImages(requestData, sourceImages, [questionCard], {
+                  flatPlaceholders: true,
+                  note: "（本题图片较多，已把题干、选项和图片按卷面顺序合并成一张整题截图，见上方图片）"
+                });
+              } else {
+                const resolved = _questionImageResolver ? await _questionImageResolver(sourceImages) : sourceImages;
+                imagesAttached = attachQuestionImages(requestData, sourceImages, resolved);
               }
             } catch (err) {
-              console.log("题目图片处理失败，按纯文本发送", err);
+              console.log("题目图片处理失败，按纯文字发送", err);
             }
           }
-          if (imagesAttached) {
-            console.log(`已把 ${sourceImages.length} 张题目图片以 base64 拼进题干`);
+          if (imagesAttached > 0) {
+            console.log(`已把 ${imagesAttached} 张题目图片以多模态形式附在消息里`);
           }
           const send = (data) => {
             var _a2;
@@ -4899,9 +4958,9 @@ ${url}`).join("\n");
           }
           collect(responseData, requestData);
         } catch (error) {
-          if (_sizeErrorRetryHandler && isSizeError(error) && url && requestData) {
+          if (_payloadRetryHandler && isRetryablePayloadError(error) && url && requestData) {
             try {
-              const newData = await _sizeErrorRetryHandler(error, JSON.parse(JSON.stringify(requestData)));
+              const newData = await _payloadRetryHandler(error, JSON.parse(JSON.stringify(requestData)));
               if (newData) {
                 const retryResponse = await Promise.race([
                   request(url.toString(), {
@@ -4948,7 +5007,7 @@ ${url}`).join("\n");
                 }
               }
             } catch (retryError) {
-              console.error("大小错误重试失败", retryError);
+              console.error("载荷重试失败（体积/多模态）", retryError);
             }
           }
           console.error(error);
@@ -7230,7 +7289,7 @@ ${url}`).join("\n");
     }
     return clone;
   }
-  function collectQuestionImages(elements2, limit = 4) {
+  function collectQuestionImages(elements2, limit = 6) {
     const urls = [];
     for (const el of elements2) {
       if (!el)
@@ -7534,6 +7593,7 @@ ${url}`).join("\n");
     }
   };
   const TAB_WORK_RESULTS_KEY = "common.work-results.results";
+  const TAB_WORK_AI_PAPER_KEY = "common.work-results.ai-paper";
   const DEFAULT_AI_ENDPOINT = "https://api.deepseek.com";
   const DEFAULT_AI_MODEL = "deepseek-flash";
   const ANSWER_PROGRESS_KEY = "common.answer-progress";
@@ -7778,6 +7838,17 @@ ${url}`).join("\n");
             separator: "自动答题设置",
             defaultValue: [],
             extra: { appConfigSync: false }
+          },
+          answerImagesLimit: {
+            label: "每次提问附带的题目图片上限（张）",
+            defaultValue: 30,
+            attrs: {
+              type: "number",
+              min: 1,
+              step: 1,
+              max: 100,
+              title: "单题提问和整卷重做时，随请求附带的题目图片张数上限。发得越多覆盖的题目越全，但请求体也越大。默认 30"
+            }
           },
           disabledAnswererWrapperNames: {
             defaultValue: [],
@@ -8517,6 +8588,10 @@ ${url}`).join("\n");
             defaultValue: true,
             extra: { appConfigSync: false }
           },
+          aiQuestionCard: {
+            defaultValue: true,
+            extra: { appConfigSync: false }
+          },
           referenceDocs: {
             defaultValue: [],
             extra: { appConfigSync: false }
@@ -8626,10 +8701,20 @@ ${url}`).join("\n");
               data.push(...results);
               return lib.$store.setTab(TAB_WORK_RESULTS_KEY, data);
             },
+            setAiPaper(paper) {
+              return lib.$store.setTab(TAB_WORK_AI_PAPER_KEY, paper);
+            },
+            getAiPaper() {
+              return lib.$store.getTab(TAB_WORK_AI_PAPER_KEY);
+            },
+            clearAiPaper() {
+              return lib.$store.setTab(TAB_WORK_AI_PAPER_KEY, null);
+            },
             init(opts) {
               CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType = opts == null ? void 0 : opts.questionPositionSyncHandlerType;
               CommonProject.scripts.workResults.methods.refreshState();
               CommonProject.scripts.workResults.methods.clearResults();
+              CommonProject.scripts.workResults.methods.clearAiPaper();
             },
             createWorkResultsPanel: (mount2) => {
               const container2 = mount2 || lib.h("div");
@@ -8640,6 +8725,25 @@ ${url}`).join("\n");
               let mouseoverIndex = -1;
               list.onscroll = () => {
                 scrollPercent = list.scrollTop / list.scrollHeight;
+              };
+              const createAiPaperLink = (paper) => {
+                if (!paper)
+                  return null;
+                const link = lib.h("a", `AI 卷面（第${paper.round}轮）`, (btn) => {
+                  btn.style.cursor = "pointer";
+                  btn.onclick = () => {
+                    lib.$modal.prompt({
+                      width: 820,
+                      content: `第 ${paper.round} 轮提交给 AI 的整卷（${paper.count} 题，随请求附图 ${paper.images} 张），可直接全选复制：`,
+                      modalInputType: "textarea",
+                      inputDefaultValue: paper.text,
+                      onConfirm: () => {
+                      }
+                    });
+                  };
+                });
+                link.title = "查看这一轮真正发给 AI 的题干、选项、上次答案和图片编号";
+                return link;
               };
               const setNumStyle = (result, num, index) => {
                 var _a;
@@ -8659,6 +8763,7 @@ ${url}`).join("\n");
               };
               const render2 = debounce_1$1(async () => {
                 const results = await CommonProject.scripts.workResults.methods.getResults();
+                const aiPaper = await CommonProject.scripts.workResults.methods.getAiPaper() || null;
                 if (results == null ? void 0 : results.length) {
                   if (results[this.cfg.currentResultIndex] === void 0) {
                     this.cfg.currentResultIndex = 0;
@@ -8791,6 +8896,7 @@ ${url}`).join("\n");
                         [
                           lib.h("span", `已搜题: ${this.cfg.requestedCount}/${this.cfg.totalQuestionCount}`),
                           lib.h("span", `已答题: ${this.cfg.resolvedCount}/${this.cfg.totalQuestionCount}`),
+                          ...aiPaper ? [createAiPaperLink(aiPaper)] : [],
                           lib.h("a", "提示", (btn) => {
                             btn.style.cursor = "pointer";
                             btn.onclick = () => {
@@ -8843,6 +8949,7 @@ ${url}`).join("\n");
               this.onConfigChange("requestedCount", render2);
               this.onConfigChange("resolvedCount", render2);
               lib.$store.addChangeListener(TAB_WORK_RESULTS_KEY, render2);
+              lib.$store.addChangeListener(TAB_WORK_AI_PAPER_KEY, render2);
               return container2;
             }
           };
@@ -9271,7 +9378,7 @@ ${url}`).join("\n");
       )
     );
   }
-  const AI_SYSTEM_PROMPT = "你是一个答题助手。请严格依据给出的「题目」和「选项」作答，只能从给定选项里选，禁止编造选项，也不允许给出选项之外的内容。\n输出要求（必须严格遵守；只输出答案本身，不要解释、不要理由、不要标点、不要引号、不要重复题干）：\n1. 单选题(single)：只输出所选项的字母，例如 A；不要输出选项文字。\n2. 多选题(multiple)：只输出所有正确选项的字母，用 # 分隔，例如 A#B#C。\n3. 判断题(judgement)：只输出所选项的文字，不要输出字母。选项写作「A.对」「B.错」时就输出「对」或「错」；写作「A.正确」「B.错误」时就输出「正确」或「错误」；必须与所选项的文字完全一致。\n4. 填空题(completion)：直接输出要填的内容，多个空用 # 分隔。\n禁止输出「正确答案是」「答案是」「因为」等任何前缀或解析，禁止输出多个选项。\n必须给出答案：无论题目是否完整、公式是否看得清、你是否确定，都必须输出一个最可能的答案。绝对禁止留空，禁止只输出「无法确定」「不知道」「看不清」「略」「无」这类说明，禁止输出空行。";
+  const AI_SYSTEM_PROMPT = "你是一个答题助手。请严格依据给出的「题目」和「选项」作答，只能从给定选项里选，禁止编造选项，也不允许给出选项之外的内容。\n题目或选项里出现「［图片N］」时，表示该处是一张随消息附上的题目图片，［图片1］即第一张题目图片（参考资料里的图片不计入编号）；必须结合图片里的公式、图表、符号作答。\n输出要求（必须严格遵守；只输出答案本身，不要解释、不要理由、不要标点、不要引号、不要重复题干）：\n1. 单选题(single)：只输出所选项的字母，例如 A；不要输出选项文字。\n2. 多选题(multiple)：只输出所有正确选项的字母，用 # 分隔，例如 A#B#C。\n3. 判断题(judgement)：只输出所选项的文字，不要输出字母。选项写作「A.对」「B.错」时就输出「对」或「错」；写作「A.正确」「B.错误」时就输出「正确」或「错误」；必须与所选项的文字完全一致。\n4. 填空题(completion)：直接输出要填的内容，多个空用 # 分隔。\n禁止输出「正确答案是」「答案是」「因为」等任何前缀或解析，禁止输出多个选项。\n必须给出答案：无论题目是否完整、公式是否看得清、你是否确定，都必须输出一个最可能的答案。绝对禁止留空，禁止只输出「无法确定」「不知道」「看不清」「略」「无」这类说明，禁止输出空行。";
   const AI_USER_PROMPT = "题目：${title}\n选项：\n${options}\n题型：${type}\n请只输出答案（必须作答，禁止留空）：";
   function resolveAiConfig() {
     let aiCfg;
@@ -9398,6 +9505,11 @@ ${url}`).join("\n");
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, w, h2);
         ctx.drawImage(img, 0, 0, w, h2);
+        const png = canvas.toDataURL("image/png");
+        if (png.length <= maxSize * 1.37) {
+          resolve(png);
+          return;
+        }
         let quality = 0.85;
         let result = canvas.toDataURL("image/jpeg", quality);
         while (result.length > maxSize * 1.37 && quality > 0.3) {
@@ -9447,13 +9559,32 @@ ${url}`).join("\n");
     }
     return compressed ? newMessages : void 0;
   }
-  setSizeErrorRetryHandler(async (_error, data) => {
+  let visionUnsupportedWarned = false;
+  function warnVisionUnsupportedOnce() {
+    if (visionUnsupportedWarned)
+      return;
+    visionUnsupportedWarned = true;
+    lib.$message.warn({
+      content: "当前 AI 模型不支持图片输入，公式/图片题已改为纯文字作答（基本靠猜）。建议在「AI 配置」里换成支持图片输入的模型（如 deepseek v4.1 flash、kimi 3.0 等）。",
+      duration: 20
+    });
+  }
+  setPayloadRetryHandler(async (_error, data) => {
     if (!data || !Array.isArray(data.messages))
       return void 0;
-    const newMessages = await compressMessagesForRetry(data.messages);
-    if (!newMessages)
-      return void 0;
-    return { ...data, messages: newMessages };
+    let changed = false;
+    const removed = stripQuestionImages(data.messages);
+    if (removed > 0) {
+      changed = true;
+      console.log(`模型不支持图片输入，已去掉 ${removed} 张题目图片后重试`);
+      warnVisionUnsupportedOnce();
+    }
+    const shrunk = await compressMessagesForRetry(data.messages);
+    if (shrunk) {
+      data.messages = shrunk;
+      changed = true;
+    }
+    return changed ? data : void 0;
   });
   const aiImageCache = /* @__PURE__ */ new Map();
   function fetchImageAsDataUrl(url) {
@@ -9506,31 +9637,268 @@ ${url}`).join("\n");
       }
     });
   }
+  const questionCardDataUrls = /* @__PURE__ */ new Set();
+  const questionCardCache = /* @__PURE__ */ new Map();
+  function aiQuestionCardEnabled() {
+    try {
+      return CommonProject.scripts.aiSettings.cfg.aiQuestionCard !== false;
+    } catch {
+      return true;
+    }
+  }
+  const CARD_WIDTH = 1100;
+  const CARD_PAD = 30;
+  const CARD_LINE_HEIGHT = 34;
+  const CARD_FONT = '22px -apple-system,"PingFang SC","Microsoft YaHei","Heiti SC",sans-serif';
+  const CARD_HEAD_FONT = 'bold 24px -apple-system,"PingFang SC","Microsoft YaHei","Heiti SC",sans-serif';
+  const CARD_NOTE_FONT = '17px -apple-system,"PingFang SC","Microsoft YaHei","Heiti SC",sans-serif';
+  const CARD_MAX_HEIGHT = 5200;
+  const CARD_MAX_IMAGE_HEIGHT = 900;
+  const CARD_DEFAULT_MAX_BYTES = 160 * 1024;
+  function escapeRegExp(text) {
+    return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  function wrapCardText(ctx, text, maxWidth) {
+    const out = [];
+    for (const paragraph of String(text || "").split("\n")) {
+      if (!paragraph) {
+        out.push("");
+        continue;
+      }
+      let line = "";
+      for (const ch of paragraph) {
+        const next2 = line + ch;
+        if (line && ctx.measureText(next2).width > maxWidth) {
+          const cut = line.lastIndexOf(" ");
+          if (cut > line.length * 0.6) {
+            out.push(line.slice(0, cut));
+            line = line.slice(cut + 1) + ch;
+          } else {
+            out.push(line);
+            line = ch;
+          }
+        } else {
+          line = next2;
+        }
+      }
+      out.push(line);
+    }
+    return out;
+  }
+  function loadCardImage(dataUrl) {
+    return new Promise((resolve) => {
+      try {
+        const img = new Image();
+        const timer = setTimeout(() => resolve(void 0), 8e3);
+        img.onload = () => {
+          clearTimeout(timer);
+          resolve(img.naturalWidth > 0 ? img : void 0);
+        };
+        img.onerror = () => {
+          clearTimeout(timer);
+          resolve(void 0);
+        };
+        img.src = dataUrl;
+      } catch {
+        resolve(void 0);
+      }
+    });
+  }
+  function estimateDataUrlBytes(dataUrl) {
+    const comma = dataUrl.indexOf(",");
+    return Math.round((dataUrl.length - comma - 1) * 0.75);
+  }
+  async function buildQuestionCardImage(params) {
+    var _a;
+    if (!aiQuestionCardEnabled())
+      return void 0;
+    if (typeof document === "undefined")
+      return void 0;
+    const urls = Array.from(new Set((params.imageUrls || []).filter((url) => typeof url === "string" && url)));
+    if (urls.length < 2)
+      return void 0;
+    const title = String(params.title || "");
+    const options = (params.options || []).map((option) => String(option || ""));
+    const budget = Math.max(
+      60 * 1024,
+      Math.min(Number(params.maxBytes) || CARD_DEFAULT_MAX_BYTES, CARD_DEFAULT_MAX_BYTES)
+    );
+    const cacheKey = `${budget}|${title}|${options.join("")}|${urls.join("")}`;
+    const cached = questionCardCache.get(cacheKey);
+    if (cached)
+      return cached;
+    try {
+      const dataUrls = await Promise.all(
+        urls.map(async (url) => {
+          if (/^data:image\//i.test(url))
+            return url;
+          try {
+            return await fetchImageAsDataUrl(url);
+          } catch {
+            return void 0;
+          }
+        })
+      );
+      const loaded = await Promise.all(dataUrls.map((dataUrl) => dataUrl ? loadCardImage(dataUrl) : void 0));
+      const urlSet = new Set(urls);
+      const imageByUrl = /* @__PURE__ */ new Map();
+      urls.forEach((url, i) => {
+        const img = loaded[i];
+        if (img)
+          imageByUrl.set(url, img);
+      });
+      const canvas = document.createElement("canvas");
+      const measure = canvas.getContext("2d");
+      if (!measure)
+        return void 0;
+      const contentWidth = CARD_WIDTH - CARD_PAD * 2;
+      const ops = [];
+      const head = `【第 ${(_a = params.index) != null ? _a : 1} 题】${params.typeLabel ? `[${params.typeLabel}]` : ""}`;
+      measure.font = CARD_HEAD_FONT;
+      ops.push({ kind: "head", lines: wrapCardText(measure, head, contentWidth) });
+      ops.push({ kind: "space", h: 10 });
+      const pushRich = (text, indent, note) => {
+        const parts = String(text || "").split(new RegExp(`(${urls.map(escapeRegExp).join("|")})`, "g"));
+        measure.font = note ? CARD_NOTE_FONT : CARD_FONT;
+        for (const part of parts) {
+          if (!part)
+            continue;
+          if (urlSet.has(part)) {
+            const img = imageByUrl.get(part);
+            if (!img) {
+              ops.push({ kind: "text", lines: ["［图片］"], indent, note });
+              continue;
+            }
+            const naturalW = img.naturalWidth || contentWidth;
+            const naturalH = img.naturalHeight || Math.round(contentWidth * 0.6);
+            let w = Math.min(contentWidth - indent, naturalW);
+            let h2 = naturalH * (w / naturalW);
+            if (h2 > CARD_MAX_IMAGE_HEIGHT) {
+              w = w * (CARD_MAX_IMAGE_HEIGHT / h2);
+              h2 = CARD_MAX_IMAGE_HEIGHT;
+            }
+            if (w > 0 && h2 > 0)
+              ops.push({ kind: "image", img, w, h: h2 });
+          } else {
+            for (const line of wrapCardText(measure, part, contentWidth - indent)) {
+              ops.push({ kind: "text", lines: [line], indent, note });
+            }
+          }
+        }
+      };
+      pushRich(title, 0);
+      ops.push({ kind: "space", h: 8 });
+      options.forEach((option, i) => {
+        pushRich(`${String.fromCharCode(65 + i)}. ${option}`, 18);
+        ops.push({ kind: "space", h: 4 });
+      });
+      measure.font = CARD_NOTE_FONT;
+      ops.push({ kind: "space", h: 8 });
+      ops.push({
+        kind: "text",
+        lines: wrapCardText(measure, "（本题已合并为一张图片，图文顺序与卷面一致）", contentWidth),
+        indent: 0,
+        note: true
+      });
+      let totalHeight = CARD_PAD * 2;
+      for (const op of ops) {
+        if (op.kind === "space")
+          totalHeight += op.h;
+        else if (op.kind === "image")
+          totalHeight += op.h + 10;
+        else
+          totalHeight += op.lines.length * CARD_LINE_HEIGHT + (op.kind === "head" ? 4 : 0);
+      }
+      const scale = totalHeight > CARD_MAX_HEIGHT ? CARD_MAX_HEIGHT / totalHeight : 1;
+      canvas.width = CARD_WIDTH;
+      canvas.height = Math.max(140, Math.ceil(totalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx)
+        return void 0;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.scale(scale, scale);
+      ctx.textBaseline = "top";
+      let y = CARD_PAD;
+      for (const op of ops) {
+        if (op.kind === "space") {
+          y += op.h;
+          continue;
+        }
+        if (op.kind === "image") {
+          ctx.drawImage(op.img, CARD_PAD, y, op.w, op.h);
+          y += op.h + 10;
+          continue;
+        }
+        if (op.kind === "head")
+          ctx.font = CARD_HEAD_FONT;
+        else
+          ctx.font = op.note ? CARD_NOTE_FONT : CARD_FONT;
+        ctx.fillStyle = op.kind === "head" ? "#101010" : op.note ? "#6e6e73" : "#1d1d1f";
+        const x = CARD_PAD + (op.kind === "text" ? op.indent : 0);
+        op.lines.forEach((line, i) => ctx.fillText(line, x, y + i * CARD_LINE_HEIGHT));
+        y += op.lines.length * CARD_LINE_HEIGHT + (op.kind === "head" ? 4 : 0);
+      }
+      let out = canvas.toDataURL("image/jpeg", 0.86);
+      for (const quality of [0.72, 0.6]) {
+        if (estimateDataUrlBytes(out) <= budget)
+          break;
+        out = canvas.toDataURL("image/jpeg", quality);
+      }
+      if (estimateDataUrlBytes(out) > budget * 1.6) {
+        console.log(`题目卡片压不到预算内（${Math.round(estimateDataUrlBytes(out) / 1024)}KB），改回分图发送`);
+        return void 0;
+      }
+      questionCardDataUrls.add(out);
+      if (questionCardCache.size > 24)
+        questionCardCache.clear();
+      questionCardCache.set(cacheKey, out);
+      return out;
+    } catch (err) {
+      console.log("题目卡片生成失败，按原方式发图", err);
+      return void 0;
+    }
+  }
   async function resolveQuestionImagesInline(urls) {
     const out = [];
-    const TOTAL_LIMIT = 200 * 1024;
+    const tier = urls.length > 12 ? { perImage: 20 * 1024, maxDim: 620 } : urls.length > 6 ? { perImage: 32 * 1024, maxDim: 720 } : { perImage: 48 * 1024, maxDim: 800 };
+    const TOTAL_LIMIT = Math.max(320 * 1024, urls.length * tier.perImage);
     let total = 0;
     for (const url of urls) {
       try {
-        let dataUrl = aiImageCache.get(url);
+        if (questionCardDataUrls.has(url)) {
+          out.push(url);
+          continue;
+        }
+        const cacheKey = `${tier.maxDim}|${url}`;
+        let dataUrl = aiImageCache.get(cacheKey);
         if (!dataUrl) {
           dataUrl = url.startsWith("data:") ? url : await fetchImageAsDataUrl(url);
-          dataUrl = await compressDataUrl(dataUrl, 48 * 1024, 800);
-          if (aiImageCache.size > 40)
+          dataUrl = await compressDataUrl(dataUrl, Math.round(tier.perImage / 1.37), tier.maxDim);
+          if (aiImageCache.size > 120)
             aiImageCache.clear();
-          aiImageCache.set(url, dataUrl);
+          aiImageCache.set(cacheKey, dataUrl);
         }
-        if (!dataUrl || !/^data:image\//i.test(dataUrl))
+        if (!dataUrl || !/^data:image\//i.test(dataUrl)) {
+          out.push(void 0);
           continue;
+        }
         if (total + dataUrl.length > TOTAL_LIMIT) {
-          console.log("题目图片总量过大，剩余图片不再发送");
-          break;
+          console.log("题目图片总量过大，剩余图片不再发送：" + url);
+          out.push(void 0);
+          continue;
         }
         total += dataUrl.length;
         out.push(dataUrl);
       } catch (e) {
         console.log("题目图片读取失败，已跳过：" + url, e);
+        out.push(void 0);
       }
+    }
+    if (urls.length > 6) {
+      console.log(
+        `题目图片 ${urls.length} 张，按 ${tier.maxDim}px / ${Math.round(tier.perImage / 1024)}KB 档压缩，合计 ${Math.round(total / 1024)}KB`
+      );
     }
     return out;
   }
@@ -9999,6 +10367,10 @@ ${url}`).join("\n");
       aiCfg.aiModel = modelInput.value;
     };
     const thinkingInput = lib.h("input", { type: "checkbox", checked: aiCfg.aiThinking !== false });
+    const questionCardInput = lib.h("input", { type: "checkbox", checked: aiCfg.aiQuestionCard !== false });
+    questionCardInput.onchange = () => {
+      aiCfg.aiQuestionCard = questionCardInput.checked;
+    };
     thinkingInput.onchange = () => {
       aiCfg.aiThinking = thinkingInput.checked;
       const aws = CommonProject.scripts.settings.cfg.answererWrappers || [];
@@ -10133,6 +10505,11 @@ ${url}`).join("\n");
         thinkingInput,
         lib.h("span", {}, "开启思考模式"),
         lib.h("span", { className: "ai-cfg-check-hint" }, "（更准确，每题多等十几秒）")
+      ]),
+      lib.h("label", { className: "ai-cfg-check" }, [
+        questionCardInput,
+        lib.h("span", {}, "多图题合并成一张图"),
+        lib.h("span", { className: "ai-cfg-check-hint" }, "（一题 ≥2 张图时，把题干文字和图片排成一张卡片再发给 AI）")
       ]),
       lib.h("div", { className: "ai-cfg-btn-row" }, [enableBtn, disableBtn, testBtn]),
       statusEl,
@@ -18465,21 +18842,68 @@ ${url}`).join("\n");
   }
   const REDO_PLAN_TTL_MS = 20 * 60 * 1e3;
   const WORK_REDO_TRACE_KEY = "cx.work.aiRedo.trace";
-  async function requestPaperRedoByAI(paper, score, passScore, round, history2) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  function aiAnswererEnabled(wrappers) {
+    return (wrappers || []).some((wrapper) => wrapper && wrapper.name === "AI答题");
+  }
+  const PAPER_TYPE_LABELS = {
+    single: "单选题",
+    multiple: "多选题",
+    judgement: "判断题",
+    completion: "填空题",
+    reader: "阅读理解",
+    fill: "完形填空",
+    line: "连线题",
+    unknown: "未标注题型"
+  };
+  let lastRedoAiError = "";
+  function failRedo(reason) {
+    lastRedoAiError = String(reason || "未知原因").replace(/\s+/g, " ").slice(0, 160);
+    traceRedo(`AI 重做失败：${lastRedoAiError}`);
+    return null;
+  }
+  function redoFailDetail() {
+    return lastRedoAiError ? `
+原因：${lastRedoAiError}` : "";
+  }
+  function toAnswerPairs(list) {
+    var _a, _b, _c, _d, _e;
+    const out = [];
+    for (const item of list) {
+      if (!item || typeof item !== "object")
+        continue;
+      const index = Number((_c = (_b = (_a = item.i) != null ? _a : item.index) != null ? _b : item.q) != null ? _c : item.no);
+      const raw = (_e = (_d = item.answer) != null ? _d : item.a) != null ? _e : item.answers;
+      const answer = Array.isArray(raw) ? raw.map((v) => String(v)).join("#") : String(raw != null ? raw : "").trim();
+      if (!Number.isFinite(index) || !answer)
+        continue;
+      out.push({ index, answer });
+    }
+    return out;
+  }
+  function salvageAnswerPairs(text) {
+    const out = [];
+    const pattern = /"(?:i|index|q|no)"\s*:\s*(\d+)[\s\S]{0,200}?"(?:answer|a|answers)"\s*:\s*("(?:[^"\\]|\\.)*"|\[[^\]]*\])/g;
+    let match;
+    while (match = pattern.exec(text)) {
+      const index = Number(match[1]);
+      try {
+        const value = JSON.parse(match[2]);
+        const answer = Array.isArray(value) ? value.map((v) => String(v)).join("#") : String(value).trim();
+        if (Number.isFinite(index) && answer)
+          out.push({ index, answer });
+      } catch {
+      }
+    }
+    return out;
+  }
+  async function requestPaperRedoByAI(paper, score, round, history2) {
+    var _a, _b, _c, _d, _e, _f, _g;
+    lastRedoAiError = "";
     const wrappers = CommonProject.scripts.settings.cfg.answererWrappers || [];
     const aiWrapper = wrappers.find((item) => item && item.name === "AI答题");
     if (!aiWrapper) {
-      traceRedo("AI 重做失败：没有找到「AI答题」配置");
-      return null;
+      return failRedo("没有找到「AI答题」配置，请先在题库里启用 AI 答题");
     }
-    const typeLabel = {
-      single: "单选题",
-      multiple: "多选题",
-      judgement: "判断题",
-      completion: "填空题",
-      unknown: "未标注题型"
-    };
     const pastAnswers = (title) => {
       const items2 = [];
       for (const record of history2 || []) {
@@ -18494,8 +18918,91 @@ ${url}`).join("\n");
     const focus = paper.filter((q) => q.wrong === true);
     const useFocus = focus.length > 0 && focus.length < paper.length;
     const targets = useFocus ? focus : paper;
-    const lines = targets.map((q) => {
-      const head = `${q.index}. [${typeLabel[q.type || "unknown"] || q.type || "未标注题型"}] ${q.title}`;
+    const isImageOnly = (q) => {
+      const text2 = [q.title, ...q.options].join("\n").replace(/https?:\/\/[^\s"'）)]+/g, "").replace(/［图片\d*］|\[图片\]/g, "").trim();
+      return text2.length < 6;
+    };
+    const MAX_REDO_IMAGES = answerImagesLimit();
+    const imageCandidates = targets.filter((q) => (q.images || []).length > 0);
+    const primaryImageQuestions = imageCandidates.filter((q) => isImageOnly(q));
+    const secondaryImageQuestions = imageCandidates.filter((q) => !isImageOnly(q));
+    const allImageUrls = [];
+    for (const q of imageCandidates) {
+      for (const url of q.images || [])
+        if (url && !allImageUrls.includes(url))
+          allImageUrls.push(url);
+    }
+    const questionCards = /* @__PURE__ */ new Map();
+    if (aiQuestionCardEnabled()) {
+      const cardQuestions = imageCandidates.filter((q) => (q.images || []).length >= 2);
+      if (cardQuestions.length > 0) {
+        const perCard = Math.max(
+          70 * 1024,
+          Math.min(160 * 1024, Math.floor(700 * 1024 / cardQuestions.length))
+        );
+        const built = await Promise.all(
+          cardQuestions.map(
+            (q) => buildQuestionCardImage({
+              title: q.title,
+              options: q.options || [],
+              imageUrls: q.images || [],
+              index: q.index,
+              typeLabel: PAPER_TYPE_LABELS[q.type || "unknown"],
+              maxBytes: perCard
+            }).catch(() => void 0)
+          )
+        );
+        cardQuestions.forEach((q, i) => {
+          const card = built[i];
+          if (card)
+            questionCards.set(q, card);
+        });
+        if (questionCards.size > 0) {
+          traceRedo(`已把 ${questionCards.size} 道多图题合成题目卡片`);
+        }
+      }
+    }
+    const imageUrls = [];
+    const fillImages = (list) => {
+      for (const q of list) {
+        const card = questionCards.get(q);
+        if (!card || imageUrls.includes(card))
+          continue;
+        if (imageUrls.length >= MAX_REDO_IMAGES)
+          break;
+        imageUrls.push(card);
+      }
+      const rest = list.filter((q) => !questionCards.has(q));
+      const maxDepth = rest.reduce((max, q) => Math.max(max, (q.images || []).length), 0);
+      for (let depth = 0; depth < maxDepth && imageUrls.length < MAX_REDO_IMAGES; depth++) {
+        for (const q of rest) {
+          const url = (q.images || [])[depth];
+          if (!url || imageUrls.includes(url))
+            continue;
+          if (imageUrls.length >= MAX_REDO_IMAGES)
+            break;
+          imageUrls.push(url);
+        }
+      }
+    };
+    fillImages(primaryImageQuestions);
+    fillImages(secondaryImageQuestions);
+    if (imageCandidates.length > 0) {
+      const covered = (list) => list.filter((q) => {
+        const card = questionCards.get(q);
+        if (card)
+          return imageUrls.includes(card);
+        return (q.images || []).some((url) => imageUrls.includes(url));
+      }).length;
+      const primaryCovered = covered(primaryImageQuestions);
+      const secondaryCovered = covered(secondaryImageQuestions);
+      const missed = imageCandidates.length - primaryCovered - secondaryCovered;
+      $console.info(
+        `第 ${round} 轮重做：随请求附上 ${imageUrls.length} 张题目图片（纯图片题 ${primaryCovered}/${primaryImageQuestions.length} 道、带文字题 ${secondaryCovered}/${secondaryImageQuestions.length} 道` + (missed > 0 ? `，${missed} 道因数量上限没附图` : "") + `）`
+      );
+    }
+    let lines = targets.map((q) => {
+      const head = `${q.index}. [${PAPER_TYPE_LABELS[q.type || "unknown"] || q.type || "未标注题型"}] ${q.title}`;
       const stripPrefix = (text2) => {
         const stripped = String(text2 || "").replace(/^[A-H][\s.．、,，:：)）]+/, "").trim();
         return stripped || String(text2 || "").trim();
@@ -18508,11 +19015,18 @@ ${url}`).join("\n");
       return head + (markTag ? " " + markTag : "") + options + `
 上次作答：${q.oldAnswer || "（空）"}` + pastLine;
     }).join("\n\n");
+    for (const url of allImageUrls) {
+      if (imageUrls.includes(url))
+        continue;
+      lines = lines.split(url).join("[图片]");
+    }
     const prompt = `下面是一次在线作业的完整题目、选项、上次提交的答案，以及前几轮重做时用过的答案（都已判错）。
 ` + (useFocus ? `本次**只需要重做其中 ${targets.length} 道错题**（平台已批改，其余题上次是对的，不要出现在答案里）。
-` : "") + (typeof score === "number" && score > 0 ? `上次得分 ${score} 分，及格线 ${passScore} 分，说明里面有错误答案。
-` : `上次没有通过（平台提示未达到及格线 ${passScore} 分），说明里面有错误答案。
-`) + `请重新作答：逐题检查上次的答案，错的改掉，对的保留。
+` : "") + (questionCards.size > 0 ? `其中 ${questionCards.size} 道题图片较多，已把整道题（题干、选项、图片按卷面顺序）排成一张图片附在后面，题干里出现的 [图片] 指的就是那张卡片里的内容，看卡片即可。
+` : "") + (typeof score === "number" && score > 0 ? `上次得分 ${score} 分，但没有通过，说明里面有错误答案。
+` : `上次没有通过平台判定，说明里面有错误答案。
+`) + `这次必须每一题都答对才算通过，请按「全部答对」的标准重做。
+请重新作答：逐题检查上次的答案，错的改掉，对的保留。
 
 输出要求（必须严格遵守）：
 1. 只输出一个 JSON 数组，不要输出解释、前后缀，也不要包代码块标记。
@@ -18521,10 +19035,12 @@ ${url}`).join("\n");
 4. answer 规则：**所有选择题（含判断题）统一输出选项字母**。单选输出 1 个字母（如 A）；多选输出字母并用 # 分隔（如 A#C）；判断题输出所选选项的字母（如 B）；填空题输出要填的内容，多个空用 # 分隔。
 5. 判断题也是选择题：禁止输出「对」「错」「正确」「错误」，只输出字母。
 6. 「历次作答」里已经试过且没通过的组合，不要原样重复，换更可能正确的答案。
+` + (imageCandidates.length ? `7. 题目或选项里的「［图片N］」表示该处是随消息附上的第 N 张图片（按出现顺序编号），纯图片题必须看图作答；出现「[图片]」表示该处有图但本次请求没附上（数量限制），这类题请按最可能的情况作答，不要跳过。
 
-题目如下：
+` : "\n") + `题目如下：
 ${lines}`;
     const safePrompt = prompt.replace(/\$\{/g, "$ {");
+    rememberAiPaper({ round, count: targets.length, images: imageUrls.length, text: prompt });
     const wrapper = {
       name: "AI整卷重做",
       url: aiWrapper.url,
@@ -18532,13 +19048,15 @@ ${lines}`;
       type: "GM_xmlhttpRequest",
       contentType: "json",
       headers: { ...aiWrapper.headers || {} },
+      inlineImages: true,
       data: {
         model: (_a = aiWrapper.data) == null ? void 0 : _a.model,
         temperature: 0,
+        ...((_b = aiWrapper.data) == null ? void 0 : _b.thinking) ? { thinking: aiWrapper.data.thinking } : {},
         messages: [
           {
             role: "system",
-            content: "你是答题助手。用户会给你一整份作业的题目、选项和他上次提交的答案，并告诉你这份卷子没及格。\n你的任务是把错的答案改对、保留对的答案，并按要求的 JSON 格式整卷输出。\n每一题都必须给出答案：题目信息不全、公式看不清、你也不确定时同样要给最可能的答案，禁止留空、禁止输出「无法确定」「不知道」这类说明，也禁止把某题从结果里省掉。"
+            content: "你是答题助手。用户会给你一整份作业的题目、选项和他上次提交的答案，并说明上次没有通过。\n你的任务是把错的答案改对、保留对的答案，并按要求的 JSON 格式整卷输出。\n每一题都必须给出答案：题目信息不全、公式看不清、你也不确定时同样要给最可能的答案，禁止留空、禁止输出「无法确定」「不知道」这类说明，也禁止把某题从结果里省掉。"
           },
           { role: "user", content: safePrompt }
         ]
@@ -18547,56 +19065,66 @@ ${lines}`;
     };
     $console.info(`第 ${round} 轮重做：把整卷 ${targets.length} 题（含上次答案）发给 AI`);
     const previousTimeout = AnswerWrapperHandlerConfig.timeout_seconds;
-    AnswerWrapperHandlerConfig.timeout_seconds = 180;
+    AnswerWrapperHandlerConfig.timeout_seconds = 300;
     let infos;
     try {
-      infos = await defaultAnswerWrapperHandler([wrapper], {});
+      infos = await defaultAnswerWrapperHandler([wrapper], {
+        images: imageUrls,
+        imagesLimit: Math.max(1, imageUrls.length)
+      });
     } finally {
       AnswerWrapperHandlerConfig.timeout_seconds = previousTimeout;
     }
-    const content = ((_d = (_c = (_b = infos == null ? void 0 : infos[0]) == null ? void 0 : _b.results) == null ? void 0 : _c[0]) == null ? void 0 : _d.answer) || "";
+    const content = ((_e = (_d = (_c = infos == null ? void 0 : infos[0]) == null ? void 0 : _c.results) == null ? void 0 : _d[0]) == null ? void 0 : _e.answer) || "";
     if (!content) {
-      const reason = ((_e = infos == null ? void 0 : infos[0]) == null ? void 0 : _e.error) || "未知原因（返回为空）";
+      const reason = String(((_f = infos == null ? void 0 : infos[0]) == null ? void 0 : _f.error) || "返回为空（请求超时或接口报错）");
       $console.warn("AI 整卷重做没有返回内容：" + reason);
-      traceRedo(`AI 重做失败：${String(reason).slice(0, 90)}`);
-      return null;
+      return failRedo(reason);
     }
     let text = String(content).trim();
     text = text.replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "");
+    let pairs = [];
     const start2 = text.indexOf("[");
     const end = text.lastIndexOf("]");
-    if (start2 === -1 || end <= start2) {
-      $console.warn("AI 整卷重做返回的不是 JSON 数组，已忽略：" + text.slice(0, 120));
-      traceRedo(`AI 重做失败：返回非 JSON（${text.slice(0, 60)}）`);
-      return null;
+    if (start2 !== -1 && end > start2) {
+      try {
+        const parsed = JSON.parse(text.slice(start2, end + 1));
+        if (Array.isArray(parsed))
+          pairs = toAnswerPairs(parsed);
+      } catch (e) {
+        $console.warn("AI 整卷重做返回的 JSON 解析失败，尝试逐条抠取：" + (e && e.message || e));
+      }
     }
-    let list;
-    try {
-      list = JSON.parse(text.slice(start2, end + 1));
-    } catch (e) {
-      const reason = e && e.message || String(e);
-      $console.warn("AI 整卷重做返回的 JSON 解析失败：" + reason);
-      traceRedo(`AI 重做失败：JSON 解析失败（${String(reason).slice(0, 60)}）`);
-      return null;
+    if (pairs.length === 0) {
+      pairs = salvageAnswerPairs(text);
+      if (pairs.length > 0) {
+        traceRedo(`AI 返回被截断，逐条抠出 ${pairs.length} 题答案`);
+      }
     }
-    if (!Array.isArray(list))
-      return null;
+    if (pairs.length === 0) {
+      $console.warn("AI 整卷重做返回的不是可用 JSON，已忽略：" + text.slice(0, 160));
+      return failRedo(`返回内容不是可解析的 JSON 数组（开头：${text.slice(0, 60) || "空"}）`);
+    }
+    if (useFocus && targets.length > 1) {
+      const expected = new Set(targets.map((q) => q.index));
+      const indexes = pairs.map((p) => p.index);
+      const overlapped = indexes.some((index) => expected.has(index));
+      const renumbered = !overlapped && indexes.length === targets.length && indexes.every((index, i) => index === i + 1);
+      if (renumbered) {
+        traceRedo(`AI 用了重新编号 1..${targets.length}，已按顺序映射回原题号`);
+        pairs = pairs.map((item, i) => ({ index: targets[i].index, answer: item.answer }));
+      }
+    }
     const answers = {};
-    for (const item of list) {
-      if (!item || typeof item !== "object")
-        continue;
-      const index = Number((_g = (_f = item.i) != null ? _f : item.index) != null ? _g : item.q);
-      const answer = String((_i = (_h = item.answer) != null ? _h : item.a) != null ? _i : "").trim();
-      if (!Number.isFinite(index) || !answer)
-        continue;
-      const question = paper[index - 1];
+    for (const item of pairs) {
+      const question = paper[item.index - 1];
       if (!question || !question.title)
         continue;
-      answers[question.title] = answer;
+      answers[question.title] = item.answer;
     }
     if (Object.keys(answers).length === 0) {
-      $console.warn("AI 整卷重做解析出来的答案是空的");
-      return null;
+      $console.warn(`AI 整卷重做解析出来的答案是空的（题号对不上卷面，共 ${pairs.length} 条）`);
+      return failRedo(`题号与卷面不一致（AI 给了 ${pairs.length} 条，题号 ${(_g = pairs[0]) == null ? void 0 : _g.index} 起）`);
     }
     $console.info(
       `第 ${round} 轮重做：拿到 ${Object.keys(answers).length}/${targets.length} 道题的新答案${useFocus ? `（只重做 ${targets.length} 道错题）` : ""}`
@@ -18782,42 +19310,47 @@ ${lines}`;
     }
     return picked;
   }
-  function readRedoPlan() {
-    let best;
-    for (const store2 of [localStorage, sessionStorage]) {
-      try {
-        const raw = store2.getItem(WORK_REDO_KEY);
-        if (!raw)
-          continue;
-        const plan = JSON.parse(raw);
-        if (!plan || typeof plan !== "object" || !plan.answers)
-          continue;
-        if (plan.ts && Date.now() - Number(plan.ts) > REDO_PLAN_TTL_MS) {
-          try {
-            store2.removeItem(WORK_REDO_KEY);
-          } catch {
-          }
-          continue;
-        }
-        if (!best || Number(plan.ts || 0) > Number(best.ts || 0))
-          best = plan;
-      } catch {
-      }
+  const WORK_AI_PAPER_KEY = "common.work-results.ai-paper";
+  function rememberAiPaper(snapshot) {
+    try {
+      Promise.resolve(lib.$store.setTab(WORK_AI_PAPER_KEY, { ...snapshot, at: Date.now() })).catch(() => {
+      });
+    } catch {
     }
-    return best;
+  }
+  function readRedoPlan() {
+    try {
+      localStorage.removeItem(WORK_REDO_KEY);
+    } catch {
+    }
+    try {
+      const raw = sessionStorage.getItem(WORK_REDO_KEY);
+      if (!raw)
+        return void 0;
+      const plan = JSON.parse(raw);
+      if (!plan || typeof plan !== "object" || !plan.answers)
+        return void 0;
+      if (plan.ts && Date.now() - Number(plan.ts) > REDO_PLAN_TTL_MS) {
+        try {
+          sessionStorage.removeItem(WORK_REDO_KEY);
+        } catch {
+        }
+        return void 0;
+      }
+      return plan;
+    } catch {
+      return void 0;
+    }
   }
   function writeRedoPlan(plan) {
-    const payload = JSON.stringify({ ...plan, ts: Date.now() });
-    for (const store2 of [localStorage, sessionStorage]) {
-      try {
-        store2.setItem(WORK_REDO_KEY, payload);
-      } catch {
-      }
+    try {
+      sessionStorage.setItem(WORK_REDO_KEY, JSON.stringify({ ...plan, ts: Date.now() }));
+    } catch {
     }
     traceRedo(`写入计划 round=${plan.round} 题数=${Object.keys(plan.answers).length} 小节=${plan.chapterId || "-"}`);
   }
   function clearRedoPlan() {
-    for (const store2 of [localStorage, sessionStorage]) {
+    for (const store2 of [sessionStorage, localStorage]) {
       try {
         store2.removeItem(WORK_REDO_KEY);
       } catch {
@@ -18833,22 +19366,71 @@ ${lines}`;
     } catch {
     }
   }
+  const DEFAULT_ANSWER_IMAGES_LIMIT = 30;
+  function answerImagesLimit() {
+    var _a;
+    try {
+      const raw = Number((_a = CommonProject.scripts.settings.cfg) == null ? void 0 : _a.answerImagesLimit);
+      if (Number.isFinite(raw) && raw >= 1)
+        return Math.floor(raw);
+    } catch {
+    }
+    return DEFAULT_ANSWER_IMAGES_LIMIT;
+  }
+  function resolvePaperQuestionType(ctx) {
+    var _a, _b, _c;
+    const fromCtx = ctx == null ? void 0 : ctx.type;
+    if (fromCtx && fromCtx !== "unknown")
+      return fromCtx;
+    const inputs = (((_a = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _a.type) || []).filter(Boolean);
+    const picked = inputs.find((el) => {
+      var _a2;
+      return /type\d+/.test(((_a2 = el == null ? void 0 : el.getAttribute) == null ? void 0 : _a2.call(el, "name")) || "");
+    }) || inputs[0];
+    const byInput = picked ? getQuestionType$1(parseInt(picked.value)) : void 0;
+    if (byInput && byInput !== "reader")
+      return byInput;
+    const label = (((_b = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _b.title) || []).map((el) => el ? el.textContent || "" : "").join(" ");
+    if (/多选/.test(label))
+      return "multiple";
+    if (/单选/.test(label))
+      return "single";
+    if (/判断/.test(label))
+      return "judgement";
+    if (/填空/.test(label))
+      return "completion";
+    const options = (((_c = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _c.options) || []).filter(Boolean);
+    if (options.some((el) => el.tagName === "TEXTAREA"))
+      return "completion";
+    if (options.length === 2) {
+      const texts = options.map(
+        (el) => String(el.innerText || el.textContent || "").replace(/^[A-H][\s.．、,，:：)）]+/, "").trim()
+      );
+      if (texts.every((text) => /^(对|错|正确|错误|是|否|√|×|T|F)$/i.test(text)))
+        return "judgement";
+    }
+    return byInput || "unknown";
+  }
   function buildPaperSnapshotFromResults(results, titleTransform) {
     return results.map((item, i) => {
-      var _a, _b;
+      var _a, _b, _c, _d;
       const ctx = item && item.ctx;
       const title = ctx ? titleTransform(ctx.elements.title || []) : "";
       const options = (((_a = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _a.options) || []).map(
         (option) => optimizationElementWithImage(option, true).innerText.trim()
       );
-      const picked = (((_b = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _b.options) || []).map((option, index) => isOptionPicked(option) ? String.fromCharCode(65 + index) : "").filter(Boolean);
+      const images = collectQuestionImages(
+        [...((_b = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _b.title) || [], ...((_c = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _c.options) || []],
+        9
+      );
+      const picked = (((_d = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _d.options) || []).map((option, index) => isOptionPicked(option) ? String.fromCharCode(65 + index) : "").filter(Boolean);
       const oldAnswer = picked.length ? picked.join("#") : String(
         ((ctx == null ? void 0 : ctx.searchInfos) || []).map((info) => {
           var _a2, _b2;
           return (_b2 = (_a2 = info == null ? void 0 : info.results) == null ? void 0 : _a2[0]) == null ? void 0 : _b2.answer;
         }).find((answer) => answer) || ""
       ).trim();
-      return { index: i + 1, title, type: ctx == null ? void 0 : ctx.type, options, oldAnswer };
+      return { index: i + 1, title, type: resolvePaperQuestionType(ctx), options, images, oldAnswer };
     }).filter((question) => !!question.title).map((question, i) => ({ ...question, index: i + 1 }));
   }
   function readPopupText() {
@@ -18881,6 +19463,84 @@ ${lines}`;
     }
     return "";
   }
+  function clickPopupOk() {
+    var _a;
+    const PICK = /^(确定|确认|是|好的|提交|确定提交)$/;
+    for (const scope of [document, top$1 == null ? void 0 : top$1.document]) {
+      try {
+        if (!scope)
+          continue;
+        const ok = scope.querySelector("#popok");
+        const style = ok ? (_a = scope.defaultView) == null ? void 0 : _a.getComputedStyle(ok) : null;
+        if (ok && style && style.display !== "none") {
+          const label = (ok.innerText || ok.value || "确定").trim();
+          ok.click();
+          return label || "确定";
+        }
+      } catch {
+      }
+    }
+    for (const scope of [document, top$1 == null ? void 0 : top$1.document]) {
+      try {
+        if (!scope)
+          continue;
+        for (const root2 of Array.from(
+          scope.querySelectorAll("#workpop, .popDiv, .layui-layer")
+        )) {
+          const btn = Array.from(
+            root2.querySelectorAll('a, button, input[type="button"], span')
+          ).find((el) => {
+            const label = (el.innerText || el.value || "").replace(/\s+/g, "");
+            if (!PICK.test(label))
+              return false;
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+          });
+          if (btn) {
+            const label = (btn.innerText || btn.value || "确定").trim();
+            btn.click();
+            return label || "确定";
+          }
+        }
+      } catch {
+      }
+    }
+    return "";
+  }
+  async function waitPopupClosed(timeout = 4e3) {
+    var _a;
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      if (!readPopupText().visible)
+        return true;
+      await $.sleep(200);
+    }
+    try {
+      const box = (_a = top$1 == null ? void 0 : top$1.document) == null ? void 0 : _a.querySelector("#workpop");
+      if (box)
+        box.style.display = "none";
+    } catch {
+    }
+    return false;
+  }
+  async function confirmSubmitPopup(timeout = 5e3) {
+    const CONFIRM = /(是否|确认|确定).{0,12}(提交|交卷|保存)|提交(作业|试卷|本次)?\s*[？?]/;
+    const SKIP = /(未达到及格线|不及格|未及格|提交成功|已提交|作业已完成|已保存)/;
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      const { text, visible } = readPopupText();
+      if (visible && text && CONFIRM.test(text) && !SKIP.test(text)) {
+        const label = clickPopupOk();
+        if (label) {
+          $console.info(`提交确认框「${text.slice(0, 60)}」→ 已点「${label}」`);
+          await $.sleep(600);
+          return true;
+        }
+      }
+      await $.sleep(300);
+    }
+    return false;
+  }
   function workOrExam$1(type = "work", {
     answererWrappers,
     period,
@@ -18895,6 +19555,8 @@ ${lines}`;
       CommonProject.scripts.workResults.methods.init({
         questionPositionSyncHandlerType: "cx"
       });
+    } else {
+      CommonProject.scripts.workResults.methods.clearAiPaper();
     }
     const redoCfg = ((_a = CXProject.scripts.work) == null ? void 0 : _a.cfg) || {};
     const aiConfigured = (CommonProject.scripts.settings.cfg.answererWrappers || []).some(
@@ -18904,9 +19566,14 @@ ${lines}`;
     const finishTip = redoEnabled ? "作业已完成，将自动提交并读取分数（可在面板关闭「不及格时 AI 整卷重做」）" : "作业/考试完成，请自行检查后保存或提交。";
     const passScore = Number((_b = redoCfg.passScore) != null ? _b : 60);
     const maxRedoRounds = Math.max(0, Math.min(5, Number((_c = redoCfg.aiRedoRounds) != null ? _c : 5)));
-    const redoPlan = readRedoPlan();
-    const aiOverride = redoPlan && redoPlan.answers || {};
-    const hasOverride = Object.keys(aiOverride).length > 0;
+    let redoPlan = readRedoPlan();
+    if (redoPlan && (redoPlan.round || 0) >= maxRedoRounds) {
+      traceRedo(`旧计划已用满 ${redoPlan.round}/${maxRedoRounds} 轮，作废并重新开始`);
+      clearRedoPlan();
+      redoPlan = void 0;
+    }
+    const aiOverride = { ...redoPlan && redoPlan.answers || {} };
+    let hasOverride = Object.keys(aiOverride).length > 0;
     if (hasOverride) {
       lib.$message.info({
         content: `正在用 AI 的第 ${((redoPlan == null ? void 0 : redoPlan.round) || 1) + 1} 轮答案重新作答（上次 ${((redoPlan == null ? void 0 : redoPlan.scores) || []).join(" / ") || "?"} 分）`,
@@ -18963,13 +19630,25 @@ ${lines}`;
           if (title) {
             const typeInput = elements2.type[0];
             const type2 = (typeInput ? getQuestionType$1(parseInt(typeInput.value)) : void 0) || "unknown";
+            if (type2 !== "unknown")
+              ctx.type = type2;
             const searchFresh = async () => {
               await $.sleep((period != null ? period : 3) * 1e3);
+              const optionTexts = type2 === "completion" ? [] : ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText);
+              const images = collectQuestionImages([...elements2.title, ...ctx.elements.options]);
+              const questionCard = images.length >= 2 && aiAnswererEnabled(answererWrappers) ? await buildQuestionCardImage({
+                title,
+                options: optionTexts,
+                imageUrls: images,
+                typeLabel: PAPER_TYPE_LABELS[type2]
+              }) : void 0;
               return defaultAnswerWrapperHandler(answererWrappers, {
                 type: type2,
                 title,
-                options: type2 === "completion" ? "" : ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join("\n"),
-                images: collectQuestionImages([...elements2.title, ...ctx.elements.options])
+                options: optionTexts.join("\n"),
+                images,
+                imagesLimit: answerImagesLimit(),
+                questionCard
               });
             };
             if (hasOverride) {
@@ -19133,8 +19812,17 @@ ${lines}`;
       if (!callPageFn("btnBlueSubmit")) {
         (_a2 = document.querySelector('#tiJiao, .btnSubmit, [onclick*="btnBlueSubmit"]')) == null ? void 0 : _a2.click();
       }
-      await $.sleep(3e3);
-      callPageFn("submitCheckTimes");
+      const confirmed = await confirmSubmitPopup();
+      if (!confirmed) {
+        callPageFn("submitCheckTimes");
+        await $.sleep(800);
+        const leftover = readPopupText();
+        if (leftover.visible && !/(未达到及格线|不及格|未及格)/.test(leftover.text)) {
+          const label = clickPopupOk();
+          if (label)
+            $console.info(`submitCheckTimes 没能关掉确认框，已改点「${label}」`);
+        }
+      }
       await $.sleep(3e3);
     };
     const collectDialogTexts = () => {
@@ -19237,15 +19925,44 @@ ${lines}`;
       return { failed: false, reason: "unknown" };
     };
     const clickRedoButton = async () => {
-      const REDO = /^(重做|再做一次|重新答题|重新作答|重新做)$/;
+      const REDO = /^(确定|确认|好的|重做|再做一次|重新答题|重新作答|重新做)$/;
+      const isVisible = (el) => {
+        var _a2;
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0)
+          return false;
+        const style = (_a2 = el.ownerDocument.defaultView) == null ? void 0 : _a2.getComputedStyle(el);
+        return !!style && style.visibility !== "hidden" && style.display !== "none";
+      };
+      const popupNow = readPopupText();
+      const redoing = popupNow.visible && /(未达到及格线|不及格|未及格|请重做)/.test(popupNow.text);
       for (const scope of [document, top$1 == null ? void 0 : top$1.document]) {
         try {
-          const candidates = Array.from(
-            (scope == null ? void 0 : scope.querySelectorAll('a, button, input[type="button"], .popDiv span, .layui-layer-btn a')) || []
+          if (!scope)
+            continue;
+          const okButton = scope.querySelector("#popok");
+          if (redoing && okButton && isVisible(okButton)) {
+            okButton.click();
+            traceRedo("点击弹层 #popok（确定）");
+            await $.sleep(1200);
+            return true;
+          }
+          const popupRoots = Array.from(
+            scope.querySelectorAll(".layui-layer, .popDiv, #workpop, .maskDiv, #popcontent") || []
           );
+          const candidates = [
+            ...popupRoots.flatMap(
+              (root2) => Array.from(root2.querySelectorAll('a, button, input[type="button"], span'))
+            ),
+            ...Array.from(scope.querySelectorAll('a, button, input[type="button"]')).filter(
+              (el) => !el.closest(".questionLi, .TiMu")
+            )
+          ];
           for (const el of candidates) {
             const label = (el.innerText || el.value || el.textContent || "").replace(/\s+/g, "").trim();
             if (!label || label.length > 8 || !REDO.test(label))
+              continue;
+            if (!isVisible(el))
               continue;
             el.click();
             await $.sleep(1500);
@@ -19256,72 +19973,142 @@ ${lines}`;
       }
       return false;
     };
-    const submitAndRedoIfFailed = async (results) => {
+    const waitPopupGone = async (timeout = 4e3) => {
+      var _a2;
+      const deadline = Date.now() + timeout;
+      while (Date.now() < deadline) {
+        if (!readPopupText().visible)
+          return true;
+        await $.sleep(200);
+      }
+      try {
+        const box = (_a2 = top$1 == null ? void 0 : top$1.document) == null ? void 0 : _a2.querySelector("#workpop");
+        if (box) {
+          box.style.display = "none";
+          traceRedo("弹窗 4 秒没关掉，已手动隐藏后继续重答");
+          return false;
+        }
+      } catch {
+      }
+      return false;
+    };
+    const submitAndRedoIfFailed = async (initialResults) => {
       var _a2, _b2, _c2, _d, _e;
       if (!redoEnabled) {
         if (hasOverride)
           clearRedoPlan();
         return;
       }
-      const round = (redoPlan == null ? void 0 : redoPlan.round) || 0;
-      const paper = buildPaperSnapshot(results);
+      let results = initialResults;
+      let paper = buildPaperSnapshot(results);
       if (paper.length === 0) {
         $console.warn("整卷重做：没有从页面上取到题目，跳过");
         clearRedoPlan();
         return;
       }
-      lib.$message.info({ content: "正在提交作业…", duration: 3 });
-      const recorder = createDialogRecorder();
-      await submitWorkPaper();
-      const verdict = await readSubmitVerdict(recorder);
-      recorder.stop();
-      $console.info(
-        `作业提交结果：${verdict.failed ? "未达到及格线" : "已及格 / 未读到判定"} · ${verdict.reason || "无弹窗文本"}`
-      );
-      if (!verdict.failed) {
-        clearRedoPlan();
-        try {
-          (_c2 = (_b2 = (_a2 = top$1.$) == null ? void 0 : _a2.call(top$1, "#workpop")) == null ? void 0 : _b2.hide) == null ? void 0 : _c2.call(_b2);
-        } catch {
+      let plan = redoPlan;
+      let round = (plan == null ? void 0 : plan.round) || 0;
+      for (; ; ) {
+        lib.$message.info({ content: "正在提交作业…", duration: 3 });
+        const recorder = createDialogRecorder();
+        await submitWorkPaper();
+        const verdict = await readSubmitVerdict(recorder);
+        recorder.stop();
+        $console.info(
+          `作业提交结果：${verdict.failed ? "未达到及格线" : "已及格 / 未读到判定"} · ${verdict.reason || "无弹窗文本"}`
+        );
+        if (!verdict.failed) {
+          clearRedoPlan();
+          try {
+            (_c2 = (_b2 = (_a2 = top$1.$) == null ? void 0 : _a2.call(top$1, "#workpop")) == null ? void 0 : _b2.hide) == null ? void 0 : _c2.call(_b2);
+          } catch {
+          }
+          lib.$message.success({
+            content: verdict.score !== void 0 ? `作业得分 ${verdict.score}，已及格。` : "作业已提交。",
+            duration: 0
+          });
+          return;
         }
-        lib.$message.success({
-          content: verdict.score !== void 0 ? `作业得分 ${verdict.score}，已及格。` : "作业已提交。",
-          duration: 0
+        if (round >= maxRedoRounds) {
+          clearRedoPlan();
+          lib.$modal.alert({
+            content: `作业未达到及格线（${verdict.reason || "平台提示需重做"}），已经重做 ${round} 轮，不再重试。`
+          });
+          return;
+        }
+        const aiTip = lib.$message.info({
+          content: `AI 正在重算整卷（${paper.length} 题），通常 5~20 秒…`,
+          duration: 120
         });
-        return;
+        const aiStartedAt = Date.now();
+        const answers = await requestPaperRedoByAI(paper, (_d = verdict.score) != null ? _d : 0, round + 1, plan == null ? void 0 : plan.history);
+        const aiCost = Date.now() - aiStartedAt;
+        $console.info(`第 ${round + 1} 轮重做：AI 用时 ${aiCost}ms`);
+        aiTip == null ? void 0 : aiTip.remove();
+        if (!answers) {
+          clearRedoPlan();
+          lib.$modal.alert({
+            content: `作业未达到及格线，但 AI 没有给出可用的新答案，已停止重做。${redoFailDetail()}`
+          });
+          return;
+        }
+        const nextPlan = {
+          round: round + 1,
+          answers,
+          scores: [...(plan == null ? void 0 : plan.scores) || [], (_e = verdict.score) != null ? _e : 0],
+          history: archiveRedoHistory(plan)
+        };
+        writeRedoPlan(nextPlan);
+        plan = nextPlan;
+        round = nextPlan.round;
+        lib.$message.info({ content: `第 ${round} 轮重做：正在重新打开卷子`, duration: 5 });
+        await $.sleep(400);
+        const redoClicked = await clickRedoButton();
+        const popupGone = await waitPopupGone();
+        traceRedo(
+          `第 ${round} 轮：重做按钮${redoClicked ? "已点击" : "未找到"}，弹窗${popupGone ? "已关闭" : "残留已隐藏"}，直接原地重答`
+        );
+        for (const key of Object.keys(aiOverride))
+          delete aiOverride[key];
+        Object.assign(aiOverride, answers);
+        hasOverride = true;
+        lib.$message.info({ content: `第 ${round} 轮重做：正在按新答案重新作答`, duration: 8 });
+        try {
+          results = await worker.doWork();
+        } catch (error) {
+          const reason = error && error.message || error;
+          traceRedo(`第 ${round} 轮：首次重答抛错（${String(reason).slice(0, 50)}），2 秒后重试`);
+          await $.sleep(2e3);
+          try {
+            results = await worker.doWork();
+          } catch (retryError) {
+            const retryReason = retryError && retryError.message || retryError;
+            $console.warn("原地重答失败，回退成刷新重进：" + retryReason);
+            traceRedo(`第 ${round} 轮：重答两次都抛错，回退 reload`);
+            location.reload();
+            return;
+          }
+        }
+        paper = buildPaperSnapshot(results);
+        if (paper.length === 0) {
+          traceRedo(`第 ${round} 轮：重答后取不到题目，回退 reload`);
+          location.reload();
+          return;
+        }
+        const filled = results.filter((item) => {
+          var _a3;
+          return (_a3 = item == null ? void 0 : item.result) == null ? void 0 : _a3.finish;
+        }).length;
+        if (filled === 0) {
+          $console.warn("重答没有点上任何选项，回退成刷新重进");
+          traceRedo(`第 ${round} 轮：0 题作答成功，回退 reload`);
+          location.reload();
+          return;
+        }
+        traceRedo(`第 ${round} 轮：原地重答 ${filled}/${results.length} 题，准备再次提交`);
+        lib.$message.info({ content: `第 ${round} 轮重做：已重答 ${filled} 题，即将再次提交`, duration: 4 });
+        await $.sleep(1500);
       }
-      if (round >= maxRedoRounds) {
-        clearRedoPlan();
-        lib.$modal.alert({
-          content: `作业未达到及格线（${verdict.reason || "平台提示需重做"}），已经重做 ${round} 轮，不再重试。`
-        });
-        return;
-      }
-      const aiTip = lib.$message.info({ content: `AI 正在重算整卷（${paper.length} 题），通常 5~20 秒…`, duration: 120 });
-      const aiStartedAt = Date.now();
-      const answers = await requestPaperRedoByAI(paper, (_d = verdict.score) != null ? _d : 0, passScore, round + 1, redoPlan == null ? void 0 : redoPlan.history);
-      const aiCost = Date.now() - aiStartedAt;
-      $console.info(`第 ${round + 1} 轮重做：AI 用时 ${aiCost}ms`);
-      aiTip == null ? void 0 : aiTip.remove();
-      if (!answers) {
-        clearRedoPlan();
-        lib.$modal.alert({ content: `作业未达到及格线，但 AI 没有给出可用的新答案，已停止重做。` });
-        return;
-      }
-      writeRedoPlan({
-        round: round + 1,
-        answers,
-        scores: [...(redoPlan == null ? void 0 : redoPlan.scores) || [], (_e = verdict.score) != null ? _e : 0],
-        history: archiveRedoHistory(redoPlan)
-      });
-      lib.$message.info({ content: `第 ${round + 1} 轮重做：正在重新打开卷子`, duration: 5 });
-      await $.sleep(1200);
-      const clicked = await clickRedoButton();
-      if (clicked) {
-        lib.$message.info({ content: "已点击平台的重做按钮，等待卷子重新打开…", duration: 0 });
-        await $.sleep(4e3);
-      }
-      location.reload();
     };
     if (preview_mode) {
       worker.doWork().then(async (results) => {
@@ -20269,7 +21056,7 @@ ${lines}`;
       await $.sleep(5e3);
     },
     async chapter(frame, options) {
-      var _a, _b, _c, _d, _e, _f, _g;
+      var _a, _b, _c, _d, _e, _f;
       const { answererWrappers, period, upload, thread, stopSecondWhenFinish, redundanceWordsText, answerSeparators } = options;
       if (answererWrappers === void 0 || answererWrappers.length === 0) {
         answerWrapperEmptyWarning(0);
@@ -20288,8 +21075,12 @@ ${lines}`;
       }
       const chapterRedoCfg = ((_b = CXProject.scripts.work) == null ? void 0 : _b.cfg) || {};
       const chapterRedoEnabled = CXProject.scripts.study.cfg.enableChapterRedo !== false;
-      const chapterPassScore = Number((_c = chapterRedoCfg.passScore) != null ? _c : 60);
-      const chapterMaxRounds = Math.max(0, Math.min(5, Number((_d = chapterRedoCfg.aiRedoRounds) != null ? _d : 5)));
+      const chapterMaxRounds = Math.max(0, Math.min(5, Number((_c = chapterRedoCfg.aiRedoRounds) != null ? _c : 5)));
+      if (chapterRedoPlan && (chapterRedoPlan.round || 0) >= chapterMaxRounds) {
+        traceRedo(`章节测验：旧计划已用满 ${chapterRedoPlan.round}/${chapterMaxRounds} 轮，作废并重新开始`);
+        clearRedoPlan();
+        chapterRedoPlan = void 0;
+      }
       let chapterOverride = chapterRedoPlan && chapterRedoPlan.answers || {};
       if (chapterRedoPlan && chapterRedoPlan.pending && (chapterRedoPlan.paper || []).length) {
         if (!chapterRedoEnabled) {
@@ -20300,7 +21091,7 @@ ${lines}`;
         } else {
           const paper = chapterRedoPlan.paper;
           const roundNo = chapterRedoPlan.round || 1;
-          const marks = markWrongQuestions(paper, ((_e = frame.contentWindow) == null ? void 0 : _e.document) || null);
+          const marks = markWrongQuestions(paper, ((_d = frame.contentWindow) == null ? void 0 : _d.document) || null);
           if (marks.marked === 0) {
             chapterRedoPlan.onlyTitles = void 0;
             traceRedo("重做卷没有批改标记，整卷重做");
@@ -20319,19 +21110,13 @@ ${lines}`;
             duration: 120
           });
           const aiStartedAt = Date.now();
-          const answers = await requestPaperRedoByAI(
-            paper,
-            void 0,
-            chapterPassScore,
-            roundNo,
-            chapterRedoPlan.history
-          );
+          const answers = await requestPaperRedoByAI(paper, void 0, roundNo, chapterRedoPlan.history);
           const aiCost = Date.now() - aiStartedAt;
           $console.info(`第 ${roundNo} 轮重做：AI 用时 ${aiCost}ms`);
           traceRedo(`AI 用时 ${aiCost}ms`);
           aiTip == null ? void 0 : aiTip.remove();
           if (answers) {
-            const prevAnswers = ((_g = (_f = chapterRedoPlan.history) == null ? void 0 : _f[chapterRedoPlan.history.length - 1]) == null ? void 0 : _g.answers) || {};
+            const prevAnswers = ((_f = (_e = chapterRedoPlan.history) == null ? void 0 : _e[chapterRedoPlan.history.length - 1]) == null ? void 0 : _f.answers) || {};
             const identical = Object.keys(answers).length === Object.keys(prevAnswers).length && Object.keys(answers).every((key) => answers[key] === prevAnswers[key]);
             if (identical) {
               $console.warn("AI 这一轮的答案与上一轮完全相同（已把历次作答一并给它，仍未改动）");
@@ -20354,12 +21139,14 @@ ${lines}`;
             });
             chapterOverride = {};
             traceRedo(`AI 没有给出可用答案，保留第 ${chapterRedoPlan.round} 轮计数，本轮改用题库`);
-            lib.$modal.alert({ content: "AI 没能给出可用的新答案，本轮改用题库答案作答（轮次保留，不会无限重试）。" });
+            lib.$modal.alert({
+              content: `AI 没能给出可用的新答案，本轮改用题库答案作答（轮次保留，不会无限重试）。${redoFailDetail()}`
+            });
           }
         }
         chapterRedoPlan = readRedoPlan();
       }
-      const hasChapterOverride = Object.keys(chapterOverride).length > 0;
+      let hasChapterOverride = Object.keys(chapterOverride).length > 0;
       if (hasChapterOverride) {
         const msg22 = `章节测验：使用 AI 第 ${(chapterRedoPlan == null ? void 0 : chapterRedoPlan.round) || 1} 轮答案重新作答（${Object.keys(chapterOverride).length} 题）`;
         $console.info(msg22);
@@ -20367,20 +21154,27 @@ ${lines}`;
       } else {
         traceRedo("章节测验：没有读到重做答案，按普通流程（卷面已有答案会直接提交）");
       }
-      const frameWindow = frame.contentWindow;
+      let frameWindow = frame.contentWindow;
       if (!await waitQuizInteractive(frameWindow)) {
         $console.warn("测验页面没有进入可交互状态（题目或事件未就绪），答题可能不完整");
         traceRedo("测验页面未就绪：等待超时");
       }
       const { TiMu } = domSearchAll({ TiMu: ".TiMu" }, frameWindow.document);
-      const questionRoots = [];
-      for (const root2 of TiMu) {
-        const items2 = Array.from(root2.querySelectorAll(".readCompreHensionItem"));
-        if (items2.length > 0)
-          questionRoots.push(...items2);
-        else
-          questionRoots.push(root2);
-      }
+      const collectQuestionRoots = (doc) => {
+        const roots = [];
+        if (!doc)
+          return roots;
+        const { TiMu: doms } = domSearchAll({ TiMu: ".TiMu" }, doc);
+        for (const root2 of doms) {
+          const items2 = Array.from(root2.querySelectorAll(".readCompreHensionItem"));
+          if (items2.length > 0)
+            roots.push(...items2);
+          else
+            roots.push(root2);
+        }
+        return roots;
+      };
+      const questionRoots = collectQuestionRoots(frameWindow == null ? void 0 : frameWindow.document);
       if (questionRoots.length !== TiMu.length) {
         const msg22 = `检测到共用案例题：${TiMu.length} 个大题拆成 ${questionRoots.length} 道子题分别作答`;
         $console.info(msg22);
@@ -20413,8 +21207,8 @@ ${lines}`;
         );
         return removed.trim().replace(/^\d+[。、.]/, "").replace(/^\(\d+\)\s*/, "").replace(/（\d+\.\d+分）/, "").replace(/\(..题, \d+?分\)/, "").replace(/\(..题, \d+\.\d+分\)/, "").replace(/[[(【（](..题|名词解释|完形填空|阅读理解)[\])】）]/, "").trim();
       };
-      const worker = new HonghuWorker({
-        root: questionRoots,
+      const createWorker = (roots) => new HonghuWorker({
+        root: roots,
         elements: {
           title: [
             (root2) => lib.$el(".Zy_TItle .clearfix", root2),
@@ -20432,13 +21226,25 @@ ${lines}`;
           const title = chapterTestTaskQuestionTitleTransform(elements2.title);
           if (title) {
             const type = resolveQuestionType(elements2);
+            if (type && type !== "unknown")
+              ctx.type = type;
             const searchFresh = async () => {
               await $.sleep((period != null ? period : 3) * 1e3);
+              const optionTexts = type === "completion" ? [] : ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText);
+              const images = collectQuestionImages([...elements2.title, ...ctx.elements.options]);
+              const questionCard = images.length >= 2 && aiAnswererEnabled(answererWrappers) ? await buildQuestionCardImage({
+                title,
+                options: optionTexts,
+                imageUrls: images,
+                typeLabel: PAPER_TYPE_LABELS[type]
+              }) : void 0;
               return defaultAnswerWrapperHandler(answererWrappers, {
                 type,
                 title,
-                options: type === "completion" ? "" : ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join("\n"),
-                images: collectQuestionImages([...elements2.title, ...ctx.elements.options])
+                options: optionTexts.join("\n"),
+                images,
+                imagesLimit: answerImagesLimit(),
+                questionCard
               });
             };
             if (hasChapterOverride) {
@@ -20516,7 +21322,7 @@ ${lines}`;
           if (type && (type === "completion" || type === "multiple" || type === "judgement" || type === "single")) {
             const resolver = createDefaultQuestionResolver(ctx)[type];
             const handler = async (type2, answer, option, ctx2) => {
-              var _a3, _b3, _c3, _d2, _e2, _f2, _g2, _h;
+              var _a3, _b3, _c3, _d2, _e2, _f2, _g, _h;
               if (type2 === "judgement" || type2 === "single" || type2 === "multiple") {
                 const checked = !!((_a3 = option == null ? void 0 : option.parentElement) == null ? void 0 : _a3.querySelector('[class*="check_answer"]')) || ((_c3 = (_b3 = option == null ? void 0 : option.parentElement) == null ? void 0 : _b3.querySelector("label input")) == null ? void 0 : _c3.getAttribute("checked")) === "checked" || ((_d2 = option == null ? void 0 : option.parentElement) == null ? void 0 : _d2.getAttribute("aria-checked")) === "true";
                 if (checked)
@@ -20533,7 +21339,7 @@ ${lines}`;
                 if (textareaFrame == null ? void 0 : textareaFrame.contentDocument) {
                   textareaFrame.contentDocument.body.innerHTML = answer;
                 }
-                if ((_g2 = option == null ? void 0 : option.parentElement) == null ? void 0 : _g2.parentElement) {
+                if ((_g = option == null ? void 0 : option.parentElement) == null ? void 0 : _g.parentElement) {
                   (_h = lib.$el("[onclick*=saveQuestion]", option.parentElement.parentElement)) == null ? void 0 : _h.click();
                 }
               }
@@ -20575,7 +21381,7 @@ ${lines}`;
           return { finish: false };
         },
         async onResultsUpdate(curr, _, res) {
-          var _a2, _b2, _c2, _d2, _e2, _f2, _g2, _h, _i, _j;
+          var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h, _i, _j;
           CommonProject.scripts.workResults.methods.setResults(
             simplifyWorkResult(res, chapterTestTaskQuestionTitleTransform)
           );
@@ -20593,7 +21399,7 @@ ${lines}`;
             if (commonSetting["randomWork-choice"] && (type === "judgement" || type === "single" || type === "multiple")) {
               $console.log("正在随机作答");
               const option = options2[Math.floor(Math.random() * options2.length)];
-              (_h = (_g2 = option == null ? void 0 : option.parentElement) == null ? void 0 : _g2.querySelector("a,label")) == null ? void 0 : _h.click();
+              (_h = (_g = option == null ? void 0 : option.parentElement) == null ? void 0 : _g.querySelector("a,label")) == null ? void 0 : _h.click();
             } else if (commonSetting["randomWork-complete"] && type === "completion") {
               $console.log("正在随机作答");
               for (const option of options2) {
@@ -20643,13 +21449,33 @@ ${lines}`;
           }
         }
       });
-      const results = await worker.doWork();
+      let worker = createWorker(questionRoots);
+      let results = await worker.doWork();
       const msg2 = `答题完成，将等待 ${stopSecondWhenFinish} 秒后进行保存或提交。`;
       $console.info(msg2);
       lib.$message.info({ content: msg2, duration: stopSecondWhenFinish });
       await $.sleep(stopSecondWhenFinish * 1e3);
+      const waitQuizRedoable = async (timeout = 12e3) => {
+        var _a2;
+        const deadline = Date.now() + timeout;
+        while (Date.now() < deadline) {
+          await $.sleep(500);
+          try {
+            const doc = (_a2 = frame.contentWindow) == null ? void 0 : _a2.document;
+            if (!doc || doc.readyState !== "complete")
+              continue;
+            if (doc.querySelectorAll(".TiMu").length === 0)
+              continue;
+            const answerable = doc.querySelectorAll('li[onclick^="addChoice"]').length > 0 || doc.querySelectorAll('li[onclick^="addMultipleChoice"]').length > 0 || doc.querySelectorAll(".answerBg .answer_p").length > 0 || doc.querySelectorAll(".TiMu textarea").length > 0;
+            if (answerable)
+              return true;
+          } catch {
+          }
+        }
+        return false;
+      };
       const prepareChapterRedo = async (failText) => {
-        var _a2, _b2, _c2;
+        var _a2, _b2, _c2, _d2;
         const round = (chapterRedoPlan == null ? void 0 : chapterRedoPlan.round) || 0;
         $console.info(`章节测验判定：${failText}（已完成 ${round} 轮重做）`);
         traceRedo(`判定不及格（已完成 ${round} 轮）：${failText}`);
@@ -20692,79 +21518,161 @@ ${lines}`;
             return "";
           }
         })();
-        writeRedoPlan({
-          round: round + 1,
-          answers: {},
-          pending: true,
-          paper,
-          onlyTitles,
+        const clicked = clickPopupOk();
+        traceRedo(`第 ${round + 1} 轮：点掉判定弹窗${clicked ? `（${clicked}）` : "（没找到确定按钮）"}`);
+        await waitPopupClosed(3e3);
+        if (!await waitQuizRedoable(12e3)) {
+          writeRedoPlan({
+            round: round + 1,
+            answers: {},
+            pending: true,
+            paper,
+            onlyTitles,
+            scores: [...(chapterRedoPlan == null ? void 0 : chapterRedoPlan.scores) || [], 0],
+            chapterId: quizChapterId,
+            history: archiveRedoHistory(chapterRedoPlan)
+          });
+          traceRedo(`卷子 12 秒没有复位，写快照并回退刷新（第 ${round + 1} 轮）`);
+          lib.$message.info({ content: `第 ${round + 1} 轮重做：卷子未复位，回退刷新`, duration: 5 });
+          try {
+            (_c2 = (_b2 = (_a2 = top$1.$) == null ? void 0 : _a2.call(top$1, "#workpop")) == null ? void 0 : _b2.hide) == null ? void 0 : _c2.call(_b2);
+          } catch {
+          }
+          await $.sleep(400);
+          try {
+            top$1 == null ? void 0 : top$1.location.reload();
+          } catch (e) {
+            $console.warn("刷新失败：" + (e && e.message || e));
+            clearRedoPlan();
+          }
+          return false;
+        }
+        frameWindow = frame.contentWindow || frameWindow;
+        let focusTitles = onlyTitles;
+        const afterReset = countUnansweredQuestions(frameWindow == null ? void 0 : frameWindow.document);
+        if (focusTitles && afterReset.total > 0 && afterReset.unanswered === afterReset.total) {
+          focusTitles = void 0;
+          traceRedo("复位后是空白卷，改为整卷重做（否则对题会空着交）");
+        }
+        const roundNo = round + 1;
+        const aiTip = lib.$message.info({
+          content: `AI 正在重算${focusTitles ? ` ${focusTitles.length} 道错题` : `整卷 ${paper.length} 题`}，通常 10~60 秒…`,
+          duration: 120
+        });
+        const aiStartedAt = Date.now();
+        const answers = await requestPaperRedoByAI(paper, void 0, roundNo, chapterRedoPlan == null ? void 0 : chapterRedoPlan.history);
+        const aiCost = Date.now() - aiStartedAt;
+        $console.info(`第 ${roundNo} 轮重做：AI 用时 ${aiCost}ms`);
+        traceRedo(`AI 用时 ${aiCost}ms`);
+        aiTip == null ? void 0 : aiTip.remove();
+        const nextPlan = {
+          round: roundNo,
+          answers: answers || {},
+          pending: false,
+          onlyTitles: focusTitles,
           scores: [...(chapterRedoPlan == null ? void 0 : chapterRedoPlan.scores) || [], 0],
           chapterId: quizChapterId,
           history: archiveRedoHistory(chapterRedoPlan)
-        });
-        traceRedo(`写入待重做快照（第 ${round + 1} 轮），立即刷新，AI 在测验页重算`);
-        lib.$message.info({ content: `第 ${round + 1} 轮重做：返回测验页，AI 将在那里重算`, duration: 5 });
-        try {
-          (_c2 = (_b2 = (_a2 = top$1.$) == null ? void 0 : _a2.call(top$1, "#workpop")) == null ? void 0 : _b2.hide) == null ? void 0 : _c2.call(_b2);
-        } catch {
-        }
-        await $.sleep(400);
-        $console.info(`第 ${round + 1} 轮重做：刷新课程页，回到小节 ${quizChapterId || "(未知)"}`);
-        try {
-          top$1 == null ? void 0 : top$1.location.reload();
-        } catch (e) {
-          $console.warn("刷新失败：" + (e && e.message || e));
-          clearRedoPlan();
+        };
+        writeRedoPlan(nextPlan);
+        chapterRedoPlan = nextPlan;
+        if (!answers || !Object.keys(answers).length) {
+          traceRedo("AI 没有给出可用答案，停止原地重做");
+          lib.$modal.alert({ content: `AI 没能给出可用的新答案，本轮停止重做。${redoFailDetail()}` });
           return false;
         }
+        traceRedo(`AI 返回 ${Object.keys(answers).length} 题答案，原地重答`);
+        chapterOverride = answers;
+        hasChapterOverride = true;
+        const roots = collectQuestionRoots((_d2 = frame.contentWindow) == null ? void 0 : _d2.document);
+        if (!roots.length) {
+          traceRedo("新卷子没有找到题目，回退刷新");
+          try {
+            top$1 == null ? void 0 : top$1.location.reload();
+          } catch {
+          }
+          return false;
+        }
+        worker = createWorker(roots);
+        const redone = await worker.doWork();
+        const filled = redone.filter((item) => {
+          var _a3;
+          return (_a3 = item == null ? void 0 : item.result) == null ? void 0 : _a3.finish;
+        }).length;
+        results = redone;
+        if (filled === 0) {
+          traceRedo(`第 ${roundNo} 轮：一题都没点上，回退刷新`);
+          try {
+            top$1 == null ? void 0 : top$1.location.reload();
+          } catch {
+          }
+          return false;
+        }
+        traceRedo(`第 ${roundNo} 轮：原地重答 ${filled}/${redone.length} 题，准备再次提交`);
+        lib.$message.info({ content: `第 ${roundNo} 轮重做：已重答 ${filled} 题，即将再次提交`, duration: 4 });
+        await $.sleep(1200);
         return true;
       };
       let pendingRedo = "";
-      await worker.uploadHandler({
-        type: upload,
-        results,
-        async callback(finishedRate, uploadable) {
-          const msg22 = `完成率 ${finishedRate.toFixed(2)}% :  ${uploadable ? "3秒后将自动提交" : "3秒后将自动保存"} `;
-          $console.info(msg22);
-          lib.$message.success({ content: msg22, duration: 3 });
-          const blank = countUnansweredQuestions(frameWindow == null ? void 0 : frameWindow.document);
-          if (uploadable && blank.total > 0 && blank.unanswered === blank.total) {
-            if (chapterRedoPlan) {
-              clearRedoPlan();
-              traceRedo("白卷拦截：已清空重做计划，下次按普通流程作答");
-            }
-            lib.$modal.alert({
-              content: `检测到 ${blank.total} 道题一道都没选中（可能是选项结构变化或答案未生效），已取消自动提交，避免交白卷。`
-            });
-            traceRedo(`白卷拦截：${blank.unanswered}/${blank.total} 题未选，取消提交`);
-            return;
-          }
-          await $.sleep(3e3);
-          if (uploadable) {
-            frameWindow.btnBlueSubmit();
-            await $.sleep(3e3);
-            frameWindow.submitCheckTimes();
-            await $.sleep(600);
-            const failText = await waitFailPopupText();
-            if (failText) {
-              pendingRedo = failText;
+      for (; ; ) {
+        pendingRedo = "";
+        await worker.uploadHandler({
+          type: upload,
+          results,
+          async callback(finishedRate, uploadable) {
+            var _a2, _b2, _c2, _d2;
+            const msg22 = `完成率 ${finishedRate.toFixed(2)}% :  ${uploadable ? "3秒后将自动提交" : "3秒后将自动保存"} `;
+            $console.info(msg22);
+            lib.$message.success({ content: msg22, duration: 3 });
+            const blank = countUnansweredQuestions(frameWindow == null ? void 0 : frameWindow.document);
+            if (uploadable && blank.total > 0 && blank.unanswered === blank.total) {
+              if (chapterRedoPlan) {
+                clearRedoPlan();
+                traceRedo("白卷拦截：已清空重做计划，下次按普通流程作答");
+              }
+              lib.$modal.alert({
+                content: `检测到 ${blank.total} 道题一道都没选中（可能是选项结构变化或答案未生效），已取消自动提交，避免交白卷。`
+              });
+              traceRedo(`白卷拦截：${blank.unanswered}/${blank.total} 题未选，取消提交`);
               return;
             }
-            top$1.$("#workpop").hide();
-          } else {
-            frameWindow.alert = () => {
-            };
-            frameWindow.noSubmit();
+            await $.sleep(3e3);
+            if (uploadable) {
+              frameWindow.btnBlueSubmit();
+              await $.sleep(1200);
+              if (!await confirmSubmitPopup()) {
+                (_a2 = frameWindow.submitCheckTimes) == null ? void 0 : _a2.call(frameWindow);
+                await $.sleep(800);
+                const leftover = readPopupText();
+                if (leftover.visible && !/(未达到及格线|不及格|未及格)/.test(leftover.text)) {
+                  clickPopupOk();
+                }
+              }
+              await $.sleep(2500);
+              const failText = await waitFailPopupText();
+              if (failText) {
+                pendingRedo = failText;
+                return;
+              }
+              try {
+                (_d2 = (_c2 = (_b2 = top$1.$) == null ? void 0 : _b2.call(top$1, "#workpop")) == null ? void 0 : _c2.hide) == null ? void 0 : _d2.call(_c2);
+              } catch {
+              }
+            } else {
+              frameWindow.alert = () => {
+              };
+              frameWindow.noSubmit();
+            }
           }
-        }
-      });
+        });
+        if (!pendingRedo)
+          break;
+        const redone = await prepareChapterRedo(pendingRedo);
+        if (!redone)
+          break;
+      }
       if (visual_state === "minimize" && CommonProject.scripts.render.cfg.visual !== "minimize") {
         CORSUtils.panelMinimize();
-      }
-      if (pendingRedo) {
-        const scheduled = await prepareChapterRedo(pendingRedo);
-        if (scheduled)
-          return;
       }
       worker.emit("done");
     },
@@ -22444,7 +23352,36 @@ ${lines}`;
     currentMedia: void 0,
     currentUrlHash: "",
     currentRunningScriptName: "",
-    current_job_id: ""
+    current_job_id: "",
+    studyV2Section: void 0
+  };
+  const studySharedConfigs = {
+    playbackRate,
+    volume,
+    readSpeed: {
+      label: "PPT翻阅速度（秒）",
+      attrs: { type: "number", step: "1", min: "1", max: "10" },
+      defaultValue: 1
+    },
+    discussionStrategy: {
+      label: "讨论自动回复方式",
+      tag: "select",
+      defaultValue: "not-reply",
+      options: [
+        ["not-reply", "不讨论回复"],
+        ["max-show-up", "获取出现最多的评论进行回复"],
+        ["max-fav", "获取最多点赞的评论进行回复"],
+        ["use-newest", "获取最新的评论进行回复"]
+      ]
+    },
+    enableChapterTest: {
+      label: "随堂测验自动答题",
+      attrs: {
+        type: "checkbox",
+        title: "是否开启随堂测验自动答题，默认关闭，测试时只需点击即可完成测验，但这里保留选项防止需要开启。"
+      },
+      defaultValue: false
+    }
   };
   const ICourseProject = lib.Project.create({
     name: "中国大学MOOC",
@@ -22455,8 +23392,11 @@ ${lines}`;
         hideInPanel: true,
         matches: [["所有页面", "icourse163.org"]],
         oncomplete() {
+          if (location.pathname.startsWith("/mooc/learn")) {
+            return;
+          }
           setInterval(() => {
-            var _a, _b;
+            var _a, _b, _c;
             const hash = new URL(window.location.href).hash;
             if (state$4.currentUrlHash !== hash) {
               state$4.currentRunningScriptName = "";
@@ -22465,12 +23405,15 @@ ${lines}`;
             for (const key in ICourseProject.scripts) {
               if (Object.prototype.hasOwnProperty.call(ICourseProject.scripts, key)) {
                 const script2 = ICourseProject.scripts[key];
+                if (typeof ((_a = script2.methods) == null ? void 0 : _a.main) !== "function") {
+                  continue;
+                }
                 const runAtHash = Array.isArray(script2.cfg.runAtHash) ? script2.cfg.runAtHash : [script2.cfg.runAtHash];
                 if (runAtHash.length && runAtHash.some((h2) => state$4.currentUrlHash.includes(h2))) {
                   if (state$4.currentRunningScriptName !== script2.name) {
                     state$4.currentRunningScriptName = script2.name;
                     state$4.current_job_id = Math.random().toString(16).slice(2);
-                    (_b = (_a = script2.methods) == null ? void 0 : _a.main) == null ? void 0 : _b.call(_a, {
+                    (_c = (_b = script2.methods) == null ? void 0 : _b.main) == null ? void 0 : _c.call(_b, {
                       canRun: () => {
                         return state$4.currentUrlHash && runAtHash.some((h2) => state$4.currentUrlHash.includes(h2));
                       },
@@ -22507,48 +23450,17 @@ ${lines}`;
       }),
       study: new lib.Script({
         name: "学习脚本",
+        hideInPanel: true,
         namespace: "icourse.study-v1",
         matches: [
           ["MOOC作业页面", "icourse163.org/learn"],
           ["SPOC作业页面", "icourse163.org/spoc/learn"]
         ],
         configs: {
-          notes: {
-            defaultValue: lib.$ui.notes([
-              "请勿在使用过程中最小化浏览器",
-              "自动讨论默认关闭，如需开启请在下方设置中设置",
-              "作业请完成课程后手动进入"
-            ]).outerHTML
-          },
           runAtHash: {
             defaultValue: "/learn/content?type=detail"
           },
-          playbackRate,
-          volume,
-          readSpeed: {
-            label: "PPT翻阅速度（秒）",
-            attrs: { type: "number", step: "1", min: "1", max: "10" },
-            defaultValue: 1
-          },
-          discussionStrategy: {
-            label: "讨论自动回复方式",
-            tag: "select",
-            defaultValue: "not-reply",
-            options: [
-              ["not-reply", "不讨论回复"],
-              ["max-show-up", "获取出现最多的评论进行回复"],
-              ["max-fav", "获取最多点赞的评论进行回复"],
-              ["use-newest", "获取最新的评论进行回复"]
-            ]
-          },
-          enableChapterTest: {
-            label: "随堂测验自动答题",
-            attrs: {
-              type: "checkbox",
-              title: "是否开启随堂测验自动答题，默认关闭，测试时只需点击即可完成测验，但这里保留选项防止需要开启。"
-            },
-            defaultValue: false
-          }
+          ...studySharedConfigs
         },
         oncomplete() {
           this.onConfigChange("playbackRate", (playbackRate2) => {
@@ -22731,6 +23643,201 @@ ${lines}`;
                   return [];
                 }
               }
+            }
+          };
+        }
+      }),
+      studyCenter: new lib.Script({
+        name: "学习设置",
+        matches: [
+          ["MOOC作业页面", "icourse163.org/learn"],
+          ["SPOC作业页面", "icourse163.org/spoc/learn"],
+          ["新版智慧慕课", "icourse163.org/mooc/learn"]
+        ],
+        namespace: "icourse.study-v1",
+        configs: {
+          notes: {
+            defaultValue: lib.$ui.notes([
+              "请勿在使用过程中最小化浏览器",
+              "自动讨论默认关闭，如需开启请在下方设置中设置",
+              "作业请完成课程后手动进入"
+            ]).outerHTML
+          },
+          ...studySharedConfigs
+        },
+        oncomplete() {
+          CommonProject.scripts.render.methods.pin(this);
+        }
+      }),
+      study_v2: new lib.Script({
+        name: "智慧慕课学习脚本",
+        hideInPanel: true,
+        namespace: "icourse.study-v1",
+        matches: [["新版智慧慕课", "icourse163.org/mooc/learn"]],
+        configs: {
+          ...studySharedConfigs
+        },
+        async oncomplete() {
+          this.onConfigChange("playbackRate", (playbackRate2) => {
+            state$4.currentMedia && (state$4.currentMedia.playbackRate = parseFloat(playbackRate2.toString()));
+          });
+          this.onConfigChange("volume", (v) => state$4.currentMedia && (state$4.currentMedia.volume = v));
+          await this.methods.waitForPageLoaded();
+          if (document.querySelector('[class="course-content-card"]')) {
+            return lib.$message.info({ content: "请手动进入视频、作业页面，脚本会自动运行。", duration: 10 });
+          }
+          if (document.querySelector(".learn-courseware-panel")) {
+            return this.methods.main();
+          }
+        },
+        async onhistorychange(type) {
+          if (type !== "push") {
+            return;
+          }
+          await this.methods.waitForPageLoaded();
+          if (document.querySelector('[class="course-content-card"]')) {
+            return lib.$message.info({ content: "请手动进入视频、作业页面，脚本会自动运行。", duration: 10 });
+          }
+          if (document.querySelector(".learn-courseware-panel")) {
+            return this.methods.main();
+          }
+        },
+        methods() {
+          return {
+            waitForPageLoaded: () => waitForElement('[data-page-state="loaded"]', { timeout_seconds: 30, check_period_ms: 500 }),
+            main: async () => {
+              const remotePage = await BackgroundProject.scripts.dev.methods.getRemotePlaywrightCurrentPage();
+              if (!remotePage) {
+                return $playwright.showError();
+              }
+              const section = await waitForElement(".learn-courseware-panel", { timeout_seconds: 20 });
+              if (!section) {
+                return;
+              }
+              const canRun = () => !!(section == null ? void 0 : section.isConnected);
+              if (state$4.studyV2Section === section) {
+                return;
+              }
+              state$4.studyV2Section = section;
+              $render.moveToEdge();
+              CommonProject.scripts.render.methods.pin(ICourseProject.scripts.studyCenter);
+              const getCurrentChapter = () => document.querySelectorAll(
+                "header > div.flex.flex-wrap.items-center.gap-3 button.rounded-\\[8px\\]"
+              )[0];
+              const getCurrentLesson = () => document.querySelectorAll(
+                "header > div.flex.flex-wrap.items-center.gap-3 button.rounded-\\[8px\\]"
+              )[1];
+              const getCurrentUnit = () => document.querySelector(".learn-unit-tabs-scroll button[class*=rgba]");
+              const study2 = async () => {
+                var _a, _b, _c;
+                await $.sleep(2e3);
+                if (!canRun()) {
+                  return;
+                }
+                const currentUnitItem = getCurrentUnit();
+                const lessonName = (_b = (_a = getCurrentLesson()) == null ? void 0 : _a.textContent) == null ? void 0 : _b.trim();
+                const unitName = (_c = currentUnitItem == null ? void 0 : currentUnitItem.textContent) == null ? void 0 : _c.trim();
+                const isJob = (iconName) => !!(currentUnitItem == null ? void 0 : currentUnitItem.querySelector(`[data-lesson-type-icon="${iconName}"]`));
+                const isJobFinish = () => !!(currentUnitItem == null ? void 0 : currentUnitItem.querySelector(".lucide-circle-check"));
+                $msg_and_log("info", `正在学习：${lessonName || ""} - ${unitName || ""}`);
+                if (isJobFinish()) {
+                  $msg_and_log("info", "当前任务已完成，即将跳转");
+                } else if (isJob("video")) {
+                  await waitForElement("video, audio", { timeout_seconds: 60 });
+                  await watchMedia(this.cfg.playbackRate, this.cfg.volume);
+                  $msg_and_log("info", "视频学习完成");
+                } else if (isJob("pdf")) {
+                  await waitForElement(".pdf-unit-reader", { timeout_seconds: 60 });
+                  await readPPT_v2(remotePage, this.cfg.readSpeed);
+                  $msg_and_log("info", "PPT完成");
+                } else if (isJob("discussion")) {
+                  await waitForElement("#forum-reply-form", { timeout_seconds: 60 });
+                  await discussion_v2(remotePage, this.cfg.discussionStrategy);
+                  $msg_and_log("info", "讨论完成");
+                } else if (isJob("quiz")) {
+                  await waitForElement(".lesson-quiz-question-rich-text", { timeout_seconds: 60 });
+                  if (this.cfg.enableChapterTest) {
+                    $msg_and_log("info", "开始答题");
+                    await new Promise((resolve) => {
+                      commonWork(this, {
+                        start_delay_seconds: 3,
+                        workerProvider: (opts) => {
+                          const worker = chapter_v2(remotePage, opts);
+                          worker.once("done", resolve);
+                          worker.once("close", resolve);
+                          worker.once("stop", resolve);
+                          return worker;
+                        }
+                      });
+                    });
+                    $msg_and_log("info", "测验完成");
+                  } else {
+                    $msg_and_log(
+                      "warn",
+                      "随堂测验自动答题功能已关闭（上方菜单栏-中国大学MOOC-学习设置中开启），即将跳过。"
+                    );
+                  }
+                } else {
+                  $msg_and_log("warn", "未找到学习内容，或者此章节不支持自动学习！即将跳过本章节");
+                }
+                await $.sleep(2e3);
+                if (canRun()) {
+                  await gotoNextJob();
+                }
+              };
+              async function gotoNextJob() {
+                const list = await next2();
+                for (const item of list) {
+                  const el = typeof item === "function" ? item() : item;
+                  if (el) {
+                    await (remotePage == null ? void 0 : remotePage.click(el));
+                    await $.sleep(500);
+                  }
+                }
+                if (list.length === 0) {
+                  lib.$message.success({ content: "所有章节学习完成！", duration: 0 });
+                  $console.info("所有章节学习完成！");
+                  CommonProject.scripts.settings.methods.notificationBySetting("所有章节学习完成！", {
+                    duration: 0,
+                    extraTitle: "中国大学MOOC学习脚本"
+                  });
+                }
+              }
+              async function next2() {
+                var _a, _b, _c, _d, _e;
+                const nextEl = (_a = getCurrentUnit()) == null ? void 0 : _a.nextElementSibling;
+                if (nextEl) {
+                  return [() => nextEl];
+                }
+                const currentLesson = getCurrentLesson();
+                if (currentLesson) {
+                  await (remotePage == null ? void 0 : remotePage.click(currentLesson));
+                  await $.sleep(500);
+                  const nextLesson = (_c = (_b = currentLesson.nextElementSibling) == null ? void 0 : _b.querySelector("button.text-primary-700")) == null ? void 0 : _c.nextElementSibling;
+                  if (nextLesson) {
+                    return [() => nextLesson];
+                  }
+                }
+                const currentChapter = getCurrentChapter();
+                if (!currentChapter) {
+                  return [];
+                }
+                await (remotePage == null ? void 0 : remotePage.click(currentChapter));
+                await $.sleep(500);
+                const nextChapter = (_e = (_d = currentChapter.nextElementSibling) == null ? void 0 : _d.querySelector("button.text-primary-700")) == null ? void 0 : _e.nextElementSibling;
+                if (nextChapter) {
+                  return [
+                    () => nextChapter,
+                    () => getCurrentLesson(),
+                    () => {
+                      var _a2, _b2;
+                      return (_b2 = (_a2 = getCurrentLesson()) == null ? void 0 : _a2.nextElementSibling) == null ? void 0 : _b2.querySelectorAll("button")[0];
+                    }
+                  ];
+                }
+                return [];
+              }
+              study2();
             }
           };
         }
@@ -23012,6 +24119,185 @@ ${lines}`;
         await $.sleep(readSpeed * 1e3);
       }
     }
+  }
+  async function readPPT_v2(remotePage, readSpeed) {
+    var _a, _b;
+    const reader = document.querySelector(".pdf-unit-reader, .pdf-unit-renderer");
+    if (!reader) {
+      return;
+    }
+    const [start2, total] = (((_b = (_a = document.querySelector(".mooc-docs-reader__page-status")) == null ? void 0 : _a.textContent) == null ? void 0 : _b.split("/")) || []).map((s) => parseInt(s.trim()) || 0);
+    const max = total || 200;
+    for (let index = start2 || 1; index <= max; index++) {
+      const next2 = document.querySelector('button[aria-label="下一页"]');
+      if (!next2 || next2.disabled) {
+        if (!total) {
+          return;
+        }
+        $msg_and_log("error", "未找到PPT的下一页按钮！");
+        return;
+      }
+      await remotePage.click(next2);
+      await $.sleep(readSpeed * 1e3);
+    }
+  }
+  async function discussion_v2(remotePage, discussionStrategy) {
+    var _a, _b, _c, _d, _e;
+    if (discussionStrategy === "not-reply") {
+      return $msg_and_log("warn", "讨论自动回复功能已关闭（上方菜单栏-中国大学MOOC-学习设置中开启）。");
+    }
+    let res = "";
+    const textList = Array.from(document.querySelectorAll("article.soft-shell.p-5 > p"));
+    if (discussionStrategy === "max-show-up") {
+      const mapping = /* @__PURE__ */ new Map();
+      for (const item of textList) {
+        const text = item.textContent || "";
+        mapping.set(text, (mapping.get(text) || 0) + 1);
+      }
+      res = ((_b = (_a = [...mapping.entries()].sort((a, b) => b[1] - a[1])) == null ? void 0 : _a[0]) == null ? void 0 : _b[0]) || "";
+      if (!res) {
+        $msg_and_log("error", "读取出现最多评论失败！");
+      }
+    } else if (discussionStrategy === "max-fav") {
+      const list = Array.from(document.querySelectorAll("article.soft-shell"));
+      let max = 0;
+      let maxEl = list[0];
+      for (const item of list) {
+        const num = parseInt(((_c = item.querySelector('button[aria-label="赞同"]')) == null ? void 0 : _c.textContent) || "0");
+        if (num > max) {
+          max = num;
+          maxEl = item;
+        }
+      }
+      res = ((_d = maxEl == null ? void 0 : maxEl.querySelector("p.whitespace-pre-wrap")) == null ? void 0 : _d.textContent) || "";
+      if (!res) {
+        $msg_and_log("error", "读取最多点赞评论失败！");
+      }
+    } else if (discussionStrategy === "use-newest") {
+      res = ((_e = textList[0]) == null ? void 0 : _e.textContent) || "";
+      if (!res) {
+        $msg_and_log("error", "读取最新评论失败！");
+      }
+    }
+    const p = document.querySelector(".ql-editor p");
+    const submit = document.querySelector('#forum-reply-form button[type="submit"]');
+    if (p && submit) {
+      p.innerText = res;
+      await $.sleep(1e3);
+      await remotePage.click(submit);
+      lib.$message.info("提交回复成功！");
+      await $.sleep(2e3);
+    } else {
+      $msg_and_log("error", "获取评论输入框失败！");
+    }
+  }
+  function chapter_v2(rp, { answererWrappers, redundanceWordsText, upload, stopSecondWhenFinish, answerSeparators }) {
+    CommonProject.scripts.workResults.methods.init({
+      questionPositionSyncHandlerType: "icourse"
+    });
+    const titleTransform = (titles) => {
+      return removeRedundantWords(
+        titles.filter((t) => (t == null ? void 0 : t.innerText) || (t == null ? void 0 : t.querySelector("img"))).map((t) => {
+          if (t) {
+            const el = optimizationElementWithImage(t, true);
+            return (el.textContent || "").replace(/\s+/g, " ").trim() || "";
+          }
+          return "";
+        }).filter((t) => t.trim() !== "").join(",").replace(/[\u200A-\u200F]/g, ""),
+        redundanceWordsText.split("\n")
+      );
+    };
+    const worker = new HonghuWorker({
+      root: '[data-testid="lesson-quiz-unit"] article',
+      elements: {
+        title: ".lesson-quiz-question-rich-text",
+        options: "label.cursor-pointer"
+      },
+      thread: 1,
+      answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
+      answerer: (elements2, ctx) => {
+        const title = titleTransform(elements2.title);
+        if (title) {
+          return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
+            await $.sleep(5 * 1e3);
+            return defaultAnswerWrapperHandler(answererWrappers, {
+              type: ctx.type || "unknown",
+              title,
+              options: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join("\n")
+            });
+          });
+        } else {
+          throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
+        }
+      },
+      work: {
+        async handler(type, answer, option) {
+          var _a;
+          if (type === "judgement" || type === "single" || type === "multiple") {
+            const input = option.querySelector("input");
+            if (input && !(input == null ? void 0 : input.checked)) {
+              await $.sleep(1e3);
+              await rp.click(option);
+            }
+          } else if (type === "completion" && answer.trim()) {
+            const textarea = option.querySelector("textarea");
+            const id = ((_a = textarea == null ? void 0 : textarea.getAttribute("id")) == null ? void 0 : _a.toString()) || "";
+            if (id && (textarea == null ? void 0 : textarea.value.trim()) !== answer.trim()) {
+              await $.sleep(1e3);
+              await rp.click("#" + id);
+              await rp.fill("#" + id, answer.trim());
+            }
+          }
+        }
+      },
+      onResultsUpdate(curr, _, res) {
+        var _a;
+        CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(res, titleTransform));
+        if ((_a = curr.result) == null ? void 0 : _a.finish) {
+          CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(simplifyWorkResult([curr], titleTransform));
+        }
+        CommonProject.scripts.workResults.methods.updateWorkStateByResults(res);
+      }
+    });
+    worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug }).then(async (results) => {
+      if (worker.isClose) {
+        return;
+      }
+      $msg_and_log("info", `答题完成，将等待 ${stopSecondWhenFinish} 秒后进行保存或提交。`);
+      await $.sleep(stopSecondWhenFinish * 1e3);
+      if (worker.isClose) {
+        return;
+      }
+      await worker.uploadHandler({
+        type: upload,
+        results,
+        async callback(finishedRate, uploadable) {
+          const content = `完成率 ${finishedRate.toFixed(2)}% :  ${uploadable ? "3秒后将自动提交" : "3秒后将自动跳过（没保存按钮）"} `;
+          $console.info(content);
+          lib.$message.success({ content, duration: 10 });
+          await $.sleep(3e3);
+          if (worker.isClose) {
+            return;
+          }
+          if (uploadable) {
+            CommonProject.scripts.render.methods.minimize();
+            CommonProject.scripts.render.methods.setPosition(100, 200);
+            const submit = Array.from(document.querySelectorAll("button.bg-primary-600")).find(
+              (e) => (e.textContent || "").trim() === "提交"
+            );
+            if (submit) {
+              await rp.click(submit);
+            } else {
+              $msg_and_log("warn", "没有找到提交按钮，将跳过提交。");
+            }
+          }
+        }
+      });
+      worker.emit("done");
+    }).catch((err) => {
+      lib.$message.error({ content: "答题程序发生错误 : " + err.message, duration: 0 });
+    });
+    return worker;
   }
   async function discussion(remotePage, discussionStrategy) {
     var _a, _b, _c, _d, _e;
@@ -32863,7 +34149,9 @@ ${lines.join("\n")}`);
   exports2.answerNormalizedMatch = answerNormalizedMatch;
   exports2.answerSimilar = answerSimilar;
   exports2.answerSimilarWithGap = answerSimilarWithGap;
+  exports2.attachQuestionImages = attachQuestionImages;
   exports2.clearString = clearString;
+  exports2.collectResolvedImages = collectResolvedImages;
   exports2.createDefaultQuestionResolver = createDefaultQuestionResolver;
   exports2.defaultAnswerWrapperHandler = defaultAnswerWrapperHandler;
   exports2.defaultWorkTypeResolver = defaultWorkTypeResolver;
@@ -32874,15 +34162,18 @@ ${lines.join("\n")}`);
   exports2.isProgramAnswer = isProgramAnswer;
   exports2.normalizeString = normalizeString;
   exports2.pickLabelledLetter = pickLabelledLetter;
+  exports2.questionImagePlaceholder = questionImagePlaceholder;
   exports2.removeRedundant = removeRedundant;
   exports2.request = request;
   exports2.resolvePlainAnswer = resolvePlainAnswer;
   exports2.setAnswerProgressListener = setAnswerProgressListener;
+  exports2.setPayloadRetryHandler = setPayloadRetryHandler;
   exports2.setQuestionImageResolver = setQuestionImageResolver;
   exports2.setSizeErrorRetryHandler = setSizeErrorRetryHandler;
   exports2.splitAnswer = splitAnswer;
   exports2.start = lib.start;
   exports2.stripAnswerDecoration = stripAnswerDecoration;
+  exports2.stripQuestionImages = stripQuestionImages;
   Object.defineProperties(exports2, { __esModule: { value: true }, [Symbol.toStringTag]: { value: "Module" } });
 });
 
