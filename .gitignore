@@ -169,3 +169,6 @@ honghueasystudy_desktop/packages/app/dist-*/
 
 # codegraph 本地索引库（54MB 的 sqlite + wal + pid/log，纯本机缓存）
 .codegraph/
+
+# 题库/文档导出物（本地生成，不入库）
+exports/
