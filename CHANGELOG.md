@@ -1,6 +1,14 @@
 # Changelog
 
 
+## [5.10.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.9.1...v5.10.0) (2026-12-01)
+
+
+### ✨ 新功能
+
+* **ai:** 题干多图合并为卡片发给 AI，并增强超星答题兜底 ([879d1b2](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/879d1b2cd346d03a363ecbe428e911cc3a99e9ca))
+* **icourse:** 适配新版智慧慕课学习页（/mooc/learn） ([d401030](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/d40103056bd412589dfd714b86fdcfe14082d156))
+
 ## [5.9.1](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.9.0...v5.9.1) (2026-11-28)
 
 
