@@ -445,13 +445,24 @@ async function handleQuestion(
 function isQuestionAnswered(el: HTMLElement): boolean {
 	const selected = el.querySelector('.selected, .checked, [aria-checked="true"], [data-checked="true"]');
 	if (selected) return true;
-	const inputs = Array.from(el.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[type="text"], textarea'));
+
+	const inputs = extractInputs(el);
+	if (inputs.length === 0) return false;
+
 	let filledCount = 0;
 	for (const input of inputs) {
-		if (input.value.trim()) filledCount++;
+		if (inputValue(input)) filledCount++;
 	}
 	if (filledCount > 0 && filledCount === inputs.length) return true;
 	return false;
+}
+
+/** 输入框里当前有内容吗：`input/textarea` 看 value，`contenteditable` 看文本 */
+function inputValue(input: HTMLInputElement | HTMLTextAreaElement | HTMLElement): string {
+	if (input.tagName === 'INPUT' || input.tagName === 'TEXTAREA') {
+		return String((input as HTMLInputElement | HTMLTextAreaElement).value || '');
+	}
+	return String(input.textContent || '').replace(/\u200b|\s/g, '');
 }
 
 function extractQuestionText(el: HTMLElement): string {
@@ -490,12 +501,42 @@ function extractOptions(el: HTMLElement): HTMLElement[] {
 	return [];
 }
 
+/**
+ * 题目里的输入框
+ *
+ * 两处关键过滤：
+ *
+ * 1. **只取归属于当前题目的框**。U校园的组容器和子题带同一个
+ *    `data-ipublish-question-group-type`，父容器会把子题的空全算成自己的，
+ *    先整组填一遍，子题再各填一遍 —— 结果就是几道题的答案挤进同一个框、
+ *    后写的盖掉先写的。`closest` 归到更内层容器的框一律跳过，交给子题自己处理。
+ *
+ * 2. **兼容几种容易被漏掉的写法**：`input` 不带 type、`contenteditable` 为空串 /
+ *    `plaintext-only`、`role="textbox"`。原来只认 `input[type=text]` 和
+ *    `contenteditable="true"`，后面几个空根本没被找到，于是三道题只填了第一个框。
+ */
 function extractInputs(el: HTMLElement): (HTMLInputElement | HTMLTextAreaElement | HTMLElement)[] {
-	return Array.from(
-		el.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLElement>(
-			'input[type="text"], textarea, [contenteditable="true"]'
-		)
-	);
+	const selector = [
+		'input[type="text"]',
+		'input:not([type])',
+		'textarea',
+		'[contenteditable=""]',
+		'[contenteditable="true"]',
+		'[contenteditable="plaintext-only"]',
+		'[role="textbox"]'
+	].join(',');
+
+	const seen = new Set<Element>();
+	const result: (HTMLInputElement | HTMLTextAreaElement | HTMLElement)[] = [];
+	for (const node of Array.from(el.querySelectorAll<HTMLElement>(selector))) {
+		if (seen.has(node)) continue;
+		seen.add(node);
+		/** 更内层的题目容器会自己处理它的框，外层别插手 */
+		const owner = node.closest('[data-ipublish-question-group-type]');
+		if (owner && owner !== el) continue;
+		result.push(node);
+	}
+	return result;
 }
 
 async function searchAnswer(opts: CommonWorkOptions, question: string, type: string): Promise<string> {
@@ -698,22 +739,24 @@ async function handleFillBlanksQuestion(
 		}
 
 		if (answers.length === 1 && inputs.length > 1) {
-			answers = answers[0].split(/\n|;|；/).map((s) => s.trim());
+			answers = answers[0]
+				.split(/\n|;|；|\|/)
+				.map((s) => s.trim())
+				.filter(Boolean);
+		}
+
+		if (answers.length < inputs.length) {
+			$msg.warn(`答案只拆出 ${answers.length} 段，比 ${inputs.length} 个空少，剩下几个空会留空`);
 		}
 	}
 
 	for (let i = 0; i < inputs.length && i < answers.length; i++) {
 		const input = inputs[i];
-		if (input.tagName === 'TEXTAREA' || input.tagName === 'INPUT') {
-			if ((input as HTMLInputElement | HTMLTextAreaElement).value) continue;
-			await rp.click(input);
-			await rp['keyboard.type'](answers[i]);
-			await $.sleep(200);
-		} else if (input.getAttribute('contenteditable') === 'true') {
-			await rp.click(input);
-			await rp['keyboard.type'](answers[i]);
-			await $.sleep(200);
-		}
+		/** 已经有内容的框不要动：重填会把前面那题的答案冲掉 */
+		if (inputValue(input).trim()) continue;
+		await rp.click(input);
+		await rp['keyboard.type'](answers[i]);
+		await $.sleep(200);
 	}
 }
 

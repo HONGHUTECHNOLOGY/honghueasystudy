@@ -2728,13 +2728,27 @@ export async function buildQuestionCardImage(params: {
 			urls.map(async (url) => {
 				if (/^data:image\//i.test(url)) return url;
 				try {
-					return await fetchImageAsDataUrl(url);
+					const dataUrl = await fetchImageAsDataUrl(url);
+					/** 防盗链常回 200 + 一张 HTML 提示页，前缀不对就别往下传 */
+					return /^data:image\//i.test(dataUrl) ? dataUrl : undefined;
 				} catch {
 					return undefined;
 				}
 			})
 		);
 		const loaded = await Promise.all(dataUrls.map((dataUrl) => (dataUrl ? loadCardImage(dataUrl) : undefined)));
+		/**
+		 * 拿到的图不足两张就别合成
+		 *
+		 * 卡片底部会写「本题已合并为一张图片，图文顺序与卷面一致」，图缺了一半还照发，
+		 * 等于给模型一份不存在的卷面；退回分图，缺的图各自缺席，至少不会误导。
+		 * （图片地址本身还在题干文字里，`pushRich` 会把缺失的那处画成「［图片］」。）
+		 */
+		const usableImages = loaded.filter((img): img is HTMLImageElement => !!img);
+		if (usableImages.length < 2) {
+			console.log(`题目卡片只取到 ${usableImages.length}/${urls.length} 张图，改回分图发送`);
+			return undefined;
+		}
 		const urlSet = new Set(urls);
 		const imageByUrl = new Map<string, HTMLImageElement>();
 		urls.forEach((url, i) => {

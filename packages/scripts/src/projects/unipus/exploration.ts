@@ -258,18 +258,29 @@ export const UnipusExplorationScript = new Script({
  * 内部的作答控件决定题型：
  *   .option-wrap .option                → 选择（单选/多选）
  *   textarea                            → 填空 / 翻译 / 简答
+ *   .fe-scoop .scoop-input-wrapper      → 行内填空横线（Fill in the blanks ... 每空一个自由输入框）
  *   .question-common-abs-scoop          → 表格填分（每行填一个分值）
  *   .evaluation-slider-reply-wrapper    → 打分量表（每行点一个档位）
  *   input                               → 单行填空
  */
 const QUESTION_ROOT = '.question-common-abs-reply';
 
-type QuestionKind = 'choice' | 'textarea' | 'scoop' | 'slider' | 'input' | 'other';
+type QuestionKind = 'choice' | 'textarea' | 'blankfill' | 'scoop' | 'slider' | 'input' | 'other';
 
 /** 判断单个题目根的作答类型 */
 function getQuestionKind(root: Element): QuestionKind {
 	if (root.querySelector('.option-wrap .option')) return 'choice';
 	if (root.querySelector('textarea')) return 'textarea';
+	/**
+	 * 行内填空横线必须排在最前面判，不能让它落到 scoop（表格填分）上。
+	 *
+	 * "Fill in the blanks with suitable prepositions or adverbs" 这种题，
+	 * 容器同样是 `.question-common-abs-scoop`（还带 `.fill-blank-reply`），
+	 * 每个空是 `<span class="fe-scoop"><span class="scoop-input-wrapper"><input></span></span>`。
+	 * 一旦被当成表格填分处理，量表逻辑会往每个空里塞量表中间值（3），
+	 * 题目就全废了；这类题应该走自由填空流程（按题号顺序逐空写入）。
+	 */
+	if (root.querySelector('.fe-scoop .scoop-input-wrapper')) return 'blankfill';
 	if (root.querySelector('.question-common-abs-scoop')) return 'scoop';
 	// 打分量表（Reading the text 里 "Rate each statement 1~5" 那种）
 	if (root.querySelector('.evaluation-slider-reply-wrapper')) return 'slider';
@@ -502,10 +513,11 @@ async function job(cfg: typeof UnipusExplorationScript.cfg, rp: RemotePage) {
 		const countKind = (kind: QuestionKind) => questionKinds.filter((k) => k === kind).length;
 		const choiceCount = countKind('choice');
 		const blankCount = countKind('textarea');
+		const blankFillCount = countKind('blankfill');
 		const scaleCount = countKind('scoop') + countKind('slider') + countKind('input');
 		const hasMaterial = !!(questionRoots.length && $el('.question-common-abs-material, .layout-material-container'));
 
-		if (choiceCount + blankCount + scaleCount > 0) {
+		if (choiceCount + blankCount + blankFillCount + scaleCount > 0) {
 			// 判断已经完成
 			if (checkUniTestIsDone()) {
 				$msg.success('当前任务已完成，即将跳过该任务');
@@ -544,6 +556,14 @@ async function job(cfg: typeof UnipusExplorationScript.cfg, rp: RemotePage) {
 					});
 				} else {
 					$msg.warn('填空题任务开关已关闭，跳过填空题');
+				}
+			}
+
+			if (blankFillCount > 0) {
+				if (!cfg.enable_completion) {
+					$msg.warn('自由填空题任务开关已关闭，跳过自由填空');
+				} else {
+					groups.push({ label: '自由填空题', run: () => doFreeBlankFill(rp, cfg) });
 				}
 			}
 
@@ -708,64 +728,8 @@ async function job(cfg: typeof UnipusExplorationScript.cfg, rp: RemotePage) {
 
 		// =============================== 自由填空题 ===============================
 		// 例如：单个阅读理解下的表格填写题
-		if (
-			matches(
-				'.layout-reply-container',
-				// 填空横线
-				'.fe-scoop .scoop-input-wrapper',
-				'input'
-			)
-		) {
-			if (!cfg.enable_completion) {
-				$msg.warn('自由填空题任务开关已关闭，即将跳过该任务');
-				return;
-			}
-			// 判断已经完成
-			if (checkUniTestIsDone()) {
-				$msg.success('自由填空题任务已完成，即将跳过该任务');
-				return;
-			}
-			$msg.info('检测到自由填空题任务，即将开始答题');
-
-			const direction = $el('.abs-direction')?.innerText.trim() || '';
-
-			const text_context = $el('.layout-material-container')?.innerText.trim() || '';
-
-			const questions = resoleInputWrapLines($el('.layout-reply-container ') as HTMLElement);
-
-			if (!questions.trim()) {
-				$msg.error('未找到题目内容，跳过该任务');
-				return;
-			}
-
-			try {
-				const freeSelector = '.layout-reply-container .fe-scoop input';
-				await clearBlankInputs(freeSelector);
-				const res = await singleQuestionHandle({
-					rp,
-					question: [
-						direction,
-						'-'.repeat(10),
-						...(text_context ? [text_context, '-'.repeat(10)] : []),
-						questions
-					].join('\n'),
-					type: 'completion',
-					// 支持单列和双列的自由填空题
-					options: $$el(freeSelector),
-					handler: async (type, answer) => {
-						await writeBlank(freeSelector, answer);
-					}
-				});
-
-				if (res.finish) {
-					$msg.success('自由填空题任务答题完成');
-				} else {
-					$msg.error('自由填空题任务未完成，可能是答案不匹配');
-				}
-			} catch (err) {
-				$msg.error((err as Error).message || '自由填空题任务答题出错，跳过该任务');
-			}
-
+		if (matches('.layout-reply-container', '.fe-scoop .scoop-input-wrapper', 'input')) {
+			await doFreeBlankFill(rp, cfg);
 			return;
 		}
 
@@ -1341,6 +1305,123 @@ function countUnansweredControls() {
 	return { total, empty };
 }
 
+/**
+ * 自由填空题（行内填空横线 `.fe-scoop`）作答。
+ *
+ * 形态：`Fill in the blanks with suitable prepositions or adverbs.` 这种一段话里
+ * 挖 8 个空，每个空是独立的小输入框。整段话算一道题，搜一次答案，
+ * 答案按分隔符拆成 N 段，再按题号顺序逐空写入（writeBlank 写「第一个空位」，
+ * 配合开头的 clearBlankInputs 清空草稿，题号与空位天然对齐）。
+ *
+ * 这类题的容器也带 `.question-common-abs-scoop`，以前会被误判成「表格填分」，
+ * 量表逻辑往每个空里塞中间值（3），题目全废 —— 所以 getQuestionKind 里
+ * 单独识别成 blankfill，在这里走自由填空流程。
+ */
+async function doFreeBlankFill(rp: RemotePage, cfg: typeof UnipusExplorationScript.cfg) {
+	if (!cfg.enable_completion) {
+		$msg.warn('自由填空题任务开关已关闭，即将跳过该任务');
+		return;
+	}
+	// 判断已经完成
+	if (checkUniTestIsDone()) {
+		$msg.success('自由填空题任务已完成，即将跳过该任务');
+		return;
+	}
+	$msg.info('检测到自由填空题任务，即将开始答题');
+
+	const direction = $el('.abs-direction')?.innerText.trim() || '';
+
+	const text_context = $el('.layout-material-container')?.innerText.trim() || '';
+
+	const questions = resoleInputWrapLines($el('.layout-reply-container ') as HTMLElement);
+
+	if (!questions.trim()) {
+		$msg.error('未找到题目内容，跳过该任务');
+		return;
+	}
+
+	try {
+		const freeSelector = '.layout-reply-container .fe-scoop input';
+		// 平台会把上一次作答草稿存下来，先清空，否则答案会整体串位
+		await clearBlankInputs(freeSelector);
+		const res = await singleQuestionHandle({
+			rp,
+			question: [direction, '-'.repeat(10), ...(text_context ? [text_context, '-'.repeat(10)] : []), questions].join(
+				'\n'
+			),
+			type: 'completion',
+			// 支持单列和双列的自由填空题
+			options: $$el(freeSelector),
+			handler: async (type, answer) => {
+				await writeBlank(freeSelector, answer);
+			}
+		});
+
+		if (res.finish) {
+			$msg.success('自由填空题任务答题完成');
+		} else {
+			$msg.error('自由填空题任务未完成，可能是答案不匹配');
+		}
+	} catch (err) {
+		$msg.error((err as Error).message || '自由填空题任务答题出错，跳过该任务');
+	}
+}
+
+/**
+ * 给单个输入框（input / textarea）填值。
+ *
+ * 关键点是「先确认焦点真的落在**这个**框上，再敲键盘」。
+ * 一份卷子里往往有好几个空，`rp.click(input)` 并不一定会把焦点从上一个框挪过来：
+ * 填空框常被放在一个可滚动容器里（u 校园是 `.reply-wrap`），排在后面的空在容器外被裁掉，
+ * 按包围盒中心点坐标点击，实际点在容器上，焦点压根没动。
+ * 焦点没挪，后面几题的答案就会全被敲进第一个框（后一题覆盖前一题，其余空仍为空）。
+ *
+ * 策略（按题号覆盖写，不保留旧内容）：
+ *   1. 先 `focus()`，再校验 `document.activeElement`，没拿到就补一次 click；
+ *   2. 框里已有内容（可能是上一轮错位留下的、或平台预填的）先全选，键盘输入会覆盖选区，
+ *      不这样做的话键盘输入会追加到旧答案后面，答案就废了；
+ *   3. 拿到焦点才用键盘输入（贴合真人操作、能触发前端各类监听）；
+ *   4. 输完做落点校验：值不对（焦点其实在别处、被 maxlength 截断、追加了旧内容等）就退回到
+ *      「原生 value setter 赋值 + 派发 input/change」，react/vue 受控组件只认原型上的 setter。
+ *
+ * 每个空都是通过 options 数组按文档顺序（题号顺序）下标对应传入的，
+ * 题号与空位的对应关系在调用方就定死了，这里负责把值准确覆盖到「传进来的这个元素」上。
+ */
+async function fillInputValue(rp: RemotePage, input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+	const answer = String(value ?? '');
+	/** 没有答案就保持原样，避免把框清空 */
+	if (!answer.trim()) {
+		return;
+	}
+
+	input.focus();
+	await $.sleep(100);
+	if (document.activeElement !== input) {
+		await rp.click(input);
+		await $.sleep(150);
+	}
+
+	if (document.activeElement === input) {
+		/** 已有内容（上一轮错位写入 / 平台预填）先全选，键盘输入直接覆盖选区 */
+		if (String(input.value || '').trim()) {
+			input.select();
+			await $.sleep(50);
+		}
+		await rp['keyboard.type'](answer);
+		await $.sleep(150);
+	}
+
+	/** 落点校验：值和预期对不上就强制覆盖成本题答案 */
+	if (String(input.value || '').trim() !== answer.trim()) {
+		const proto = input.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+		const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+		setter?.call(input, answer);
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+	await $.sleep(200);
+}
+
 function doCompletion(rp: RemotePage, opts: CommonWorkOptions, root = '.question-common-abs-reply') {
 	return handleCommonUnitTest(rp, opts, {
 		type: 'completion',
@@ -1404,11 +1485,9 @@ async function doRatingScale(rp: RemotePage) {
 
 			let inputFilled = 0;
 			for (const input of inputs) {
-				if (input.value) continue;
-				await rp.click(input);
-				await rp['keyboard.type'](value);
-				await $.sleep(200);
-				if (input.value) inputFilled++;
+				if (String(input.value || '').trim()) continue;
+				await fillInputValue(rp, input, value);
+				if (String(input.value || '').trim()) inputFilled++;
 			}
 			filled += inputFilled;
 			if (inputFilled > 0) {
@@ -1493,13 +1572,8 @@ async function handleCommonUnitTest(
 						await $.sleep(200);
 					}
 				} else if (type === 'completion') {
-					const input = option as HTMLTextAreaElement;
-					if (input.value) {
-						return;
-					}
-					await rp.click(input);
-					await rp['keyboard.type'](answer);
-					await $.sleep(200);
+					// 每个空单独填，焦点问题交给 fillInputValue 处理（详见该函数注释）
+					await fillInputValue(rp, option as HTMLTextAreaElement, answer);
 				}
 			}
 		},

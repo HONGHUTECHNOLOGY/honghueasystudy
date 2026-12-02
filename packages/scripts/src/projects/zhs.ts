@@ -4399,9 +4399,79 @@ function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonW
 	};
 
 	const workResults: SimplifyWorkResult[] = [];
-	let totalQuestionCount = 0;
-	let requestedCount = 0;
-	let resolvedCount = 0;
+	/** 正在作答的题号（1 起），由主循环在 doWork 前刷新，onResultsUpdate 靠它把结果落到对应序号 */
+	let currentQuestionNo = 0;
+
+	/** 没被脚本处理的题留个占位，保证面板序号和试卷题号一一对应 */
+	const createPendingWorkResult = (questionNo: number): SimplifyWorkResult => ({
+		question: `第 ${questionNo} 题（脚本未获取到题目，请手动检查）`,
+		type: undefined,
+		error: '',
+		finish: false,
+		requested: false,
+		resolved: false,
+		searchInfos: []
+	});
+
+	/**
+	 * 把某题的结果写到「题号 - 1」的位置，中间缺的题补占位
+	 *
+	 * 不再按作答顺序 push：顺序一旦和试卷题号错开（重复答了一题、或者某题没读到），
+	 * 后面所有结果都会整体错一位，面板点「第 25 题」显示的却是第 24 题的内容。
+	 */
+	const placeWorkResult = (questionNo: number, result: SimplifyWorkResult) => {
+		const index = questionNo > 0 ? questionNo - 1 : workResults.length;
+		for (let i = workResults.length; i < index; i++) {
+			workResults[i] = createPendingWorkResult(i + 1);
+		}
+		workResults[index] = result;
+		CommonProject.scripts.workResults.methods.setResults(workResults);
+		CommonProject.scripts.workResults.methods.updateWorkStateByResults(workResults);
+	};
+
+	const getTitleText = () =>
+		(titleTransform(Array.from(document.querySelectorAll<HTMLElement>('.questionContent'))) || '')
+			.replace(/\s+/g, '')
+			.slice(0, 120);
+
+	/** 当前题号（1 起）：题干上方的「9.【单选题】 (1分)」最直观，读不到再看答题卡里当前题的位置 */
+	const getQuestionNo = () => {
+		const fromTit = (document.querySelector('.questionTit')?.textContent || '').match(/(\d+)\s*[.．、]/);
+		if (fromTit) return parseInt(fromTit[1], 10);
+		const items = Array.from(document.querySelectorAll<HTMLElement>('.jobclassallnumber-div li[questionid]'));
+		const cur = items.findIndex((li) => li.classList.contains('greenbordercur'));
+		return cur >= 0 ? cur + 1 : 0;
+	};
+
+	const getQuestionSignature = () => `${getQuestionNo()}::${getTitleText()}`;
+
+	const getTotalQuestions = () => document.querySelectorAll('.jobclassallnumber-div li[questionid]').length;
+
+	/**
+	 * 等题目真正切换完成
+	 *
+	 * 校内课试卷是一题一页：点「下一题」后平台才现拉 `getDoQuestSingle?questionId=...`，
+	 * **请求期间上一题的题干仍然留在 DOM 里**（只盖一层 loading 遮罩）。
+	 * 以前固定 `sleep(1000)` 就开始答题，接口慢一点（实测有 1.2s / 1.5s / 1.8s）就会：
+	 * 把上一题再答一遍（命中题库缓存 → 面板多一条「题库缓存」）→ 重复的那条把后面所有题的
+	 * 序号顶错一位 → 真正的新题被跳过、一个字都没选。
+	 *
+	 * 所以这里以「题号 + 题干」为签名，签名变了才算翻页成功。
+	 * 不直接等 loading 遮罩：整页还有别的常驻遮罩，卡住遮罩会把翻页误判成失败，反而跳题。
+	 */
+	const waitForQuestionSwitched = async (before: string, timeoutMs = 15000) => {
+		const startedAt = Date.now();
+		while (Date.now() - startedAt < timeoutMs) {
+			await $.sleep(200);
+			const title = getTitleText();
+			// 题干必须真的渲染出来，避免「旧题刚被清空、新题还没到」的瞬间被误判成已切换
+			if (!title || getQuestionSignature() === before) continue;
+			// 题干、题号、选项是同一个题目对象渲染出来的，再给一帧时间等选项挂上
+			await $.sleep(300);
+			return true;
+		}
+		return false;
+	};
 
 	const worker = new HonghuWorker({
 		// .questionBox 有两个同样的，这里选择具有直接子元素questionContent的div元素，保证题目唯一
@@ -4454,41 +4524,105 @@ function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonW
 		 * 因为校内课的考试和作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
 		 * 所以只能根据自定义的状态进行搜索结果的显示。
 		 */
-		onResultsUpdate(current, _, res) {
+		onResultsUpdate(current) {
 			if (current.result) {
-				workResults.push(...simplifyWorkResult([current], titleTransform));
-				CommonProject.scripts.workResults.methods.setResults(workResults);
-				totalQuestionCount++;
-				requestedCount++;
-				resolvedCount++;
-			}
+				const [result] = simplifyWorkResult([current], titleTransform);
+				placeWorkResult(currentQuestionNo, result);
 
-			if (current.result?.finish) {
-				CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
-					simplifyWorkResult([current], titleTransform)
-				);
+				if (current.result.finish) {
+					CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult([result]);
+				}
+				return;
 			}
-			CommonProject.scripts.workResults.methods.updateWorkState({
-				totalQuestionCount,
-				requestedCount,
-				resolvedCount
-			});
+			CommonProject.scripts.workResults.methods.updateWorkStateByResults(workResults);
 		}
 	});
 
-	const getBtn = () => document.querySelector('span.Topicswitchingbtn:nth-child(2)') as HTMLElement;
-	let next = getBtn();
+	const getBtn = () => document.querySelector<HTMLElement>('span.Topicswitchingbtn:nth-child(2)');
 
 	(async () => {
-		while (next && worker.isClose === false) {
-			await worker.doWork();
-			await $.sleep(1000);
-			next = getBtn();
-			if (next) await safeClick(next);
-			await $.sleep(1000);
+		const total = getTotalQuestions();
+		/** 上一次答过的题目签名，用来识别「翻页没成功」而不是把同一题再答一遍 */
+		let lastSignature = '';
+		/** 连续翻页失败次数，连续 3 次就收手，避免空转 */
+		let stuck = 0;
+
+		while (worker.isClose === false) {
+			const no = getQuestionNo();
+			// 已经在最后一题：再点「下一题」也是原地不动，直接结束
+			if (total > 0 && no >= total) break;
+
+			const signature = getQuestionSignature();
+			/**
+			 * 签名没变 = 上一次翻页没生效（点击被吞 / 新题还没回来）。
+			 * 这时绝不能直接 doWork：会把同一题再答一遍（题库缓存命中，面板多一条「题库缓存」），
+			 * 还会把后面所有题的序号顶错位。正确的做法是重新点「下一题」。
+			 */
+			if (signature === lastSignature) {
+				const retry = getBtn();
+				if (!retry) break;
+				$console.log(`[校内课] 第 ${no || '?'} 题未切换成功，重新点击下一题`);
+				await safeClick(retry);
+				if (!(await waitForQuestionSwitched(signature, 10000))) {
+					if (++stuck >= 3) {
+						// 到这里多半是已经最后一题（题号没解析出来时才会走到），交给下面的完成提示统一说明
+						$console.warn('[校内课] 连续多次未能切换到下一题，停止答题');
+						break;
+					}
+				} else {
+					stuck = 0;
+				}
+				continue;
+			}
+
+			stuck = 0;
+			currentQuestionNo = no;
+			try {
+				await worker.doWork();
+			} catch (err) {
+				// 单题出错不能把整个循环带走，否则后面所有题都会漏掉
+				const message = (err as any)?.message || String(err);
+				$console.warn(`[校内课] 第 ${no || '?'} 题作答出错：${message}`);
+				if (no > 0) {
+					// 标成「已请求未完成」，面板上会显示成错误项，方便一眼找到漏掉的题
+					placeWorkResult(no, {
+						...createPendingWorkResult(no),
+						requested: true,
+						resolved: true,
+						error: message
+					});
+				}
+			}
+			lastSignature = signature;
+
+			if (total > 0 && no >= total) break;
+
+			const next = getBtn();
+			if (!next) break;
+			await safeClick(next);
+			if (!(await waitForQuestionSwitched(signature))) {
+				/**
+				 * 点击没生效或加载超时：不在这里重复答题，
+				 * 交给下一轮循环按「签名没变」分支重新翻页。
+				 */
+				if (++stuck >= 3) {
+					$console.warn('[校内课] 连续多次未能切换到下一题，停止答题');
+					break;
+				}
+			}
 		}
 
-		$message.info({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
+		/**
+		 * 只统计「真的答过但没答出来」的题：
+		 * `requested === false` 的是补位占位（本轮没读到的题），不算进来免得吓人。
+		 */
+		const unfinished = workResults.filter((r) => r && r.requested && r.finish !== true).length;
+		$message.info({
+			content: unfinished
+				? `作业/考试完成，有 ${unfinished} 题没有作答成功，请手动检查后保存或提交。`
+				: '作业/考试完成，请自行检查后保存或提交。',
+			duration: 0
+		});
 		worker.emit('done');
 		// 答题完成后，题库选项点击才会同步题目，否则会导致题目错乱
 		CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType = 'zhs-xnk';

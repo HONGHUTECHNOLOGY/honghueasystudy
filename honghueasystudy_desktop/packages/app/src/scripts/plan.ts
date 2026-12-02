@@ -26,6 +26,22 @@ export interface AutomationCourseRef {
 	savedAt: number;
 }
 
+/**
+ * 已刷完的课程记录
+ *
+ * 批量刷课按这个跳过已完成的门：用户第二天开机不该从第一门重新刷一遍。
+ * 只记「刷完」这个事实与时间，够用且不会撑着存档；课程被用户从选择里删掉时
+ * 也顺手清掉（见 `writePlan` 的清理逻辑）。
+ */
+export interface AutomationDoneRecord {
+	/** 课程名（跨会话唯一可靠的键：id 每轮列表都会重排） */
+	name: string;
+	/** 平台标识，同名不同平台不算同一门 */
+	platform?: string;
+	/** 刷完时间戳 */
+	at: number;
+}
+
 /** 每日定时 */
 export interface AutomationSchedule {
 	enabled: boolean;
@@ -90,8 +106,17 @@ export const TARGET_LABELS: Record<AutomationTarget, string> = {
 export interface AutomationStudy {
 	/** 启动后自动进入记住的课程 */
 	enabled: boolean;
-	/** 记住的课程；为空时远程/本地都只提示「去选一门课」 */
+	/**
+	 * 兼容字段：单选时代记住的那一门
+	 *
+	 * 恒等于 `courses[0]`，保留它是为了旧存档、远程端以及「只选一门」的老界面都不用改。
+	 * 新代码请一律读写 `courses`。
+	 */
 	course: AutomationCourseRef | null;
+	/** 批量刷课：勾选的课程，按数组顺序一门一门刷 */
+	courses: AutomationCourseRef[];
+	/** 已刷完的课程：批量刷课时跳过，可一键清除 */
+	done: AutomationDoneRecord[];
 	/**
 	 * 进课后自动打开哪一块
 	 *
@@ -123,7 +148,7 @@ export const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '�
 export function defaultBrowserAutomation(): BrowserAutomation {
 	return {
 		version: AUTOMATION_VERSION,
-		study: { enabled: false, course: null, target: 'chapter' },
+		study: { enabled: false, course: null, courses: [], done: [], target: 'chapter' },
 		schedule: {
 			enabled: false,
 			startTime: '08:00',
@@ -147,12 +172,16 @@ export function normalizeBrowserAutomation(input: any): BrowserAutomation {
 
 	const schedule = (input.schedule || {}) as Partial<AutomationSchedule>;
 	const study = (input.study || {}) as Partial<AutomationStudy>;
+	/** 多选之外的旧存档只有 `course`，统一收进 `courses`，之后处处只认这一份 */
+	const courses = normalizeCourses(study.courses, study.course);
 
 	return {
 		version: AUTOMATION_VERSION,
 		study: {
 			enabled: !!study.enabled,
-			course: normalizeCourse(study.course),
+			course: courses[0] || null,
+			courses,
+			done: normalizeDone(study.done),
 			target: normalizeTarget(study.target)
 		},
 		schedule: {
@@ -216,6 +245,44 @@ function normalizeCourse(course: any): AutomationCourseRef | null {
 	};
 }
 
+/** 多选课程：去空、去重（同名同平台算一门），旧存档的单选 `course` 兜底成第一项 */
+function normalizeCourses(raw: any, legacy: any): AutomationCourseRef[] {
+	const list = Array.isArray(raw) ? raw : [];
+	const seen = new Set<string>();
+	const out: AutomationCourseRef[] = [];
+
+	const push = (item: any) => {
+		const course = normalizeCourse(item);
+		if (!course) return;
+		const key = course.name + '|' + (course.platform || '');
+		if (seen.has(key)) return;
+		seen.add(key);
+		out.push(course);
+	};
+
+	list.forEach(push);
+	if (!out.length) push(legacy);
+	return out;
+}
+
+/** 已刷完记录：去空、去重，`at` 只留合法时间戳 */
+function normalizeDone(raw: any): AutomationDoneRecord[] {
+	if (!Array.isArray(raw)) return [];
+	const seen = new Set<string>();
+	const out: AutomationDoneRecord[] = [];
+	for (const item of raw) {
+		if (!item || typeof item !== 'object') continue;
+		const name = String(item.name || '').trim();
+		if (!name) continue;
+		const platform = typeof item.platform === 'string' ? item.platform : '';
+		const key = name + '|' + platform;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push({ name, platform, at: clampNumber(item.at, 0, Number.MAX_SAFE_INTEGER, 0) });
+	}
+	return out;
+}
+
 function normalizeDays(days: any): number[] {
 	if (!Array.isArray(days)) return [];
 	const set = new Set<number>();
@@ -234,6 +301,27 @@ function normalizeEndAction(value: any): AutomationEndAction {
 /** 未知值一律回落到 `chapter`：那是升级前的行为，不能因为字段缺失就停掉自动推进 */
 function normalizeTarget(value: any): AutomationTarget {
 	return AUTOMATION_TARGETS.indexOf(value) !== -1 ? (value as AutomationTarget) : 'chapter';
+}
+
+/** 这门课是否已经刷完（同名同平台算同一门：列表编号每轮都会重排，不能当键） */
+export function isCourseDone(study: AutomationStudy, course: { name: string; platform?: string }): boolean {
+	const key = String(course.name || '').trim() + '|' + String(course.platform || '');
+	return (study.done || []).some((item) => item.name + '|' + (item.platform || '') === key);
+}
+
+/** 记一笔「这门课刷完了」（幂等：重复调用不会写两条） */
+export function markCourseDone(
+	study: AutomationStudy,
+	course: { name: string; platform?: string },
+	at = Date.now()
+): void {
+	if (!Array.isArray(study.done)) study.done = [];
+	if (isCourseDone(study, course)) return;
+	study.done.push({
+		name: String(course.name || '').trim(),
+		platform: String(course.platform || ''),
+		at
+	});
 }
 
 function clampNumber(value: any, min: number, max: number, fallback: number): number {
