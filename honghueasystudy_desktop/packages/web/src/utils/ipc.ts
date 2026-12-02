@@ -230,11 +230,7 @@ export function activeIpcRenderListener() {
 			};
 
 			Modal.confirm({
-				title: info.failed
-					? '上次安装未完成'
-					: info.restored
-						? '已下载的更新待安装'
-						: '安装包已下载完成',
+				title: info.failed ? '上次安装未完成' : info.restored ? '已下载的更新待安装' : '安装包已下载完成',
 				okText: info.failed ? '重试安装' : '立即安装',
 				cancelText: '稍后安装',
 				maskClosable: false,
@@ -254,8 +250,8 @@ export function activeIpcRenderListener() {
 							info.failed
 								? `上次安装 v${info.tag} 没有生效，软件仍是旧版本。可以重试，也可以直接运行已下载的安装包。`
 								: info.restored
-									? `新版本 ${info.tag} 的安装包上次已经下载完成，随时可以安装。`
-									: `新版本 ${info.tag} 已下载完成。`
+								? `新版本 ${info.tag} 的安装包上次已经下载完成，随时可以安装。`
+								: `新版本 ${info.tag} 已下载完成。`
 						),
 						h(
 							'div',

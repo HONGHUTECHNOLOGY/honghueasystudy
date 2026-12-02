@@ -460,7 +460,10 @@ export interface AutomationOverlayOptions {
 /**
  * 给一个浏览器实例挂上覆盖层控制器
  */
-export function attachAutomationOverlay(browser: BrowserContext, options: AutomationOverlayOptions = {}): AutomationOverlay {
+export function attachAutomationOverlay(
+	browser: BrowserContext,
+	options: AutomationOverlayOptions = {}
+): AutomationOverlay {
 	const existing = overlays.get(browser);
 	if (existing) return existing;
 
@@ -637,12 +640,7 @@ export function attachAutomationOverlay(browser: BrowserContext, options: Automa
 		scheduleIdle();
 	};
 
-	const setSourceActive = (
-		source: string,
-		msg: string,
-		sourceActive: boolean,
-		options?: { steady?: boolean }
-	) => {
+	const setSourceActive = (source: string, msg: string, sourceActive: boolean, options?: { steady?: boolean }) => {
 		if (disposed || !source) return;
 		clearSourceExpiry(source);
 		if (sourceActive) {

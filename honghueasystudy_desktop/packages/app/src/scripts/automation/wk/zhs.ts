@@ -351,9 +351,7 @@ const ZHS_COURSE_LIST_URL = 'https://onlineweb.zhihuishu.com/onlinestuh5';
  * 所以必须等几秒再看，太早检查会把「马上要被踢去登录」误判成已登录。
  */
 async function isCourseSystemLoggedIn(page: Page, timeoutMs = 20000): Promise<boolean> {
-	await page
-		.goto(ZHS_COURSE_LIST_URL, { waitUntil: 'domcontentloaded', timeout: 20000 })
-		.catch(() => {});
+	await page.goto(ZHS_COURSE_LIST_URL, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
 
 	const listHost = new URL(ZHS_COURSE_LIST_URL).hostname;
 	const deadline = Date.now() + timeoutMs;

@@ -226,10 +226,7 @@ export async function downloadFromMirrors(
 
 		for (let attempt = 1; attempt <= attempts; attempt++) {
 			try {
-				log(
-					'info',
-					`下载更新包（源 ${i + 1}/${sources.length}，第 ${attempt}/${attempts} 次）：${hostOf(url)}`
-				);
+				log('info', `下载更新包（源 ${i + 1}/${sources.length}，第 ${attempt}/${attempts} 次）：${hostOf(url)}`);
 				await downloadOne(url, dest, opts);
 				log('info', '下载完成：' + url);
 				return url;

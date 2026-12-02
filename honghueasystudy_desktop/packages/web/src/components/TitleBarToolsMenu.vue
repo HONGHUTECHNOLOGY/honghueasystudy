@@ -85,7 +85,7 @@ import { remote } from '../utils/remote';
 import { electron } from '../utils/node';
 import { date } from '../utils';
 import { currentBrowser, currentFolder, currentEntities, currentSearchedEntities } from '../fs/index';
-import { root , Folder } from '../fs/folder';
+import { root, Folder } from '../fs/folder';
 import { FolderOptions, FolderType } from '../fs/interface';
 import { Browser } from '../fs/browser';
 import { checkBrowserCaches } from '../utils/browser';

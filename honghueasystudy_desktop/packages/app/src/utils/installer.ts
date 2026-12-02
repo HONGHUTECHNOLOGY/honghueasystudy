@@ -155,16 +155,12 @@ export function spawnSilentInstaller(opts: SpawnInstallerOptions): Promise<void>
 export function spawnInstallerWizard(opts: SpawnInstallerOptions): { ok: boolean; pid?: number; error?: string } {
 	try {
 		assertSafeInstallDir(opts.installDir);
-		const child = spawn(
-			opts.exePath,
-			['/updated', '/currentuser', `/D=${normalizeInstallDir(opts.installDir)}`],
-			{
-				detached: true,
-				stdio: 'ignore' as const,
-				windowsHide: false,
-				windowsVerbatimArguments: true
-			}
-		);
+		const child = spawn(opts.exePath, ['/updated', '/currentuser', `/D=${normalizeInstallDir(opts.installDir)}`], {
+			detached: true,
+			stdio: 'ignore' as const,
+			windowsHide: false,
+			windowsVerbatimArguments: true
+		});
 		// 进程独立后不再持有引用，父进程随后退出也不会拖住它
 		child.unref();
 		opts.onSpawn?.(child.pid);

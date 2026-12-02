@@ -77,35 +77,35 @@
 								type="primary"
 								class="delete-browser-btn"
 							>
-							<Icon type="delete" />
-						</a-button>
-					</a-popconfirm>
-				</a-tooltip>
+								<Icon type="delete" />
+							</a-button>
+						</a-popconfirm>
+					</a-tooltip>
 
-				<!--
+					<!--
 					关闭设置面板
 					这个弹窗没有 header、也没有原生 X，只能点遮罩或按 Esc 才能关；
 					放在整条操作栏最右端，与「关闭浏览器」区分：图标用 close 而不是 cancel。
 				-->
-				<a-divider direction="vertical" />
-				<a-tooltip
-					content="关闭设置"
-					position="br"
-				>
-					<a-button
-						size="mini"
-						type="text"
-						class="close-panel-btn"
-						@click="emits('close')"
+					<a-divider direction="vertical" />
+					<a-tooltip
+						content="关闭设置"
+						position="br"
 					>
-						<Icon
-							type="close"
-							class="fs-5"
-						/>
-					</a-button>
-				</a-tooltip>
-			</template>
-		</BrowserOperators>
+						<a-button
+							size="mini"
+							type="text"
+							class="close-panel-btn"
+							@click="emits('close')"
+						>
+							<Icon
+								type="close"
+								class="fs-5"
+							/>
+						</a-button>
+					</a-tooltip>
+				</template>
+			</BrowserOperators>
 		</div>
 	</div>
 </template>
