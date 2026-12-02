@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="9a5b7e64-ee05-4d8d-9ebb-0bd999393114";
+var __HH_BRIDGE_KEY__="f7b22ae2-a49d-42b9-9c6b-0f8a2bbe4087";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -7073,9 +7073,16 @@ ${options.note}`;
   });
   const SESSION_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const HEARTBEAT_MS = 2e4;
+  const EXT_SYNC_ENDPOINT = "/hh-ext-sync";
+  const EXT_SYNC_EVENTS = {
+    STATE: "state",
+    COURSE_FINISHED: "course-finished"
+  };
+  const LEGACY_STATE_ENDPOINT = "/hh-automation-state";
   const runningLabels = /* @__PURE__ */ new Set();
   let heartbeat;
   let supported = true;
+  let legacyOnly = false;
   function stopHeartbeat() {
     if (heartbeat)
       clearInterval(heartbeat);
@@ -7085,43 +7092,69 @@ ${options.note}`;
     supported = false;
     stopHeartbeat();
   }
-  async function report(label, active, keepalive = false) {
-    if (!supported)
-      return;
-    try {
-      const res = await fetch("/hh-automation-state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          source: `${SESSION_ID}:${label}`,
-          label,
-          active
-        }),
-        cache: "no-store",
-        keepalive
-      });
-      const data = await res.json();
-      if (!res.ok || data.environment !== "playwright") {
-        console.warn(`[鸿鹄] 流光桥接关闭：status=${res.status} env=${data.environment}`);
-        disableBridge();
-      } else if (!keepalive) {
-        console.warn(`[鸿鹄] 流光${active ? "点亮" : "熄灭"}：${label}`);
-      }
-    } catch (e) {
-      console.warn(`[鸿鹄] 流光上报失败（桥接关闭）：${label} ${e == null ? void 0 : e.message}`);
-      disableBridge();
+  async function sendTo(endpoint, payload, keepalive) {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ channel: EXT_SYNC_ENDPOINT, at: Date.now(), ...payload }),
+      cache: "no-store",
+      keepalive
+    });
+    const data = await res.json();
+    if (!res.ok || data.environment !== "playwright") {
+      throw new Error(`status=${res.status} env=${data.environment}`);
     }
+  }
+  async function post(payload, keepalive = false) {
+    if (!supported)
+      return false;
+    const endpoints = [];
+    if (!legacyOnly)
+      endpoints.push(EXT_SYNC_ENDPOINT);
+    if (payload.event === EXT_SYNC_EVENTS.STATE)
+      endpoints.push(LEGACY_STATE_ENDPOINT);
+    if (endpoints.length === 0)
+      return false;
+    let lastError = "";
+    for (const endpoint of endpoints) {
+      try {
+        await sendTo(endpoint, payload, keepalive);
+        if (endpoint !== EXT_SYNC_ENDPOINT)
+          legacyOnly = true;
+        return true;
+      } catch (e) {
+        lastError = `${endpoint}: ${(e == null ? void 0 : e.message) || e}`;
+      }
+    }
+    if (payload.event !== EXT_SYNC_EVENTS.STATE) {
+      console.warn(`[鸿鹄] 事件同步失败（不影响运行状态）：${lastError || "无可用通道"}`);
+      return false;
+    }
+    console.warn(`[鸿鹄] 同步通道关闭：${lastError || "未知原因"}`);
+    disableBridge();
+    return false;
+  }
+  function reportState(label, active, keepalive = false) {
+    return post(
+      {
+        event: EXT_SYNC_EVENTS.STATE,
+        source: `${SESSION_ID}:${label}`,
+        label,
+        active
+      },
+      keepalive
+    );
   }
   function reportAll(active, keepalive = false) {
     for (const label of runningLabels)
-      void report(label, active, keepalive);
+      void reportState(label, active, keepalive);
   }
   function setExtensionAutomation(active, label = "扩展自动任务") {
     if (active) {
       if (runningLabels.has(label))
         return;
       runningLabels.add(label);
-      void report(label, true);
+      void reportState(label, true);
       if (supported && !heartbeat) {
         heartbeat = setInterval(() => reportAll(true), HEARTBEAT_MS);
       }
@@ -7129,9 +7162,12 @@ ${options.note}`;
     }
     if (!runningLabels.delete(label))
       return;
-    void report(label, false);
+    void reportState(label, false);
     if (runningLabels.size === 0)
       stopHeartbeat();
+  }
+  function emitExtensionEvent(event, data = {}) {
+    void post({ event, source: SESSION_ID, data });
   }
   window.addEventListener("pagehide", () => reportAll(false, true));
   let globalControlPanel = null;
@@ -9733,13 +9769,19 @@ ${options.note}`;
           if (/^data:image\//i.test(url))
             return url;
           try {
-            return await fetchImageAsDataUrl(url);
+            const dataUrl = await fetchImageAsDataUrl(url);
+            return /^data:image\//i.test(dataUrl) ? dataUrl : void 0;
           } catch {
             return void 0;
           }
         })
       );
       const loaded = await Promise.all(dataUrls.map((dataUrl) => dataUrl ? loadCardImage(dataUrl) : void 0));
+      const usableImages = loaded.filter((img) => !!img);
+      if (usableImages.length < 2) {
+        console.log(`题目卡片只取到 ${usableImages.length}/${urls.length} 张图，改回分图发送`);
+        return void 0;
+      }
       const urlSet = new Set(urls);
       const imageByUrl = /* @__PURE__ */ new Map();
       urls.forEach((url, i) => {
@@ -14359,9 +14401,49 @@ ${options.note}`;
       return titles.filter((t) => t == null ? void 0 : t.innerText).map((t) => t ? optimizationElementWithImage(t).innerText : "").join(",");
     };
     const workResults = [];
-    let totalQuestionCount = 0;
-    let requestedCount = 0;
-    let resolvedCount = 0;
+    let currentQuestionNo = 0;
+    const createPendingWorkResult = (questionNo) => ({
+      question: `第 ${questionNo} 题（脚本未获取到题目，请手动检查）`,
+      type: void 0,
+      error: "",
+      finish: false,
+      requested: false,
+      resolved: false,
+      searchInfos: []
+    });
+    const placeWorkResult = (questionNo, result) => {
+      const index = questionNo > 0 ? questionNo - 1 : workResults.length;
+      for (let i = workResults.length; i < index; i++) {
+        workResults[i] = createPendingWorkResult(i + 1);
+      }
+      workResults[index] = result;
+      CommonProject.scripts.workResults.methods.setResults(workResults);
+      CommonProject.scripts.workResults.methods.updateWorkStateByResults(workResults);
+    };
+    const getTitleText = () => (titleTransform(Array.from(document.querySelectorAll(".questionContent"))) || "").replace(/\s+/g, "").slice(0, 120);
+    const getQuestionNo = () => {
+      var _a;
+      const fromTit = (((_a = document.querySelector(".questionTit")) == null ? void 0 : _a.textContent) || "").match(/(\d+)\s*[.．、]/);
+      if (fromTit)
+        return parseInt(fromTit[1], 10);
+      const items2 = Array.from(document.querySelectorAll(".jobclassallnumber-div li[questionid]"));
+      const cur = items2.findIndex((li) => li.classList.contains("greenbordercur"));
+      return cur >= 0 ? cur + 1 : 0;
+    };
+    const getQuestionSignature = () => `${getQuestionNo()}::${getTitleText()}`;
+    const getTotalQuestions = () => document.querySelectorAll(".jobclassallnumber-div li[questionid]").length;
+    const waitForQuestionSwitched = async (before, timeoutMs = 15e3) => {
+      const startedAt = Date.now();
+      while (Date.now() - startedAt < timeoutMs) {
+        await lib.$.sleep(200);
+        const title = getTitleText();
+        if (!title || getQuestionSignature() === before)
+          continue;
+        await lib.$.sleep(300);
+        return true;
+      }
+      return false;
+    };
     const worker = new HonghuWorker({
       root: "div:has(> .questionContent)",
       elements: {
@@ -14405,39 +14487,79 @@ ${options.note}`;
           }
         }
       },
-      onResultsUpdate(current, _, res) {
-        var _a;
+      onResultsUpdate(current) {
         if (current.result) {
-          workResults.push(...simplifyWorkResult([current], titleTransform));
-          CommonProject.scripts.workResults.methods.setResults(workResults);
-          totalQuestionCount++;
-          requestedCount++;
-          resolvedCount++;
+          const [result] = simplifyWorkResult([current], titleTransform);
+          placeWorkResult(currentQuestionNo, result);
+          if (current.result.finish) {
+            CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult([result]);
+          }
+          return;
         }
-        if ((_a = current.result) == null ? void 0 : _a.finish) {
-          CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
-            simplifyWorkResult([current], titleTransform)
-          );
-        }
-        CommonProject.scripts.workResults.methods.updateWorkState({
-          totalQuestionCount,
-          requestedCount,
-          resolvedCount
-        });
+        CommonProject.scripts.workResults.methods.updateWorkStateByResults(workResults);
       }
     });
     const getBtn = () => document.querySelector("span.Topicswitchingbtn:nth-child(2)");
-    let next2 = getBtn();
     (async () => {
-      while (next2 && worker.isClose === false) {
-        await worker.doWork();
-        await lib.$.sleep(1e3);
-        next2 = getBtn();
-        if (next2)
-          await safeClick(next2);
-        await lib.$.sleep(1e3);
+      const total = getTotalQuestions();
+      let lastSignature = "";
+      let stuck = 0;
+      while (worker.isClose === false) {
+        const no = getQuestionNo();
+        if (total > 0 && no >= total)
+          break;
+        const signature = getQuestionSignature();
+        if (signature === lastSignature) {
+          const retry = getBtn();
+          if (!retry)
+            break;
+          $console.log(`[校内课] 第 ${no || "?"} 题未切换成功，重新点击下一题`);
+          await safeClick(retry);
+          if (!await waitForQuestionSwitched(signature, 1e4)) {
+            if (++stuck >= 3) {
+              $console.warn("[校内课] 连续多次未能切换到下一题，停止答题");
+              break;
+            }
+          } else {
+            stuck = 0;
+          }
+          continue;
+        }
+        stuck = 0;
+        currentQuestionNo = no;
+        try {
+          await worker.doWork();
+        } catch (err) {
+          const message2 = (err == null ? void 0 : err.message) || String(err);
+          $console.warn(`[校内课] 第 ${no || "?"} 题作答出错：${message2}`);
+          if (no > 0) {
+            placeWorkResult(no, {
+              ...createPendingWorkResult(no),
+              requested: true,
+              resolved: true,
+              error: message2
+            });
+          }
+        }
+        lastSignature = signature;
+        if (total > 0 && no >= total)
+          break;
+        const next2 = getBtn();
+        if (!next2)
+          break;
+        await safeClick(next2);
+        if (!await waitForQuestionSwitched(signature)) {
+          if (++stuck >= 3) {
+            $console.warn("[校内课] 连续多次未能切换到下一题，停止答题");
+            break;
+          }
+        }
       }
-      lib.$message.info({ content: "作业/考试完成，请自行检查后保存或提交。", duration: 0 });
+      const unfinished = workResults.filter((r) => r && r.requested && r.finish !== true).length;
+      lib.$message.info({
+        content: unfinished ? `作业/考试完成，有 ${unfinished} 题没有作答成功，请手动检查后保存或提交。` : "作业/考试完成，请自行检查后保存或提交。",
+        duration: 0
+      });
       worker.emit("done");
       CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType = "zhs-xnk";
     })();
@@ -18130,6 +18252,16 @@ ${options.note}`;
     state2.open = open;
   };
   var typr_js = Typr;
+  function reportCourseFinished() {
+    try {
+      emitExtensionEvent(EXT_SYNC_EVENTS.COURSE_FINISHED, {
+        course: (document.title || "").trim().slice(0, 120),
+        url: location.href
+      });
+    } catch (e) {
+      $console.warn("[自动刷课] 上报课程完成事件失败：" + ((e == null ? void 0 : e.message) || e));
+    }
+  }
   let top$1 = globalThis.top;
   try {
     top$1.typrMapping = top$1.typrMapping || void 0;
@@ -20541,9 +20673,84 @@ ${lines}`;
     setTimeout(() => {
       searching = false;
     }, Math.min(wait_timeout, 10) * 1e3);
+    const readAttachments = () => {
+      const pick = (win) => {
+        try {
+          if (win && Array.isArray(win.attachments))
+            return win.attachments;
+        } catch (e) {
+        }
+        return void 0;
+      };
+      const own = pick(lib.$gm.unsafeWindow);
+      if (own)
+        return own;
+      try {
+        let win = lib.$gm.unsafeWindow;
+        for (let i = 0; i < 3 && win; i++) {
+          let parent;
+          try {
+            parent = win.parent;
+          } catch (e) {
+            parent = void 0;
+          }
+          if (!parent || parent === win)
+            break;
+          const got = pick(parent);
+          if (got)
+            return got;
+          win = parent;
+        }
+      } catch (e) {
+      }
+      try {
+        let root2;
+        try {
+          root2 = lib.$gm.unsafeWindow.document;
+        } catch (e) {
+          root2 = void 0;
+        }
+        if (root2) {
+          for (const frame of searchIFrame(root2)) {
+            const got = pick(frame.contentWindow);
+            if (got)
+              return got;
+          }
+        }
+      } catch (e) {
+      }
+      return [];
+    };
+    const countPendingUnhandled = () => {
+      try {
+        const list = readAttachments();
+        if (!list.length)
+          return 0;
+        let count = 0;
+        for (const item of list) {
+          if (!item || !item.job)
+            continue;
+          const prop = item.property || {};
+          if (!/^\.?(mp4|mp3|m4a|flv|avi|mov|wmv|mkv|wav|aac|m3u8|ts)$/i.test(String(prop.type || ""))) {
+            continue;
+          }
+          if (prop.mid && searchedJobs.some((job2) => job2.mid === prop.mid))
+            continue;
+          count++;
+        }
+        return count;
+      } catch (e) {
+        return 0;
+      }
+    };
+    const pendingWaitLimit = 90 * 1e3;
+    let pendingWaitStart = 0;
+    let pendingWaitTicks = 0;
     const runJobs = async () => {
       const job2 = searchJob(opts, searchedJobs);
       if (job2 && job2.func) {
+        pendingWaitStart = 0;
+        pendingWaitTicks = 0;
         try {
           await job2.func();
         } catch (e) {
@@ -20551,6 +20758,28 @@ ${lines}`;
         }
         await $.sleep(1e3);
         await runJobs();
+      } else if (countPendingUnhandled() > 0) {
+        if (pendingWaitStart === 0)
+          pendingWaitStart = Date.now();
+        const waited = Date.now() - pendingWaitStart;
+        if (waited < pendingWaitLimit) {
+          pendingWaitTicks++;
+          if (pendingWaitTicks % 10 === 1) {
+            const msg22 = `本节还有 ${countPendingUnhandled()} 个任务点没加载出来，继续等待（已等 ${Math.round(
+              waited / 1e3
+            )} 秒）`;
+            $console.info("[自动刷课] " + msg22);
+            traceRedo(msg22);
+          }
+          await $.sleep(1e3);
+          await runJobs();
+          return;
+        }
+        const msg2 = `本节 ${countPendingUnhandled()} 个任务点等了 ${Math.round(
+          pendingWaitLimit / 1e3
+        )} 秒仍未出现，判定本节结束`;
+        $console.warn("[自动刷课] " + msg2);
+        traceRedo(msg2);
       } else if (attachmentCount > 0) {
         attachmentCount--;
         await $.sleep(1e3);
@@ -20600,6 +20829,27 @@ ${lines}`;
       }
     }
     top$1._preChapterId = "";
+    let jumpWatchRounds = 0;
+    function watchAfterJump() {
+      if (jumpWatchRounds >= 3)
+        return;
+      setTimeout(async () => {
+        const pending = countPendingUnhandled();
+        if (pending === 0)
+          return;
+        jumpWatchRounds++;
+        const msg2 = `跳转后仍有 ${pending} 个音视频任务点未处理，重新开始识别（第 ${jumpWatchRounds} 轮）`;
+        $console.info("[自动刷课] " + msg2);
+        traceRedo(msg2);
+        searchedJobs.length = 0;
+        pendingWaitStart = 0;
+        pendingWaitTicks = 0;
+        await runJobs();
+        await $.sleep(3e3);
+        next2();
+        watchAfterJump();
+      }, 8e3);
+    }
     const next2 = async () => {
       if (CXAnalyses.isInFinalTab()) {
         if (await CXAnalyses.isStuckInBreakingMode()) {
@@ -20620,6 +20870,7 @@ ${lines}`;
         } else {
           if (CXAnalyses.isFinishedAllChapters()) {
             content = "全部任务点已完成！";
+            reportCourseFinished();
           } else {
             content = "已经抵达最后一个章节！但仍然有任务点未完成，请手动切换至未完成的章节。";
           }
@@ -20649,6 +20900,7 @@ ${lines}`;
           }).map((el) => el.element.parentElement);
           if (elements2.length === 0) {
             const content = "全部任务点已完成！";
+            reportCourseFinished();
             lib.$modal.alert({ content });
             CommonProject.scripts.settings.methods.notificationBySetting(content, {
               duration: 0,
@@ -20691,6 +20943,7 @@ ${lines}`;
       $console.info(msg2);
       await $.sleep(5e3);
       next2();
+      watchAfterJump();
     } else {
       const msg2 = "页面任务点已完成，自动跳转已关闭，请手动跳转。";
       lib.$message.warn({ content: msg2, duration: 0 });
@@ -20741,7 +20994,8 @@ ${lines}`;
         if (!target_jobid) {
           return;
         }
-        const attachment = knowCardWin.attachments.find((attachment2) => {
+        const attachmentList = knowCardWin.attachments || [];
+        const attachment = attachmentList.find((attachment2) => {
           const attachment_jobid = attachment2.jobid || attachment2.property._jobid;
           if (!attachment_jobid) {
             return false;
@@ -20866,7 +21120,11 @@ ${lines}`;
   const JobRunner = {
     async media(setting, doc) {
       const { playbackRate: playbackRate2 = 1, volume: volume2 = 0 } = setting;
-      const media = await waitForMedia({ root: doc });
+      const media = await waitForMedia({
+        root: doc,
+        timeout: 5e3,
+        filter: (el) => !el.ended
+      }).catch(() => void 0) || await waitForMedia({ root: doc });
       const { videojs } = domSearch({ videojs: "#video,#audio" }, doc);
       if (!videojs || !media) {
         $console.error("视频检测不到，请尝试刷新或者手动切换下一章。");
@@ -25166,15 +25424,23 @@ ${lines}`;
     const selected = el.querySelector('.selected, .checked, [aria-checked="true"], [data-checked="true"]');
     if (selected)
       return true;
-    const inputs = Array.from(el.querySelectorAll('input[type="text"], textarea'));
+    const inputs = extractInputs(el);
+    if (inputs.length === 0)
+      return false;
     let filledCount = 0;
     for (const input of inputs) {
-      if (input.value.trim())
+      if (inputValue(input))
         filledCount++;
     }
     if (filledCount > 0 && filledCount === inputs.length)
       return true;
     return false;
+  }
+  function inputValue(input) {
+    if (input.tagName === "INPUT" || input.tagName === "TEXTAREA") {
+      return String(input.value || "");
+    }
+    return String(input.textContent || "").replace(/\u200b|\s/g, "");
   }
   function extractQuestionText(el) {
     var _a, _b;
@@ -25214,11 +25480,27 @@ ${lines}`;
     return [];
   }
   function extractInputs(el) {
-    return Array.from(
-      el.querySelectorAll(
-        'input[type="text"], textarea, [contenteditable="true"]'
-      )
-    );
+    const selector = [
+      'input[type="text"]',
+      "input:not([type])",
+      "textarea",
+      '[contenteditable=""]',
+      '[contenteditable="true"]',
+      '[contenteditable="plaintext-only"]',
+      '[role="textbox"]'
+    ].join(",");
+    const seen = /* @__PURE__ */ new Set();
+    const result = [];
+    for (const node of Array.from(el.querySelectorAll(selector))) {
+      if (seen.has(node))
+        continue;
+      seen.add(node);
+      const owner = node.closest("[data-ipublish-question-group-type]");
+      if (owner && owner !== el)
+        continue;
+      result.push(node);
+    }
+    return result;
   }
   async function searchAnswer(opts, question, type) {
     const searchedInfos = await CommonProject.scripts.apps.methods.searchAnswerInCaches(question, async () => {
@@ -25377,22 +25659,19 @@ ${lines}`;
         }
       }
       if (answers.length === 1 && inputs.length > 1) {
-        answers = answers[0].split(/\n|;|；/).map((s) => s.trim());
+        answers = answers[0].split(/\n|;|；|\|/).map((s) => s.trim()).filter(Boolean);
+      }
+      if (answers.length < inputs.length) {
+        $msg.warn(`答案只拆出 ${answers.length} 段，比 ${inputs.length} 个空少，剩下几个空会留空`);
       }
     }
     for (let i = 0; i < inputs.length && i < answers.length; i++) {
       const input = inputs[i];
-      if (input.tagName === "TEXTAREA" || input.tagName === "INPUT") {
-        if (input.value)
-          continue;
-        await rp.click(input);
-        await rp["keyboard.type"](answers[i]);
-        await $.sleep(200);
-      } else if (input.getAttribute("contenteditable") === "true") {
-        await rp.click(input);
-        await rp["keyboard.type"](answers[i]);
-        await $.sleep(200);
-      }
+      if (inputValue(input).trim())
+        continue;
+      await rp.click(input);
+      await rp["keyboard.type"](answers[i]);
+      await $.sleep(200);
     }
   }
   async function handleShortAnswerQuestion(rp, cfg, opts, el, questionText) {
@@ -25838,6 +26117,8 @@ ${lines}`;
       return "choice";
     if (root2.querySelector("textarea"))
       return "textarea";
+    if (root2.querySelector(".fe-scoop .scoop-input-wrapper"))
+      return "blankfill";
     if (root2.querySelector(".question-common-abs-scoop"))
       return "scoop";
     if (root2.querySelector(".evaluation-slider-reply-wrapper"))
@@ -25884,7 +26165,7 @@ ${lines}`;
       return acc;
     }, {}));
     await (async () => {
-      var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
+      var _a, _b, _c, _d, _e, _f, _g, _h, _i;
       if (!wrap_content) {
         $msg.error("未找到任务内容区域，跳过该任务");
         return;
@@ -26031,9 +26312,10 @@ ${lines}`;
       const countKind = (kind) => questionKinds.filter((k) => k === kind).length;
       const choiceCount = countKind("choice");
       const blankCount = countKind("textarea");
+      const blankFillCount = countKind("blankfill");
       const scaleCount = countKind("scoop") + countKind("slider") + countKind("input");
       const hasMaterial = !!(questionRoots.length && lib.$el(".question-common-abs-material, .layout-material-container"));
-      if (choiceCount + blankCount + scaleCount > 0) {
+      if (choiceCount + blankCount + blankFillCount + scaleCount > 0) {
         if (checkUniTestIsDone()) {
           $msg.success("当前任务已完成，即将跳过该任务");
           return;
@@ -26067,6 +26349,13 @@ ${lines}`;
             });
           } else {
             $msg.warn("填空题任务开关已关闭，跳过填空题");
+          }
+        }
+        if (blankFillCount > 0) {
+          if (!cfg.enable_completion) {
+            $msg.warn("自由填空题任务开关已关闭，跳过自由填空");
+          } else {
+            groups.push({ label: "自由填空题", run: () => doFreeBlankFill(rp, cfg) });
           }
         }
         if (scaleCount > 0) {
@@ -26195,52 +26484,8 @@ ${lines}`;
         }
         return;
       }
-      if (matches2(
-        ".layout-reply-container",
-        ".fe-scoop .scoop-input-wrapper",
-        "input"
-      )) {
-        if (!cfg.enable_completion) {
-          $msg.warn("自由填空题任务开关已关闭，即将跳过该任务");
-          return;
-        }
-        if (checkUniTestIsDone()) {
-          $msg.success("自由填空题任务已完成，即将跳过该任务");
-          return;
-        }
-        $msg.info("检测到自由填空题任务，即将开始答题");
-        const direction = ((_e = lib.$el(".abs-direction")) == null ? void 0 : _e.innerText.trim()) || "";
-        const text_context = ((_f = lib.$el(".layout-material-container")) == null ? void 0 : _f.innerText.trim()) || "";
-        const questions = resoleInputWrapLines(lib.$el(".layout-reply-container "));
-        if (!questions.trim()) {
-          $msg.error("未找到题目内容，跳过该任务");
-          return;
-        }
-        try {
-          const freeSelector = ".layout-reply-container .fe-scoop input";
-          await clearBlankInputs(freeSelector);
-          const res = await singleQuestionHandle({
-            rp,
-            question: [
-              direction,
-              "-".repeat(10),
-              ...text_context ? [text_context, "-".repeat(10)] : [],
-              questions
-            ].join("\n"),
-            type: "completion",
-            options: lib.$$el(freeSelector),
-            handler: async (type, answer) => {
-              await writeBlank(freeSelector, answer);
-            }
-          });
-          if (res.finish) {
-            $msg.success("自由填空题任务答题完成");
-          } else {
-            $msg.error("自由填空题任务未完成，可能是答案不匹配");
-          }
-        } catch (err) {
-          $msg.error(err.message || "自由填空题任务答题出错，跳过该任务");
-        }
+      if (matches2(".layout-reply-container", ".fe-scoop .scoop-input-wrapper", "input")) {
+        await doFreeBlankFill(rp, cfg);
         return;
       }
       if (matches2(".sequence-reply-view-item-text")) {
@@ -26293,14 +26538,14 @@ ${lines}`;
           };
           await checkOrder();
           $msg.info("连线配对题选项已排序完成，开始作答");
-          const seq = ((_g = lib.$el(".sequence-view")) == null ? void 0 : _g.innerText.trim()) || "";
-          const direction = ((_h = lib.$el(".abs-direction")) == null ? void 0 : _h.innerText.trim()) || "";
+          const seq = ((_e = lib.$el(".sequence-view")) == null ? void 0 : _e.innerText.trim()) || "";
+          const direction = ((_f = lib.$el(".abs-direction")) == null ? void 0 : _f.innerText.trim()) || "";
           if (!seq || !direction) {
             $msg.error("未找到题目内容，跳过该任务");
             return;
           }
-          const texts = ((_i = seq.match(/\d+.+\n/g)) == null ? void 0 : _i.map((line) => line.trim())) || [];
-          const options = ((_j = seq.match(/\n[A-Z]\..+/g)) == null ? void 0 : _j.map((line) => line.trim())) || [];
+          const texts = ((_g = seq.match(/\d+.+\n/g)) == null ? void 0 : _g.map((line) => line.trim())) || [];
+          const options = ((_h = seq.match(/\n[A-Z]\..+/g)) == null ? void 0 : _h.map((line) => line.trim())) || [];
           const result_answers = [];
           const res = await singleQuestionHandle({
             rp,
@@ -26338,7 +26583,7 @@ ${lines}`;
         }
       }
       if (matches2(".text-material-wrapper") || matches2(".question-common-abs-material")) {
-        const textLength = (((_k = lib.$el(".text-material-wrapper, .question-common-abs-material")) == null ? void 0 : _k.innerText) || "").trim().length;
+        const textLength = (((_i = lib.$el(".text-material-wrapper, .question-common-abs-material")) == null ? void 0 : _i.innerText) || "").trim().length;
         if (textLength > 0) {
           $msg.info("检测到文本阅读任务，阅读 10 秒后跳过");
           await lib.$.sleep(10 * 1e3);
@@ -26676,6 +26921,76 @@ ${lines}`;
     });
     return { total, empty };
   }
+  async function doFreeBlankFill(rp, cfg) {
+    var _a, _b;
+    if (!cfg.enable_completion) {
+      $msg.warn("自由填空题任务开关已关闭，即将跳过该任务");
+      return;
+    }
+    if (checkUniTestIsDone()) {
+      $msg.success("自由填空题任务已完成，即将跳过该任务");
+      return;
+    }
+    $msg.info("检测到自由填空题任务，即将开始答题");
+    const direction = ((_a = lib.$el(".abs-direction")) == null ? void 0 : _a.innerText.trim()) || "";
+    const text_context = ((_b = lib.$el(".layout-material-container")) == null ? void 0 : _b.innerText.trim()) || "";
+    const questions = resoleInputWrapLines(lib.$el(".layout-reply-container "));
+    if (!questions.trim()) {
+      $msg.error("未找到题目内容，跳过该任务");
+      return;
+    }
+    try {
+      const freeSelector = ".layout-reply-container .fe-scoop input";
+      await clearBlankInputs(freeSelector);
+      const res = await singleQuestionHandle({
+        rp,
+        question: [direction, "-".repeat(10), ...text_context ? [text_context, "-".repeat(10)] : [], questions].join(
+          "\n"
+        ),
+        type: "completion",
+        options: lib.$$el(freeSelector),
+        handler: async (type, answer) => {
+          await writeBlank(freeSelector, answer);
+        }
+      });
+      if (res.finish) {
+        $msg.success("自由填空题任务答题完成");
+      } else {
+        $msg.error("自由填空题任务未完成，可能是答案不匹配");
+      }
+    } catch (err) {
+      $msg.error(err.message || "自由填空题任务答题出错，跳过该任务");
+    }
+  }
+  async function fillInputValue(rp, input, value) {
+    var _a;
+    const answer = String(value != null ? value : "");
+    if (!answer.trim()) {
+      return;
+    }
+    input.focus();
+    await lib.$.sleep(100);
+    if (document.activeElement !== input) {
+      await rp.click(input);
+      await lib.$.sleep(150);
+    }
+    if (document.activeElement === input) {
+      if (String(input.value || "").trim()) {
+        input.select();
+        await lib.$.sleep(50);
+      }
+      await rp["keyboard.type"](answer);
+      await lib.$.sleep(150);
+    }
+    if (String(input.value || "").trim() !== answer.trim()) {
+      const proto = input.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const setter = (_a = Object.getOwnPropertyDescriptor(proto, "value")) == null ? void 0 : _a.set;
+      setter == null ? void 0 : setter.call(input, answer);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    await lib.$.sleep(200);
+  }
   function doCompletion(rp, opts, root2 = ".question-common-abs-reply") {
     return handleCommonUnitTest(rp, opts, {
       type: "completion",
@@ -26720,12 +27035,10 @@ ${lines}`;
         const value = String(Math.round((1 + max) / 2));
         let inputFilled = 0;
         for (const input of inputs) {
-          if (input.value)
+          if (String(input.value || "").trim())
             continue;
-          await rp.click(input);
-          await rp["keyboard.type"](value);
-          await lib.$.sleep(200);
-          if (input.value)
+          await fillInputValue(rp, input, value);
+          if (String(input.value || "").trim())
             inputFilled++;
         }
         filled += inputFilled;
@@ -26792,13 +27105,7 @@ ${lines}`;
               await lib.$.sleep(200);
             }
           } else if (type === "completion") {
-            const input = option;
-            if (input.value) {
-              return;
-            }
-            await rp.click(input);
-            await rp["keyboard.type"](answer);
-            await lib.$.sleep(200);
+            await fillInputValue(rp, option, answer);
           }
         }
       },
