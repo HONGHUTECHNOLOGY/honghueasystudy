@@ -506,6 +506,18 @@ async function handleFetchImage(payload, sendResponse) {
 			sendResponse({ error: 'HTTP ' + res.status });
 			return;
 		}
+		/**
+		 * 防盗链最常见的形态是「200 + 一张 HTML 提示页」
+		 *
+		 * 只判 `res.ok` 会把它当图片 base64 传回内容脚本，那边 `new Image()` 才报错：
+		 * 既丢了「被拦」这个信息，又白搬几百 KB 进消息通道。
+		 */
+		const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+		/** 空 content-type 放行（少数图床不返回），只在明确是别的类型时才拒绝 */
+		if (type && !type.startsWith('image/')) {
+			sendResponse({ error: '不是图片（content-type: ' + type + '）' });
+			return;
+		}
 		const buf = await res.arrayBuffer();
 		if (buf.byteLength > 8 * 1024 * 1024) {
 			sendResponse({ error: '图片过大（' + Math.round(buf.byteLength / 1024) + 'KB）' });
@@ -518,8 +530,7 @@ async function handleFetchImage(payload, sendResponse) {
 		for (let i = 0; i < bytes.length; i += chunk) {
 			binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
 		}
-		const type = (res.headers.get('content-type') || 'image/png').split(';')[0];
-		sendResponse({ dataUrl: 'data:' + type + ';base64,' + btoa(binary), size: bytes.length });
+		sendResponse({ dataUrl: 'data:' + (type || 'image/png') + ';base64,' + btoa(binary), size: bytes.length });
 	} catch (e) {
 		sendResponse({ error: String((e && e.message) || e) });
 	}
