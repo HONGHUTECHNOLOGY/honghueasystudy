@@ -177,9 +177,7 @@ function login(
 				const checkBox = page.locator('.check-input');
 				if (await checkBox.isVisible().catch(() => false)) {
 					/** 已经是勾选态就别再点，这是个 toggle，第二下会取消 */
-					const checked = await checkBox
-						.evaluate((el) => el.classList.contains('checked-input'))
-						.catch(() => false);
+					const checked = await checkBox.evaluate((el) => el.classList.contains('checked-input')).catch(() => false);
 					if (!checked) {
 						await checkBox.click({ timeout: 5000 }).catch((e) => {
 							console.warn('[自动化] 勾选「下次自动登录」失败：' + String(e).slice(0, 60));

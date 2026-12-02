@@ -109,9 +109,9 @@
 		function (e, t, r) {
 			'use strict';
 			let o;
-				let n;
-				const i = (e.exports = r(13));
-				const s = r(82);
+			let n;
+			const i = (e.exports = r(13));
+			const s = r(82);
 			(i.codegen = r(146)),
 				(i.fetch = r(147)),
 				(i.path = r(148)),
@@ -126,13 +126,13 @@
 				(i.toObject = function (e) {
 					for (var t = {}, r = 0; r < e.length; ) {
 						const o = e[r++];
-							const n = e[r++];
+						const n = e[r++];
 						void 0 !== n && (t[o] = n);
 					}
 					return t;
 				});
 			const a = /\\/g;
-				const u = /"/g;
+			const u = /"/g;
 			(i.isReserved = function (e) {
 				return /^(?:do|if|in|for|let|new|try|var|case|else|enum|eval|false|null|this|true|void|with|break|catch|class|const|super|throw|while|yield|delete|export|import|public|return|static|switch|typeof|default|extends|finally|package|private|continue|debugger|function|arguments|interface|protected|implements|instanceof)$/.test(
 					e
@@ -192,7 +192,7 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(66);
+			const n = r(66);
 			function i() {
 				n.call(this);
 			}
@@ -202,14 +202,14 @@
 				}),
 				(i.prototype.once = function (e, t) {
 					const r = this;
-						let o = !1;
+					let o = !1;
 					this.on(e, function n() {
 						r.removeListener(e, n), o || ((o = !0), t.apply(this, arguments));
 					});
 				}),
 				(i.prototype.emit = function () {
 					const e = arguments[0];
-						const t = this._listeners[e];
+					const t = this._listeners[e];
 					if (t) {
 						for (var r = arguments.length, o = new Array(r - 1), n = 1; n < r; n++) o[n - 1] = arguments[n];
 						for (let i = 0; i < t.length; i++) t[i].apply(this, o);
@@ -389,7 +389,7 @@
 			}
 			n.prototype.__isLong__, Object.defineProperty(n.prototype, '__isLong__', { value: !0 }), (n.isLong = i);
 			const s = {};
-				const a = {};
+			const a = {};
 			function u(e, t) {
 				let r, o, n;
 				return t
@@ -426,7 +426,7 @@
 				if (o === 0) return f(e.substring(1), t, r).neg();
 				for (var n = c(p(r, 8)), i = v, s = 0; s < e.length; s += 8) {
 					const a = Math.min(8, e.length - s);
-						const u = parseInt(e.substring(s, s + a), r);
+					const u = parseInt(e.substring(s, s + a), r);
 					if (a < 8) {
 						const l = c(p(r, a));
 						i = i.mul(l).add(c(u));
@@ -443,10 +443,10 @@
 			}
 			(n.fromString = f), (n.fromValue = h);
 			var d = 4294967296;
-				var y = d * d;
-				var m = y / 2;
-				const g = u(1 << 24);
-				var v = u(0);
+			var y = d * d;
+			var m = y / 2;
+			const g = u(1 << 24);
+			var v = u(0);
 			n.ZERO = v;
 			var _ = u(0, !0);
 			n.UZERO = _;
@@ -475,15 +475,15 @@
 					if (this.isNegative()) {
 						if (this.eq(S)) {
 							const t = c(e);
-								const r = this.div(t);
-								const o = r.mul(t).sub(this);
+							const r = this.div(t);
+							const o = r.mul(t).sub(this);
 							return r.toString(e) + o.toInt().toString(e);
 						}
 						return '-' + this.neg().toString(e);
 					}
 					for (let n = c(p(e, 6), this.unsigned), i = this, s = ''; ; ) {
 						const a = i.div(n);
-							let u = (i.sub(a.mul(n)).toInt() >>> 0).toString(e);
+						let u = (i.sub(a.mul(n)).toInt() >>> 0).toString(e);
 						if ((i = a).isZero()) return u + s;
 						for (; u.length < 6; ) u = '0' + u;
 						s = '' + u + s;
@@ -557,7 +557,7 @@
 				(I.compare = function (e) {
 					if ((i(e) || (e = h(e)), this.eq(e))) return 0;
 					const t = this.isNegative();
-						const r = e.isNegative();
+					const r = e.isNegative();
 					return t && !r
 						? -1
 						: !t && r
@@ -578,16 +578,16 @@
 				(I.add = function (e) {
 					i(e) || (e = h(e));
 					const t = this.high >>> 16;
-						const r = 65535 & this.high;
-						const o = this.low >>> 16;
-						const n = 65535 & this.low;
-						const s = e.high >>> 16;
-						const a = 65535 & e.high;
-						const u = e.low >>> 16;
-						let c = 0;
-						let p = 0;
-						let f = 0;
-						let d = 0;
+					const r = 65535 & this.high;
+					const o = this.low >>> 16;
+					const n = 65535 & this.low;
+					const s = e.high >>> 16;
+					const a = 65535 & e.high;
+					const u = e.low >>> 16;
+					let c = 0;
+					let p = 0;
+					let f = 0;
+					let d = 0;
 					return (
 						(f += (d += n + (65535 & e.low)) >>> 16),
 						(p += (f += o + u) >>> 16),
@@ -610,17 +610,17 @@
 					if (e.isNegative()) return this.mul(e.neg()).neg();
 					if (this.lt(g) && e.lt(g)) return c(this.toNumber() * e.toNumber(), this.unsigned);
 					const t = this.high >>> 16;
-						const r = 65535 & this.high;
-						const n = this.low >>> 16;
-						const s = 65535 & this.low;
-						const a = e.high >>> 16;
-						const u = 65535 & e.high;
-						const p = e.low >>> 16;
-						const f = 65535 & e.low;
-						let d = 0;
-						let y = 0;
-						let m = 0;
-						let _ = 0;
+					const r = 65535 & this.high;
+					const n = this.low >>> 16;
+					const s = 65535 & this.low;
+					const a = e.high >>> 16;
+					const u = 65535 & e.high;
+					const p = e.low >>> 16;
+					const f = 65535 & e.low;
+					let d = 0;
+					let y = 0;
+					let m = 0;
+					let _ = 0;
 					return (
 						(m += (_ += s * f) >>> 16),
 						(y += (m += n * f) >>> 16),
@@ -741,7 +741,7 @@
 				}),
 				(I.toBytesLE = function () {
 					const e = this.high;
-						const t = this.low;
+					const t = this.low;
 					return [
 						255 & t,
 						(t >>> 8) & 255,
@@ -755,7 +755,7 @@
 				}),
 				(I.toBytesBE = function () {
 					const e = this.high;
-						const t = this.low;
+					const t = this.low;
 					return [
 						e >>> 24,
 						(e >>> 16) & 255,
@@ -831,7 +831,7 @@
 			const n = r(19);
 			((a.prototype = Object.create(n.prototype)).constructor = a).className = 'Enum';
 			const i = r(27);
-				const s = r(4);
+			const s = r(4);
 			function a(e, t, r, i, s) {
 				if ((n.call(this, e, r), t && o(t) !== 'object')) throw TypeError('values must be an object');
 				if (
@@ -907,26 +907,26 @@
 				}
 				/*! JSON v3.3.2 | http://bestiejs.github.io/json3 | Copyright 2012-2014, Kit Cambridge | http://kit.mit-license.org */ (function () {
 					const s = r(115);
-						const a = { function: !0, object: !0 };
-						const u = a[i(t)] && t && !t.nodeType && t;
-						let c = (a[typeof window === 'undefined' ? 'undefined' : i(window)] && window) || this;
-						const l = u && a[i(e)] && e && !e.nodeType && (void 0 === o ? 'undefined' : i(o)) == 'object' && o;
+					const a = { function: !0, object: !0 };
+					const u = a[i(t)] && t && !t.nodeType && t;
+					let c = (a[typeof window === 'undefined' ? 'undefined' : i(window)] && window) || this;
+					const l = u && a[i(e)] && e && !e.nodeType && (void 0 === o ? 'undefined' : i(o)) == 'object' && o;
 					function p(e, t) {
 						e || (e = c.Object()), t || (t = c.Object());
 						const r = e.Number || c.Number;
-							const o = e.String || c.String;
-							const n = e.Object || c.Object;
-							const s = e.Date || c.Date;
-							const u = e.SyntaxError || c.SyntaxError;
-							const l = e.TypeError || c.TypeError;
-							const f = e.Math || c.Math;
-							const h = e.JSON || c.JSON;
+						const o = e.String || c.String;
+						const n = e.Object || c.Object;
+						const s = e.Date || c.Date;
+						const u = e.SyntaxError || c.SyntaxError;
+						const l = e.TypeError || c.TypeError;
+						const f = e.Math || c.Math;
+						const h = e.JSON || c.JSON;
 						i(h) == 'object' && h && ((t.stringify = h.stringify), (t.parse = h.parse));
 						let d;
-							let y;
-							const m = n.prototype;
-							const g = m.toString;
-							let v = new s(-0xc782b5b800cec);
+						let y;
+						const m = n.prototype;
+						const g = m.toString;
+						let v = new s(-0xc782b5b800cec);
 						try {
 							v =
 								v.getUTCFullYear() == -109252 &&
@@ -944,10 +944,10 @@
 							else if (e == 'json') n = _('json-stringify') && _('json-parse');
 							else {
 								let i;
-									const a = '{"a":[1,true,false,null,"\\u0000\\b\\n\\f\\r\\t"]}';
+								const a = '{"a":[1,true,false,null,"\\u0000\\b\\n\\f\\r\\t"]}';
 								if (e == 'json-stringify') {
 									const u = t.stringify;
-										let c = typeof u === 'function' && v;
+									let c = typeof u === 'function' && v;
 									if (c) {
 										(i = function () {
 											return 1;
@@ -1024,12 +1024,12 @@
 								((d = m.hasOwnProperty) ||
 									(d = function (e) {
 										let t;
-											let r = {};
+										let r = {};
 										return (
 											((r.__proto__ = null), (r.__proto__ = { toString: 1 }), r).toString != g
 												? (d = function (e) {
 														const t = this.__proto__;
-															const r = e in ((this.__proto__ = null), this);
+														const r = e in ((this.__proto__ = null), this);
 														return (this.__proto__ = t), r;
 												  })
 												: ((t = r.constructor),
@@ -1043,9 +1043,9 @@
 									}),
 								(y = function (e, t) {
 									let r;
-										let o;
-										let n;
-										let s = 0;
+									let o;
+									let n;
+									let s = 0;
 									for (n in (((r = function () {
 										this.valueOf = 0;
 									}).prototype.valueOf = 0),
@@ -1058,15 +1058,15 @@
 													s == 2
 														? function (e, t) {
 																let r;
-																	const o = {};
-																	const n = g.call(e) == '[object Function]';
+																const o = {};
+																const n = g.call(e) == '[object Function]';
 																for (r in e)
 																	(n && r == 'prototype') || d.call(o, r) || !(o[r] = 1) || !d.call(e, r) || t(r);
 														  }
 														: function (e, t) {
 																let r;
-																	let o;
-																	const n = g.call(e) == '[object Function]';
+																let o;
+																const n = g.call(e) == '[object Function]';
 																for (r in e)
 																	(n && r == 'prototype') || !d.call(e, r) || (o = r === 'constructor') || t(r);
 																(o || d.call(e, (r = 'constructor'))) && t(r);
@@ -1082,14 +1082,11 @@
 											  ]),
 											  (y = function (e, t) {
 													let r;
-														let n;
-														const s = g.call(e) == '[object Function]';
-														const u =
-															(!s &&
-																typeof e.constructor !== 'function' &&
-																a[i(e.hasOwnProperty)] &&
-																e.hasOwnProperty) ||
-															d;
+													let n;
+													const s = g.call(e) == '[object Function]';
+													const u =
+														(!s && typeof e.constructor !== 'function' && a[i(e.hasOwnProperty)] && e.hasOwnProperty) ||
+														d;
 													for (r in e) (s && r == 'prototype') || !u.call(e, r) || t(r);
 													for (n = o.length; (r = o[--n]); u.call(e, r) && t(r));
 											  })),
@@ -1099,36 +1096,32 @@
 								!_('json-stringify'))
 							) {
 								const T = { 92: '\\\\', 34: '\\"', 8: '\\b', 12: '\\f', 10: '\\n', 13: '\\r', 9: '\\t' };
-									const S = function (e, t) {
-										return ('000000' + (t || 0)).slice(-e);
-									};
-									const I = function (e) {
-										for (
-											var t = '"', r = 0, o = e.length, n = !b || o > 10, i = n && (b ? e.split('') : e);
-											r < o;
-											r++
-										) {
-											const s = e.charCodeAt(r);
-											switch (s) {
-												case 8:
-												case 9:
-												case 10:
-												case 12:
-												case 13:
-												case 34:
-												case 92:
-													t += T[s];
+								const S = function (e, t) {
+									return ('000000' + (t || 0)).slice(-e);
+								};
+								const I = function (e) {
+									for (var t = '"', r = 0, o = e.length, n = !b || o > 10, i = n && (b ? e.split('') : e); r < o; r++) {
+										const s = e.charCodeAt(r);
+										switch (s) {
+											case 8:
+											case 9:
+											case 10:
+											case 12:
+											case 13:
+											case 34:
+											case 92:
+												t += T[s];
+												break;
+											default:
+												if (s < 32) {
+													t += '\\u00' + S(2, s.toString(16));
 													break;
-												default:
-													if (s < 32) {
-														t += '\\u00' + S(2, s.toString(16));
-														break;
-													}
-													t += n ? i[r] : e.charAt(r);
-											}
+												}
+												t += n ? i[r] : e.charAt(r);
 										}
-										return t + '"';
-									};
+									}
+									return t + '"';
+								};
 								t.stringify = function (e, t, r) {
 									let o, n, s, u;
 									if (a[i(t)] && t)
@@ -1220,104 +1213,104 @@
 							}
 							if (!_('json-parse')) {
 								let w;
-									let C;
-									const R = o.fromCharCode;
-									const x = { 92: '\\', 34: '"', 47: '/', 98: '\b', 116: '\t', 110: '\n', 102: '\f', 114: '\r' };
-									const A = function () {
-										throw ((w = C = null), u());
-									};
-									const j = function () {
-										for (var e, t, r, o, n, i = C, s = i.length; w < s; )
-											switch ((n = i.charCodeAt(w))) {
-												case 9:
-												case 10:
-												case 13:
-												case 32:
-													w++;
-													break;
-												case 123:
-												case 125:
-												case 91:
-												case 93:
-												case 58:
-												case 44:
-													return (e = b ? i.charAt(w) : i[w]), w++, e;
-												case 34:
-													for (e = '@', w++; w < s; )
-														if ((n = i.charCodeAt(w)) < 32) A();
-														else if (n == 92)
-															switch ((n = i.charCodeAt(++w))) {
-																case 92:
-																case 34:
-																case 47:
-																case 98:
-																case 116:
-																case 110:
-																case 102:
-																case 114:
-																	(e += x[n]), w++;
-																	break;
-																case 117:
-																	for (t = ++w, r = w + 4; w < r; w++)
-																		((n = i.charCodeAt(w)) >= 48 && n <= 57) ||
-																			(n >= 97 && n <= 102) ||
-																			(n >= 65 && n <= 70) ||
-																			A();
-																	e += R('0x' + i.slice(t, w));
-																	break;
-																default:
-																	A();
-															}
-														else {
-															if (n == 34) break;
-															for (n = i.charCodeAt(w), t = w; n >= 32 && n != 92 && n != 34; ) n = i.charCodeAt(++w);
-															e += i.slice(t, w);
+								let C;
+								const R = o.fromCharCode;
+								const x = { 92: '\\', 34: '"', 47: '/', 98: '\b', 116: '\t', 110: '\n', 102: '\f', 114: '\r' };
+								const A = function () {
+									throw ((w = C = null), u());
+								};
+								const j = function () {
+									for (var e, t, r, o, n, i = C, s = i.length; w < s; )
+										switch ((n = i.charCodeAt(w))) {
+											case 9:
+											case 10:
+											case 13:
+											case 32:
+												w++;
+												break;
+											case 123:
+											case 125:
+											case 91:
+											case 93:
+											case 58:
+											case 44:
+												return (e = b ? i.charAt(w) : i[w]), w++, e;
+											case 34:
+												for (e = '@', w++; w < s; )
+													if ((n = i.charCodeAt(w)) < 32) A();
+													else if (n == 92)
+														switch ((n = i.charCodeAt(++w))) {
+															case 92:
+															case 34:
+															case 47:
+															case 98:
+															case 116:
+															case 110:
+															case 102:
+															case 114:
+																(e += x[n]), w++;
+																break;
+															case 117:
+																for (t = ++w, r = w + 4; w < r; w++)
+																	((n = i.charCodeAt(w)) >= 48 && n <= 57) ||
+																		(n >= 97 && n <= 102) ||
+																		(n >= 65 && n <= 70) ||
+																		A();
+																e += R('0x' + i.slice(t, w));
+																break;
+															default:
+																A();
 														}
-													if (i.charCodeAt(w) == 34) return w++, e;
-													A();
-												default:
-													if (((t = w), n == 45 && ((o = !0), (n = i.charCodeAt(++w))), n >= 48 && n <= 57)) {
-														for (
-															n == 48 && (n = i.charCodeAt(w + 1)) >= 48 && n <= 57 && A(), o = !1;
-															w < s && (n = i.charCodeAt(w)) >= 48 && n <= 57;
-															w++
-														);
-														if (i.charCodeAt(w) == 46) {
-															for (r = ++w; r < s && (n = i.charCodeAt(r)) >= 48 && n <= 57; r++);
-															r == w && A(), (w = r);
-														}
-														if ((n = i.charCodeAt(w)) == 101 || n == 69) {
-															for (
-																((n = i.charCodeAt(++w)) != 43 && n != 45) || w++, r = w;
-																r < s && (n = i.charCodeAt(r)) >= 48 && n <= 57;
-																r++
-															);
-															r == w && A(), (w = r);
-														}
-														return +i.slice(t, w);
+													else {
+														if (n == 34) break;
+														for (n = i.charCodeAt(w), t = w; n >= 32 && n != 92 && n != 34; ) n = i.charCodeAt(++w);
+														e += i.slice(t, w);
 													}
-													if ((o && A(), i.slice(w, w + 4) == 'true')) return (w += 4), !0;
-													if (i.slice(w, w + 5) == 'false') return (w += 5), !1;
-													if (i.slice(w, w + 4) == 'null') return (w += 4), null;
-													A();
-											}
-										return '$';
-									};
-									const k = function (e, t, r) {
-										const o = M(e, t, r);
-										void 0 === o ? delete e[t] : (e[t] = o);
-									};
-									var M = function (e, t, r) {
-										let o;
-											const n = e[t];
-										if (i(n) == 'object' && n)
-											if (g.call(n) == '[object Array]') for (o = n.length; o--; ) k(n, o, r);
-											else
-												y(n, function (e) {
-													k(n, e, r);
-												});
-										return r.call(e, t, n);
-									};
+												if (i.charCodeAt(w) == 34) return w++, e;
+												A();
+											default:
+												if (((t = w), n == 45 && ((o = !0), (n = i.charCodeAt(++w))), n >= 48 && n <= 57)) {
+													for (
+														n == 48 && (n = i.charCodeAt(w + 1)) >= 48 && n <= 57 && A(), o = !1;
+														w < s && (n = i.charCodeAt(w)) >= 48 && n <= 57;
+														w++
+													);
+													if (i.charCodeAt(w) == 46) {
+														for (r = ++w; r < s && (n = i.charCodeAt(r)) >= 48 && n <= 57; r++);
+														r == w && A(), (w = r);
+													}
+													if ((n = i.charCodeAt(w)) == 101 || n == 69) {
+														for (
+															((n = i.charCodeAt(++w)) != 43 && n != 45) || w++, r = w;
+															r < s && (n = i.charCodeAt(r)) >= 48 && n <= 57;
+															r++
+														);
+														r == w && A(), (w = r);
+													}
+													return +i.slice(t, w);
+												}
+												if ((o && A(), i.slice(w, w + 4) == 'true')) return (w += 4), !0;
+												if (i.slice(w, w + 5) == 'false') return (w += 5), !1;
+												if (i.slice(w, w + 4) == 'null') return (w += 4), null;
+												A();
+										}
+									return '$';
+								};
+								const k = function (e, t, r) {
+									const o = M(e, t, r);
+									void 0 === o ? delete e[t] : (e[t] = o);
+								};
+								var M = function (e, t, r) {
+									let o;
+									const n = e[t];
+									if (i(n) == 'object' && n)
+										if (g.call(n) == '[object Array]') for (o = n.length; o--; ) k(n, o, r);
+										else
+											y(n, function (e) {
+												k(n, e, r);
+											});
+									return r.call(e, t, n);
+								};
 								t.parse = function (e, t) {
 									let r, o;
 									return (
@@ -1356,16 +1349,16 @@
 					if ((!l || (l.global !== l && l.window !== l && l.self !== l) || (c = l), u && !s)) p(c, u);
 					else {
 						let f = c.JSON;
-							let h = c.JSON3;
-							let d = !1;
-							var y = p(
-								c,
-								(c.JSON3 = {
-									noConflict: function () {
-										return d || ((d = !0), (c.JSON = f), (c.JSON3 = h), (f = h = null)), y;
-									}
-								})
-							);
+						let h = c.JSON3;
+						let d = !1;
+						var y = p(
+							c,
+							(c.JSON3 = {
+								noConflict: function () {
+									return d || ((d = !0), (c.JSON = f), (c.JSON3 = h), (f = h = null)), y;
+								}
+							})
+						);
 						c.JSON = { parse: y.parse, stringify: y.stringify };
 					}
 					s &&
@@ -1531,9 +1524,9 @@
 			'use strict';
 			(function (t) {
 				const o = r(17);
-					const n = {};
-					let i = !1;
-					const s = t.chrome && t.chrome.app && t.chrome.app.runtime;
+				const n = {};
+				let i = !1;
+				const s = t.chrome && t.chrome.app && t.chrome.app.runtime;
 				e.exports = {
 					attachEvent: function (e, r) {
 						void 0 !== t.addEventListener
@@ -1582,10 +1575,10 @@
 			const n = r(19);
 			((l.prototype = Object.create(n.prototype)).constructor = l).className = 'Field';
 			let i;
-				const s = r(11);
-				const a = r(20);
-				const u = r(4);
-				const c = /^required|optional|repeated$/;
+			const s = r(11);
+			const a = r(20);
+			const u = r(4);
+			const c = /^required|optional|repeated$/;
 			function l(e, t, r, o, i, s, l) {
 				if (
 					(u.isObject(o) ? ((l = i), (s = o), (o = i = void 0)) : u.isObject(i) && ((l = s), (s = i), (i = void 0)),
@@ -1721,8 +1714,8 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(9);
-				const i = r(67);
+			const n = r(9);
+			const i = r(67);
 			function s(e, t, r, o) {
 				i.call(
 					this,
@@ -1733,7 +1726,7 @@
 							const i = {};
 							typeof r === 'string' && (i.headers = { 'Content-type': 'text/plain' });
 							const s = n.addPath(t, '/xhr_send');
-								let a = new e('POST', s, r, i);
+							let a = new e('POST', s, r, i);
 							return (
 								a.once('finish', function (e) {
 									if (((a = null), e !== 200 && e !== 204)) return o(new Error('http status ' + e));
@@ -1757,7 +1750,7 @@
 			'use strict';
 			(e.exports = i), (i.className = 'ReflectionObject');
 			let o;
-				const n = r(4);
+			const n = r(4);
 			function i(e, t) {
 				if (!n.isString(e)) throw TypeError('name must be a string');
 				if (t && !n.isObject(t)) throw TypeError('options must be an object');
@@ -1811,7 +1804,7 @@
 				}),
 				(i.prototype.toString = function () {
 					const e = this.constructor.className;
-						const t = this.fullName;
+					const t = this.fullName;
 					return t.length ? e + ' ' + t : e;
 				}),
 				(i._configure = function (e) {
@@ -1821,27 +1814,27 @@
 		function (e, t, r) {
 			'use strict';
 			const o = t;
-				const n = r(4);
-				const i = [
-					'double',
-					'float',
-					'int32',
-					'uint32',
-					'sint32',
-					'fixed32',
-					'sfixed32',
-					'int64',
-					'uint64',
-					'sint64',
-					'fixed64',
-					'sfixed64',
-					'bool',
-					'string',
-					'bytes'
-				];
+			const n = r(4);
+			const i = [
+				'double',
+				'float',
+				'int32',
+				'uint32',
+				'sint32',
+				'fixed32',
+				'sfixed32',
+				'int64',
+				'uint64',
+				'sint64',
+				'fixed64',
+				'sfixed64',
+				'bool',
+				'string',
+				'bytes'
+			];
 			function s(e, t) {
 				let r = 0;
-					const o = {};
+				const o = {};
 				for (t |= 0; r < e.length; ) o[i[r + t]] = e[r++];
 				return o;
 			}
@@ -1857,7 +1850,7 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(68);
+			const n = r(68);
 			function i(e, t, r) {
 				n.call(this, e, t, r, { noCredentials: !0 });
 			}
@@ -1900,8 +1893,8 @@
 							  })(e);
 				}
 				const n = r(14);
-					const i = r(12);
-					const s = r(25);
+				const i = r(12);
+				const s = r(25);
 				(e.exports = {
 					WPrefix: '_jp',
 					currentWindowId: null,
@@ -1914,26 +1907,26 @@
 					},
 					createIframe: function (e, r) {
 						let o;
-							let i;
-							let s = t.document.createElement('iframe');
-							const a = function () {
-								clearTimeout(o);
-								try {
-									s.onload = null;
-								} catch (e) {}
-								s.onerror = null;
-							};
-							const u = function () {
-								s &&
-									(a(),
-									setTimeout(function () {
-										s && s.parentNode.removeChild(s), (s = null);
-									}, 0),
-									n.unloadDel(i));
-							};
-							const c = function (e) {
-								s && (u(), r(e));
-							};
+						let i;
+						let s = t.document.createElement('iframe');
+						const a = function () {
+							clearTimeout(o);
+							try {
+								s.onload = null;
+							} catch (e) {}
+							s.onerror = null;
+						};
+						const u = function () {
+							s &&
+								(a(),
+								setTimeout(function () {
+									s && s.parentNode.removeChild(s), (s = null);
+								}, 0),
+								n.unloadDel(i));
+						};
+						const c = function (e) {
+							s && (u(), r(e));
+						};
 						return (
 							(s.src = e),
 							(s.style.display = 'none'),
@@ -1967,19 +1960,19 @@
 					},
 					createHtmlfile: function (r, o) {
 						let i;
-							let s;
-							let a;
-							const u = ['Active'].concat('Object').join('X');
-							let c = new t[u]('htmlfile');
-							const l = function () {
-								clearTimeout(i), (a.onerror = null);
-							};
-							const p = function () {
-								c && (l(), n.unloadDel(s), a.parentNode.removeChild(a), (a = c = null), CollectGarbage());
-							};
-							const f = function (e) {
-								c && (p(), o(e));
-							};
+						let s;
+						let a;
+						const u = ['Active'].concat('Object').join('X');
+						let c = new t[u]('htmlfile');
+						const l = function () {
+							clearTimeout(i), (a.onerror = null);
+						};
+						const p = function () {
+							c && (l(), n.unloadDel(s), a.parentNode.removeChild(a), (a = c = null), CollectGarbage());
+						};
+						const f = function (e) {
+							c && (p(), o(e));
+						};
 						c.open(),
 							c.write('<html><script>document.domain="' + t.document.domain + '";</script></html>'),
 							c.close(),
@@ -2023,10 +2016,10 @@
 			const o = r(19);
 			((l.prototype = Object.create(o.prototype)).constructor = l).className = 'Namespace';
 			let n;
-				let i;
-				let s;
-				const a = r(16);
-				const u = r(4);
+			let i;
+			let s;
+			const a = r(16);
+			const u = r(4);
 			function c(e, t) {
 				if (e && e.length) {
 					for (var r = {}, o = 0; o < e.length; ++o) r[e[o].name] = e[o].toJSON(t);
@@ -2390,12 +2383,12 @@
 			const o = r(1);
 			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
 			let n;
-				const i = o(r(6));
+			const i = o(r(6));
 			function s(e) {
 				if (e && (0, i.default)(e) == 'object') {
 					const t = [];
-						const r = this.context.root.lookup('easemob.pb.KeyValue');
-						const o = [];
+					const r = this.context.root.lookup('easemob.pb.KeyValue');
+					const o = [];
 					for (const n in e) {
 						const s = r.decode(t);
 						(s.key = n),
@@ -2414,179 +2407,179 @@
 				}
 			}
 			const a = function (e, t) {
-					t.isDebug && console.log('上行消息：', e);
-					const r = [];
-						const o = t.context.root.lookup('easemob.pb.MessageBody.Content').decode(r);
-					t.isDebug && console.log('上行contentMessage：', o);
-					const n = t.context.root.lookup('easemob.pb.KeyValue');
-						const a = [];
-					switch (e.type) {
-						case 'txt':
-							(o.type = 0), (o.text = e.msg);
-							break;
-						case 'img':
-							(o.type = 1),
-								(o.displayName = e.body.filename),
-								(o.remotePath = e.body.url),
-								(o.secretKey = e.body.secret),
-								(o.fileLength = e.body.file_length),
-								(o.size = e.body.size),
-								(o.thumbnailDisplayName = e.body.filename);
-							break;
-						case 'video':
-							(o.type = 2),
-								(o.displayName = e.body.filename),
-								(o.remotePath = e.body.url),
-								(o.secretKey = e.body.secret),
-								(o.fileLength = e.body.file_length),
-								(o.duration = e.body.length),
-								(o.thumbnailDisplayName = e.body.filename);
-							break;
-						case 'loc':
-							(o.type = 3), (o.latitude = e.lat), (o.longitude = e.lng), (o.address = e.addr), (o.latitude = e.lat);
-							break;
-						case 'audio':
-							(o.type = 4),
-								(o.displayName = e.body.filename),
-								(o.remotePath = e.body.url),
-								(o.secretKey = e.body.secret),
-								(o.fileLength = e.body.file_length),
-								(o.duration = e.body.length),
-								(o.size = e.body.size),
-								(o.thumbnailDisplayName = e.body.filename);
-							break;
-						case 'file':
-							(o.type = 5),
-								(o.displayName = e.body.filename),
-								(o.remotePath = e.body.url),
-								(o.secretKey = e.body.secret),
-								(o.fileLength = e.body.file_length),
-								(o.size = e.body.size),
-								(o.thumbnailDisplayName = e.body.filename);
-							break;
-						case 'cmd':
-							(o.type = 6), (o.action = e.action);
-							break;
-						case 'custom':
-							(o.type = 7),
-								(o.params = s.call(t, e.params)),
-								(o.customEvent = e.customEvent),
-								(o.customExts = s.call(t, e.customExts));
+				t.isDebug && console.log('上行消息：', e);
+				const r = [];
+				const o = t.context.root.lookup('easemob.pb.MessageBody.Content').decode(r);
+				t.isDebug && console.log('上行contentMessage：', o);
+				const n = t.context.root.lookup('easemob.pb.KeyValue');
+				const a = [];
+				switch (e.type) {
+					case 'txt':
+						(o.type = 0), (o.text = e.msg);
+						break;
+					case 'img':
+						(o.type = 1),
+							(o.displayName = e.body.filename),
+							(o.remotePath = e.body.url),
+							(o.secretKey = e.body.secret),
+							(o.fileLength = e.body.file_length),
+							(o.size = e.body.size),
+							(o.thumbnailDisplayName = e.body.filename);
+						break;
+					case 'video':
+						(o.type = 2),
+							(o.displayName = e.body.filename),
+							(o.remotePath = e.body.url),
+							(o.secretKey = e.body.secret),
+							(o.fileLength = e.body.file_length),
+							(o.duration = e.body.length),
+							(o.thumbnailDisplayName = e.body.filename);
+						break;
+					case 'loc':
+						(o.type = 3), (o.latitude = e.lat), (o.longitude = e.lng), (o.address = e.addr), (o.latitude = e.lat);
+						break;
+					case 'audio':
+						(o.type = 4),
+							(o.displayName = e.body.filename),
+							(o.remotePath = e.body.url),
+							(o.secretKey = e.body.secret),
+							(o.fileLength = e.body.file_length),
+							(o.duration = e.body.length),
+							(o.size = e.body.size),
+							(o.thumbnailDisplayName = e.body.filename);
+						break;
+					case 'file':
+						(o.type = 5),
+							(o.displayName = e.body.filename),
+							(o.remotePath = e.body.url),
+							(o.secretKey = e.body.secret),
+							(o.fileLength = e.body.file_length),
+							(o.size = e.body.size),
+							(o.thumbnailDisplayName = e.body.filename);
+						break;
+					case 'cmd':
+						(o.type = 6), (o.action = e.action);
+						break;
+					case 'custom':
+						(o.type = 7),
+							(o.params = s.call(t, e.params)),
+							(o.customEvent = e.customEvent),
+							(o.customExts = s.call(t, e.customExts));
+				}
+				if (e.ext)
+					for (const u in e.ext) {
+						const c = n.decode(r);
+						(c.key = u),
+							(0, i.default)(e.ext[u]) == 'object'
+								? ((c.type = 8), (c.stringValue = JSON.stringify(e.ext[u])))
+								: typeof e.ext[u] === 'string'
+								? ((c.type = 7), (c.stringValue = e.ext[u]))
+								: typeof e.ext[u] === 'boolean'
+								? ((c.type = 1), (c.varintValue = e.ext[u]))
+								: Number.isInteger(e.ext[u])
+								? ((c.type = 2), (c.varintValue = e.ext[u]))
+								: ((c.type = 6), (c.doubleValue = e.ext[u])),
+							a.push(c);
 					}
-					if (e.ext)
-						for (const u in e.ext) {
-							const c = n.decode(r);
-							(c.key = u),
-								(0, i.default)(e.ext[u]) == 'object'
-									? ((c.type = 8), (c.stringValue = JSON.stringify(e.ext[u])))
-									: typeof e.ext[u] === 'string'
-									? ((c.type = 7), (c.stringValue = e.ext[u]))
-									: typeof e.ext[u] === 'boolean'
-									? ((c.type = 1), (c.varintValue = e.ext[u]))
-									: Number.isInteger(e.ext[u])
-									? ((c.type = 2), (c.varintValue = e.ext[u]))
-									: ((c.type = 6), (c.doubleValue = e.ext[u])),
-								a.push(c);
-						}
-					const l = t.context.root.lookup('easemob.pb.MessageBody');
-						let p = l.decode(r);
-					t.isDebug && console.log('上行messageBody：', p),
-						e.type === 'recall'
-							? ((p.type = 6),
+				const l = t.context.root.lookup('easemob.pb.MessageBody');
+				let p = l.decode(r);
+				t.isDebug && console.log('上行messageBody：', p),
+					e.type === 'recall'
+						? ((p.type = 6),
+						  (p.from = { name: t.context.jid.name }),
+						  (p.to = { name: e.to }),
+						  (p.ackMessageId = e.ackId))
+						: e.type === 'delivery'
+						? ((p.type = 5),
+						  (p.from = { name: t.context.jid.name }),
+						  (p.to = { name: e.to }),
+						  (p.ackMessageId = e.ackId))
+						: e.type === 'read'
+						? ((p.type = 4),
+						  (p.from = { name: t.context.jid.name }),
+						  (p.to = { name: e.to }),
+						  (p.ackMessageId = e.ackId),
+						  e.msgConfig &&
+								e.group === 'groupchat' &&
+								!e.roomType &&
+								((p.msgConfig = e.msgConfig), (p.ackContent = e.ackContent)))
+						: e.group || e.roomType
+						? e.group !== 'groupchat' || e.roomType
+							? e.group === 'groupchat' &&
+							  e.roomType &&
+							  ((p.type = 3), (p.from = { name: t.context.jid.name }), (p.to = { name: e.to }))
+							: ((p.type = 2),
 							  (p.from = { name: t.context.jid.name }),
 							  (p.to = { name: e.to }),
-							  (p.ackMessageId = e.ackId))
-							: e.type === 'delivery'
-							? ((p.type = 5),
-							  (p.from = { name: t.context.jid.name }),
-							  (p.to = { name: e.to }),
-							  (p.ackMessageId = e.ackId))
-							: e.type === 'read'
-							? ((p.type = 4),
-							  (p.from = { name: t.context.jid.name }),
-							  (p.to = { name: e.to }),
-							  (p.ackMessageId = e.ackId),
-							  e.msgConfig &&
-									e.group === 'groupchat' &&
-									!e.roomType &&
-									((p.msgConfig = e.msgConfig), (p.ackContent = e.ackContent)))
-							: e.group || e.roomType
-							? e.group !== 'groupchat' || e.roomType
-								? e.group === 'groupchat' &&
-								  e.roomType &&
-								  ((p.type = 3), (p.from = { name: t.context.jid.name }), (p.to = { name: e.to }))
-								: ((p.type = 2),
-								  (p.from = { name: t.context.jid.name }),
-								  (p.to = { name: e.to }),
-								  e.msgConfig && (p.msgConfig = e.msgConfig))
-							: ((p.type = 1), (p.from = { name: t.context.jid.name }), (p.to = { name: e.to })),
-						(p.contents = [o]),
-						(p.ext = a),
-						(p = l.encode(p).finish());
-					const f = t.context.root.lookup('easemob.pb.Meta').decode(r);
-					if (((f.id = e.id), e.type === 'recall')) {
-						f.from = t.context.jid;
-						var h = 'easemob.com';
-						(e.group !== 'groupchat' && e.group !== 'chatroom') || (h = 'conference.easemob.com'),
-							(f.to = { appKey: t.appKey, name: e.to, domain: h });
-					} else if (e.type === 'delivery')
-						(f.from = t.context.jid), (f.to = { appKey: t.appKey, name: e.to, domain: 'easemob.com' });
-					else if (e.type === 'read') {
-						f.from = t.context.jid;
-						h = 'easemob.com';
-						e.group === 'groupchat' && (h = 'conference.easemob.com'),
-							(f.to = { appKey: t.appKey, name: e.to, domain: h });
-					} else
-						e.group || e.roomType
-							? e.group !== 'groupchat' || e.roomType
-								? e.group === 'groupchat' &&
-								  e.roomType &&
-								  ((f.from = { appKey: t.appKey, name: t.user, domain: 'conference.easemob.com' }),
-								  (f.to = { appKey: t.appKey, name: e.to, domain: 'conference.easemob.com' }))
-								: ((f.from = { appKey: t.appKey, name: t.user, domain: 'conference.easemob.com' }),
-								  (f.to = { appKey: t.appKey, name: e.to, domain: 'conference.easemob.com' }))
-							: ((f.from = t.context.jid), (f.to = { appKey: t.appKey, name: e.to, domain: 'easemob.com' }));
-					(f.ns = 1), (f.payload = p), t.isDebug && console.log('上行MetaMessage：', f);
-					const d = t.context.root.lookup('easemob.pb.CommSyncUL');
-						let y = d.decode(r);
-					(y.meta = f), t.isDebug && console.log('上行commSyncULMessage：', y), (y = d.encode(y).finish());
-					const m = t.context.root.lookup('easemob.pb.MSync');
-						let g = m.decode(r);
-					(g.version = t.version),
-						(g.encryptType = t.encryptType),
-						(g.command = 0),
-						(g.guid = t.context.jid),
-						(g.payload = y),
-						t.isDebug && console.log('上行MSync：', g),
-						(g = m.encode(g).finish()),
-						t.sendMSync(g);
-				};
-				const u = function (e, t, r) {
-					n = r;
-					const o = t || this;
-					if (((o.msg = e), !e.file)) return a(o.msg, t);
-					if (o.msg.body && o.msg.body.url) return a(o.msg, t);
-					const i = o.msg.onFileUploadComplete;
-					(o.msg.onFileUploadComplete = function (e) {
-						if (e.entities[0]['file-metadata']) {
-							const r = e.entities[0]['file-metadata']['content-length'];
-							(o.msg.filetype = e.entities[0]['file-metadata']['content-type']), r > 204800 && (o.msg.thumbnail = !0);
-						}
-						(o.msg.body = {
-							type: o.msg.type || 'file',
-							url: (t.isHttpDNS ? t.apiUrl + e.uri.substr(e.uri.indexOf('/', 9)) : e.uri) + '/' + e.entities[0].uuid,
-							secret: e.entities[0]['share-secret'],
-							filename: o.msg.file.filename || o.msg.filename,
-							size: { width: o.msg.width || 0, height: o.msg.height || 0 },
-							length: o.msg.length || 0,
-							file_length: o.msg.ext.file_length || 0,
-							filetype: o.msg.filetype || o.msg.file.filetype
-						}),
-							a(o.msg, t),
-							i instanceof Function && i(e, o.msg.id);
+							  e.msgConfig && (p.msgConfig = e.msgConfig))
+						: ((p.type = 1), (p.from = { name: t.context.jid.name }), (p.to = { name: e.to })),
+					(p.contents = [o]),
+					(p.ext = a),
+					(p = l.encode(p).finish());
+				const f = t.context.root.lookup('easemob.pb.Meta').decode(r);
+				if (((f.id = e.id), e.type === 'recall')) {
+					f.from = t.context.jid;
+					var h = 'easemob.com';
+					(e.group !== 'groupchat' && e.group !== 'chatroom') || (h = 'conference.easemob.com'),
+						(f.to = { appKey: t.appKey, name: e.to, domain: h });
+				} else if (e.type === 'delivery')
+					(f.from = t.context.jid), (f.to = { appKey: t.appKey, name: e.to, domain: 'easemob.com' });
+				else if (e.type === 'read') {
+					f.from = t.context.jid;
+					h = 'easemob.com';
+					e.group === 'groupchat' && (h = 'conference.easemob.com'),
+						(f.to = { appKey: t.appKey, name: e.to, domain: h });
+				} else
+					e.group || e.roomType
+						? e.group !== 'groupchat' || e.roomType
+							? e.group === 'groupchat' &&
+							  e.roomType &&
+							  ((f.from = { appKey: t.appKey, name: t.user, domain: 'conference.easemob.com' }),
+							  (f.to = { appKey: t.appKey, name: e.to, domain: 'conference.easemob.com' }))
+							: ((f.from = { appKey: t.appKey, name: t.user, domain: 'conference.easemob.com' }),
+							  (f.to = { appKey: t.appKey, name: e.to, domain: 'conference.easemob.com' }))
+						: ((f.from = t.context.jid), (f.to = { appKey: t.appKey, name: e.to, domain: 'easemob.com' }));
+				(f.ns = 1), (f.payload = p), t.isDebug && console.log('上行MetaMessage：', f);
+				const d = t.context.root.lookup('easemob.pb.CommSyncUL');
+				let y = d.decode(r);
+				(y.meta = f), t.isDebug && console.log('上行commSyncULMessage：', y), (y = d.encode(y).finish());
+				const m = t.context.root.lookup('easemob.pb.MSync');
+				let g = m.decode(r);
+				(g.version = t.version),
+					(g.encryptType = t.encryptType),
+					(g.command = 0),
+					(g.guid = t.context.jid),
+					(g.payload = y),
+					t.isDebug && console.log('上行MSync：', g),
+					(g = m.encode(g).finish()),
+					t.sendMSync(g);
+			};
+			const u = function (e, t, r) {
+				n = r;
+				const o = t || this;
+				if (((o.msg = e), !e.file)) return a(o.msg, t);
+				if (o.msg.body && o.msg.body.url) return a(o.msg, t);
+				const i = o.msg.onFileUploadComplete;
+				(o.msg.onFileUploadComplete = function (e) {
+					if (e.entities[0]['file-metadata']) {
+						const r = e.entities[0]['file-metadata']['content-length'];
+						(o.msg.filetype = e.entities[0]['file-metadata']['content-type']), r > 204800 && (o.msg.thumbnail = !0);
+					}
+					(o.msg.body = {
+						type: o.msg.type || 'file',
+						url: (t.isHttpDNS ? t.apiUrl + e.uri.substr(e.uri.indexOf('/', 9)) : e.uri) + '/' + e.entities[0].uuid,
+						secret: e.entities[0]['share-secret'],
+						filename: o.msg.file.filename || o.msg.filename,
+						size: { width: o.msg.width || 0, height: o.msg.height || 0 },
+						length: o.msg.length || 0,
+						file_length: o.msg.ext.file_length || 0,
+						filetype: o.msg.filetype || o.msg.file.filetype
 					}),
-						n.uploadFile.call(t, o.msg);
-				};
+						a(o.msg, t),
+						i instanceof Function && i(e, o.msg.id);
+				}),
+					n.uploadFile.call(t, o.msg);
+			};
 			t.default = u;
 		},
 		function (e, t, r) {
@@ -2594,279 +2587,275 @@
 			const o = r(1);
 			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
 			const n = o(r(8));
-				const i = o(r(29));
-				const s = o(r(7));
-				const a = o(r(28));
-				const u = o(r(54));
-				const c = (0, s.default)();
-				const l = { 0: 'TEXT', 1: 'IMAGE', 2: 'VIDEO', 3: 'LOCATION', 4: 'VOICE', 5: 'FILE', 6: 'COMMAND', 7: 'CUSTOM' };
-				const p = function (e, t, r) {
-					if (e.delivery && t.from !== t.to) {
-						const o = e.getUniqueId();
-							const n = new a.default('delivery', o);
-						n.set({ ackId: r, to: t.from }), (0, i.default)(n.body, e);
-					}
-				};
-				const f = function (e) {
-					if (e) {
-						for (var t = e, r = {}, o = 0; o < t.length; o++)
-							if (t[o].type == 8) r[t[o].key] = JSON.parse(t[o].stringValue);
-							else if (t[o].type == 7) r[t[o].key] = t[o].stringValue;
-							else if (t[o].type == 6) r[t[o].key] = t[o].doubleValue;
-							else if (t[o].type == 5) r[t[o].key] = t[o].floatValue;
-							else if (t[o].type == 1 || t[o].type == 2 || t[o].type == 3 || t[o].type == 4)
-								if (t[o].type == 2) {
-									const i = t[o].varintValue;
-										const s = new n.default(i.low, i.high, i.unsigned).toString();
-									r[t[o].key] = Number(s);
-								} else r[t[o].key] = t[o].varintValue;
-						return r;
-					}
-				};
-				const h = function (e, t, r, o) {
-					const i = r;
-						const s = new n.default(e.timestamp.low, e.timestamp.high, e.timestamp.unsigned).toString();
-						const a = i.context.root.lookup('easemob.pb.MessageBody').decode(e.payload);
-						const h = new n.default(e.id.low, e.id.high, e.id.unsigned).toString();
-						const d = a.ackMessageId
-							? new n.default(a.ackMessageId.low, a.ackMessageId.high, a.ackMessageId.unsigned).toString()
-							: '';
-						let y = null;
-					if ((r.isDebug && console.log('下行消息：', a), a.type === 1)) y = 'chat';
-					else if (a.type === 2) y = 'groupchat';
-					else if (a.type === 3) y = 'chatroom';
-					else {
-						if (a.type === 4)
-							return (
-								(y = 'read_ack'),
-								a.msgConfig
-									? void r.onReadMessage({
-											mid: d,
-											groupReadCount: a.ext[0] && JSON.parse(a.ext[0].stringValue),
-											ackContent: a.ackContent
-									  })
-									: void r.onReadMessage({ mid: d })
-							);
-						if (a.type === 5) return (y = 'deliver_ack'), void r.onDeliverdMessage({ mid: d });
-						if (a.type === 6) return (y = 'recall'), void r.onRecallMessage({ mid: d });
-					}
-					for (let m = 0; m < a.contents.length; m++) {
-						let g = {};
-							const v = t.errorCode > 0;
-							const _ = t.errorCode;
-							const b = t.reason;
-							const E = a.contents[m];
-							const O = a.from.name;
-							const N = a.to.name;
-							let T = {};
-						a.ext && (T = f(a.ext));
-						try {
-							switch (E.type) {
-								case 0:
-									var S = a.contents[m].text;
-									if (!I) var I = {};
-									var w = u.default.parseTextMessage(S, I && I.Emoji);
-									w.isemoji
-										? (!(g = {
-												id: h,
-												type: y,
-												contentsType: 'EMOJI',
-												from: O,
-												to: N,
-												data: w.body,
-												ext: T,
-												time: s,
-												msgConfig: a.msgConfig
-										  }).delay && delete g.delay,
-										  !g.msgConfig && delete a.msgConfig,
-										  (g.error = v),
-										  (g.errorText = b),
-										  (g.errorCode = _),
-										  !o && i.onEmojiMessage(g))
-										: (!(g = {
-												id: h,
-												type: y,
-												contentsType: l[E.type],
-												from: O,
-												to: N,
-												data: E.text,
-												ext: T,
-												sourceMsg: E.text,
-												time: s,
-												msgConfig: a.msgConfig
-										  }).msgConfig && delete a.msgConfig,
-										  (g.error = v),
-										  (g.errorText = b),
-										  (g.errorCode = _),
-										  !o && r.onTextMessage(g));
-									break;
-								case 1:
-									if (E.size)
-										var C = E.size.width || 0,
-											R = E.size.height || 0;
-									!(g = {
-										id: h,
-										type: y,
-										contentsType: l[E.type],
-										from: O,
-										to: N,
-										url:
-											E.remotePath &&
-											i.apiUrl + E.remotePath.substr(E.remotePath.indexOf('/', 9)) + '?em-redirect=true',
-										secret: E.secretKey,
-										filename: E.displayName,
-										thumb: E.thumbnailRemotePath,
-										thumb_secret: E.thumbnailSecretKey,
-										file_length: E.fileLength || '',
-										width: C,
-										height: R,
-										filetype: E.filetype || '',
-										accessToken: r.token || '',
-										ext: T,
-										time: s,
-										msgConfig: a.msgConfig
-									}).delay && delete g.delay,
-										!g.msgConfig && delete a.msgConfig,
-										(g.error = v),
-										(g.errorText = b),
-										(g.errorCode = _),
-										!o && r.onPictureMessage(g);
-									break;
-								case 2:
-									!(g = {
-										id: h,
-										type: y,
-										contentsType: l[E.type],
-										from: O,
-										to: N,
-										url:
-											E.remotePath &&
-											i.apiUrl + E.remotePath.substr(E.remotePath.indexOf('/', 9)) + '?em-redirect=true',
-										secret: E.secretKey,
-										filename: E.displayName,
-										length: E.duration || '',
-										file_length: E.fileLength || '',
-										filetype: E.filetype || '',
-										accessToken: r.token || '',
-										ext: T,
-										time: s,
-										msgConfig: a.msgConfig
-									}).delay && delete g.delay,
-										!g.msgConfig && delete a.msgConfig,
-										(g.error = v),
-										(g.errorText = b),
-										(g.errorCode = _),
-										!o && r.onVideoMessage(g);
-									break;
-								case 3:
-									!(g = {
-										id: h,
-										type: y,
-										contentsType: l[E.type],
-										from: O,
-										to: N,
-										addr: E.address,
-										lat: E.latitude,
-										lng: E.longitude,
-										ext: T,
-										time: s,
-										msgConfig: a.msgConfig
-									}).delay && delete g.delay,
-										!g.msgConfig && delete a.msgConfig,
-										(g.error = v),
-										(g.errorText = b),
-										(g.errorCode = _),
-										!o && r.onLocationMessage(g);
-									break;
-								case 4:
-									!(g = {
-										id: h,
-										type: y,
-										contentsType: l[E.type],
-										from: O,
-										to: N,
-										url:
-											E.remotePath &&
-											i.apiUrl + E.remotePath.substr(E.remotePath.indexOf('/', 9)) + '?em-redirect=true',
-										secret: E.secretKey,
-										filename: E.displayName,
-										file_length: E.fileLength || '',
-										accessToken: r.token || '',
-										ext: T,
-										length: E.duration,
-										time: s,
-										msgConfig: a.msgConfig
-									}).delay && delete g.delay,
-										!g.msgConfig && delete a.msgConfig,
-										(g.error = v),
-										(g.errorText = b),
-										(g.errorCode = _),
-										!o && r.onAudioMessage(g);
-									break;
-								case 5:
-									!(g = {
-										id: h,
-										type: y,
-										contentsType: l[E.type],
-										from: O,
-										to: N,
-										url:
-											E.remotePath &&
-											i.apiUrl + E.remotePath.substr(E.remotePath.indexOf('/', 9)) + '?em-redirect=true',
-										secret: E.secretKey,
-										filename: E.displayName,
-										file_length: E.fileLength,
-										accessToken: r.token || '',
-										ext: T,
-										time: s,
-										msgConfig: a.msgConfig
-									}).delay && delete g.delay,
-										!g.msgConfig && delete a.msgConfig,
-										(g.error = v),
-										(g.errorText = b),
-										(g.errorCode = _),
-										!o && r.onFileMessage(g);
-									break;
-								case 6:
-									!(g = {
-										id: h,
-										contentsType: l[E.type],
-										from: O,
-										to: N,
-										action: E.action,
-										ext: T,
-										time: s,
-										msgConfig: a.msgConfig
-									}).msgConfig && delete a.msgConfig,
-										(g.error = v),
-										(g.errorText = b),
-										(g.errorCode = _),
-										!o && r.onCmdMessage(g);
-									break;
-								case 7:
-									var x = '';
-										var A = '';
-									a.contents[0].customExts && (x = f(a.contents[0].customExts)),
-										a.contents[0].params && (A = f(a.contents[0].params)),
-										(g = {
+			const i = o(r(29));
+			const s = o(r(7));
+			const a = o(r(28));
+			const u = o(r(54));
+			const c = (0, s.default)();
+			const l = { 0: 'TEXT', 1: 'IMAGE', 2: 'VIDEO', 3: 'LOCATION', 4: 'VOICE', 5: 'FILE', 6: 'COMMAND', 7: 'CUSTOM' };
+			const p = function (e, t, r) {
+				if (e.delivery && t.from !== t.to) {
+					const o = e.getUniqueId();
+					const n = new a.default('delivery', o);
+					n.set({ ackId: r, to: t.from }), (0, i.default)(n.body, e);
+				}
+			};
+			const f = function (e) {
+				if (e) {
+					for (var t = e, r = {}, o = 0; o < t.length; o++)
+						if (t[o].type == 8) r[t[o].key] = JSON.parse(t[o].stringValue);
+						else if (t[o].type == 7) r[t[o].key] = t[o].stringValue;
+						else if (t[o].type == 6) r[t[o].key] = t[o].doubleValue;
+						else if (t[o].type == 5) r[t[o].key] = t[o].floatValue;
+						else if (t[o].type == 1 || t[o].type == 2 || t[o].type == 3 || t[o].type == 4)
+							if (t[o].type == 2) {
+								const i = t[o].varintValue;
+								const s = new n.default(i.low, i.high, i.unsigned).toString();
+								r[t[o].key] = Number(s);
+							} else r[t[o].key] = t[o].varintValue;
+					return r;
+				}
+			};
+			const h = function (e, t, r, o) {
+				const i = r;
+				const s = new n.default(e.timestamp.low, e.timestamp.high, e.timestamp.unsigned).toString();
+				const a = i.context.root.lookup('easemob.pb.MessageBody').decode(e.payload);
+				const h = new n.default(e.id.low, e.id.high, e.id.unsigned).toString();
+				const d = a.ackMessageId
+					? new n.default(a.ackMessageId.low, a.ackMessageId.high, a.ackMessageId.unsigned).toString()
+					: '';
+				let y = null;
+				if ((r.isDebug && console.log('下行消息：', a), a.type === 1)) y = 'chat';
+				else if (a.type === 2) y = 'groupchat';
+				else if (a.type === 3) y = 'chatroom';
+				else {
+					if (a.type === 4)
+						return (
+							(y = 'read_ack'),
+							a.msgConfig
+								? void r.onReadMessage({
+										mid: d,
+										groupReadCount: a.ext[0] && JSON.parse(a.ext[0].stringValue),
+										ackContent: a.ackContent
+								  })
+								: void r.onReadMessage({ mid: d })
+						);
+					if (a.type === 5) return (y = 'deliver_ack'), void r.onDeliverdMessage({ mid: d });
+					if (a.type === 6) return (y = 'recall'), void r.onRecallMessage({ mid: d });
+				}
+				for (let m = 0; m < a.contents.length; m++) {
+					let g = {};
+					const v = t.errorCode > 0;
+					const _ = t.errorCode;
+					const b = t.reason;
+					const E = a.contents[m];
+					const O = a.from.name;
+					const N = a.to.name;
+					let T = {};
+					a.ext && (T = f(a.ext));
+					try {
+						switch (E.type) {
+							case 0:
+								var S = a.contents[m].text;
+								if (!I) var I = {};
+								var w = u.default.parseTextMessage(S, I && I.Emoji);
+								w.isemoji
+									? (!(g = {
 											id: h,
+											type: y,
+											contentsType: 'EMOJI',
+											from: O,
+											to: N,
+											data: w.body,
+											ext: T,
+											time: s,
+											msgConfig: a.msgConfig
+									  }).delay && delete g.delay,
+									  !g.msgConfig && delete a.msgConfig,
+									  (g.error = v),
+									  (g.errorText = b),
+									  (g.errorCode = _),
+									  !o && i.onEmojiMessage(g))
+									: (!(g = {
+											id: h,
+											type: y,
 											contentsType: l[E.type],
 											from: O,
 											to: N,
-											customEvent: E.customEvent,
-											params: A,
-											customExts: x,
+											data: E.text,
 											ext: T,
-											time: s
-										}),
-										!o && r.onCustomMessage(g);
-							}
-						} catch (e) {
-							r.onError({ type: c.WEBIM_CONNCTION_CALLBACK_INNER_ERROR, data: e });
+											sourceMsg: E.text,
+											time: s,
+											msgConfig: a.msgConfig
+									  }).msgConfig && delete a.msgConfig,
+									  (g.error = v),
+									  (g.errorText = b),
+									  (g.errorCode = _),
+									  !o && r.onTextMessage(g));
+								break;
+							case 1:
+								if (E.size)
+									var C = E.size.width || 0,
+										R = E.size.height || 0;
+								!(g = {
+									id: h,
+									type: y,
+									contentsType: l[E.type],
+									from: O,
+									to: N,
+									url:
+										E.remotePath && i.apiUrl + E.remotePath.substr(E.remotePath.indexOf('/', 9)) + '?em-redirect=true',
+									secret: E.secretKey,
+									filename: E.displayName,
+									thumb: E.thumbnailRemotePath,
+									thumb_secret: E.thumbnailSecretKey,
+									file_length: E.fileLength || '',
+									width: C,
+									height: R,
+									filetype: E.filetype || '',
+									accessToken: r.token || '',
+									ext: T,
+									time: s,
+									msgConfig: a.msgConfig
+								}).delay && delete g.delay,
+									!g.msgConfig && delete a.msgConfig,
+									(g.error = v),
+									(g.errorText = b),
+									(g.errorCode = _),
+									!o && r.onPictureMessage(g);
+								break;
+							case 2:
+								!(g = {
+									id: h,
+									type: y,
+									contentsType: l[E.type],
+									from: O,
+									to: N,
+									url:
+										E.remotePath && i.apiUrl + E.remotePath.substr(E.remotePath.indexOf('/', 9)) + '?em-redirect=true',
+									secret: E.secretKey,
+									filename: E.displayName,
+									length: E.duration || '',
+									file_length: E.fileLength || '',
+									filetype: E.filetype || '',
+									accessToken: r.token || '',
+									ext: T,
+									time: s,
+									msgConfig: a.msgConfig
+								}).delay && delete g.delay,
+									!g.msgConfig && delete a.msgConfig,
+									(g.error = v),
+									(g.errorText = b),
+									(g.errorCode = _),
+									!o && r.onVideoMessage(g);
+								break;
+							case 3:
+								!(g = {
+									id: h,
+									type: y,
+									contentsType: l[E.type],
+									from: O,
+									to: N,
+									addr: E.address,
+									lat: E.latitude,
+									lng: E.longitude,
+									ext: T,
+									time: s,
+									msgConfig: a.msgConfig
+								}).delay && delete g.delay,
+									!g.msgConfig && delete a.msgConfig,
+									(g.error = v),
+									(g.errorText = b),
+									(g.errorCode = _),
+									!o && r.onLocationMessage(g);
+								break;
+							case 4:
+								!(g = {
+									id: h,
+									type: y,
+									contentsType: l[E.type],
+									from: O,
+									to: N,
+									url:
+										E.remotePath && i.apiUrl + E.remotePath.substr(E.remotePath.indexOf('/', 9)) + '?em-redirect=true',
+									secret: E.secretKey,
+									filename: E.displayName,
+									file_length: E.fileLength || '',
+									accessToken: r.token || '',
+									ext: T,
+									length: E.duration,
+									time: s,
+									msgConfig: a.msgConfig
+								}).delay && delete g.delay,
+									!g.msgConfig && delete a.msgConfig,
+									(g.error = v),
+									(g.errorText = b),
+									(g.errorCode = _),
+									!o && r.onAudioMessage(g);
+								break;
+							case 5:
+								!(g = {
+									id: h,
+									type: y,
+									contentsType: l[E.type],
+									from: O,
+									to: N,
+									url:
+										E.remotePath && i.apiUrl + E.remotePath.substr(E.remotePath.indexOf('/', 9)) + '?em-redirect=true',
+									secret: E.secretKey,
+									filename: E.displayName,
+									file_length: E.fileLength,
+									accessToken: r.token || '',
+									ext: T,
+									time: s,
+									msgConfig: a.msgConfig
+								}).delay && delete g.delay,
+									!g.msgConfig && delete a.msgConfig,
+									(g.error = v),
+									(g.errorText = b),
+									(g.errorCode = _),
+									!o && r.onFileMessage(g);
+								break;
+							case 6:
+								!(g = {
+									id: h,
+									contentsType: l[E.type],
+									from: O,
+									to: N,
+									action: E.action,
+									ext: T,
+									time: s,
+									msgConfig: a.msgConfig
+								}).msgConfig && delete a.msgConfig,
+									(g.error = v),
+									(g.errorText = b),
+									(g.errorCode = _),
+									!o && r.onCmdMessage(g);
+								break;
+							case 7:
+								var x = '';
+								var A = '';
+								a.contents[0].customExts && (x = f(a.contents[0].customExts)),
+									a.contents[0].params && (A = f(a.contents[0].params)),
+									(g = {
+										id: h,
+										contentsType: l[E.type],
+										from: O,
+										to: N,
+										customEvent: E.customEvent,
+										params: A,
+										customExts: x,
+										ext: T,
+										time: s
+									}),
+									!o && r.onCustomMessage(g);
 						}
-						if ((!o && a.type === 1 && r.delivery && p(r, g, h), o || r.delivery)) return (g.message_type = y), g;
+					} catch (e) {
+						r.onError({ type: c.WEBIM_CONNCTION_CALLBACK_INNER_ERROR, data: e });
 					}
-				};
+					if ((!o && a.type === 1 && r.delivery && p(r, g, h), o || r.delivery)) return (g.message_type = y), g;
+				}
+			};
 			t.default = h;
 		},
 		,
@@ -2874,7 +2863,7 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(5).EventEmitter;
+			const n = r(5).EventEmitter;
 			function i(e, t) {
 				n.call(this);
 				const r = this;
@@ -2908,7 +2897,7 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(68);
+			const n = r(68);
 			function i(e, t, r, o) {
 				n.call(this, e, t, r, o);
 			}
@@ -2930,12 +2919,12 @@
 			}
 			!(function () {
 				const e =
-						o(t) === 'object' && t !== null && typeof t.nodeType !== 'number'
-							? t
-							: typeof self !== 'undefined'
-							? self
-							: $.global;
-					const r = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
+					o(t) === 'object' && t !== null && typeof t.nodeType !== 'number'
+						? t
+						: typeof self !== 'undefined'
+						? self
+						: $.global;
+				const r = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
 				function n(e) {
 					this.message = e;
 				}
@@ -2978,7 +2967,7 @@
 			const o = r(19);
 			((s.prototype = Object.create(o.prototype)).constructor = s).className = 'OneOf';
 			const n = r(16);
-				const i = r(4);
+			const i = r(4);
 			function s(e, t, r, n) {
 				if ((Array.isArray(t) || ((r = t), (t = void 0)), o.call(this, e, r), void 0 !== t && !Array.isArray(t)))
 					throw TypeError('fieldNames must be an Array');
@@ -3044,10 +3033,10 @@
 			'use strict';
 			(function (t) {
 				const o = r(5).EventEmitter;
-					const n = r(0);
-					const i = r(14);
-					const s = r(25);
-					const a = r(9);
+				const n = r(0);
+				const i = r(14);
+				const s = r(25);
+				const a = r(9);
 				function u(e, t, r) {
 					const n = this;
 					o.call(this),
@@ -3058,7 +3047,7 @@
 				n(u, o),
 					(u.prototype._start = function (e, r, o) {
 						const n = this;
-							const s = new t.XDomainRequest();
+						const s = new t.XDomainRequest();
 						(r = a.addQuery(r, 't=' + +new Date())),
 							(s.onerror = function () {
 								n._error();
@@ -3110,8 +3099,8 @@
 			'use strict';
 			(function (t) {
 				const o = r(0);
-					const n = r(72);
-					const i = r(42);
+				const n = r(72);
+				const i = r(42);
 				e.exports = function (e) {
 					function r(t, r) {
 						n.call(this, e.transportName, t, r);
@@ -3178,10 +3167,10 @@
 			'use strict';
 			e.exports = p;
 			let o;
-				const n = r(13);
-				const i = n.LongBits;
-				const s = n.base64;
-				const a = n.utf8;
+			const n = r(13);
+			const i = n.LongBits;
+			const s = n.base64;
+			const a = n.utf8;
 			function u(e, t, r) {
 				(this.fn = e), (this.len = t), (this.next = void 0), (this.val = r);
 			}
@@ -3303,8 +3292,8 @@
 				}),
 				(p.prototype.ldelim = function () {
 					const e = this.head;
-						const t = this.tail;
-						const r = this.len;
+					const t = this.tail;
+					const r = this.len;
 					return this.reset().uint32(r), r && ((this.tail.next = e.next), (this.tail = t), (this.len += r)), this;
 				}),
 				(p.prototype.finish = function () {
@@ -3320,9 +3309,9 @@
 			'use strict';
 			e.exports = u;
 			let o;
-				const n = r(13);
-				const i = n.LongBits;
-				const s = n.utf8;
+			const n = r(13);
+			const i = n.LongBits;
+			const s = n.utf8;
 			function a(e, t) {
 				return RangeError('index out of range: ' + e.pos + ' + ' + (t || 1) + ' > ' + e.len);
 			}
@@ -3330,19 +3319,19 @@
 				(this.buf = e), (this.pos = 0), (this.len = e.length);
 			}
 			let c;
-				const l =
-					typeof Uint8Array !== 'undefined'
-						? function (e) {
-								if (e instanceof Uint8Array || Array.isArray(e)) return new u(e);
-								throw Error('illegal buffer');
-						  }
-						: function (e) {
-								if (Array.isArray(e)) return new u(e);
-								throw Error('illegal buffer');
-						  };
+			const l =
+				typeof Uint8Array !== 'undefined'
+					? function (e) {
+							if (e instanceof Uint8Array || Array.isArray(e)) return new u(e);
+							throw Error('illegal buffer');
+					  }
+					: function (e) {
+							if (Array.isArray(e)) return new u(e);
+							throw Error('illegal buffer');
+					  };
 			function p() {
 				const e = new i(0, 0);
-					let t = 0;
+				let t = 0;
 				if (!(this.len - this.pos > 4)) {
 					for (; t < 3; ++t) {
 						if (this.pos >= this.len) throw a(this);
@@ -3426,8 +3415,8 @@
 				}),
 				(u.prototype.bytes = function () {
 					const e = this.uint32();
-						const t = this.pos;
-						const r = this.pos + e;
+					const t = this.pos;
+					const r = this.pos + e;
 					if (r > this.len) throw a(this, e);
 					return (
 						(this.pos += e),
@@ -3502,19 +3491,19 @@
 			const o = r(27);
 			((v.prototype = Object.create(o.prototype)).constructor = v).className = 'Type';
 			const n = r(11);
-				const i = r(36);
-				const s = r(16);
-				const a = r(47);
-				const u = r(48);
-				const c = r(50);
-				const l = r(45);
-				const p = r(44);
-				const f = r(4);
-				const h = r(83);
-				const d = r(84);
-				const y = r(85);
-				const m = r(86);
-				const g = r(87);
+			const i = r(36);
+			const s = r(16);
+			const a = r(47);
+			const u = r(48);
+			const c = r(50);
+			const l = r(45);
+			const p = r(44);
+			const f = r(4);
+			const h = r(83);
+			const d = r(84);
+			const y = r(85);
+			const m = r(86);
+			const g = r(87);
 			function v(e, t) {
 				o.call(this, e, t),
 					(this.fields = {}),
@@ -3539,7 +3528,7 @@
 						this._fieldsById = {};
 						for (let e = Object.keys(this.fields), t = 0; t < e.length; ++t) {
 							const r = this.fields[e[t]];
-								const o = r.id;
+							const o = r.id;
 							if (this._fieldsById[o]) throw Error('duplicate id ' + o + ' in ' + this);
 							this._fieldsById[o] = r;
 						}
@@ -3616,7 +3605,7 @@
 				}),
 				(v.prototype.toJSON = function (e) {
 					const t = o.prototype.toJSON.call(this, e);
-						const r = !!e && Boolean(e.keepComments);
+					const r = !!e && Boolean(e.keepComments);
 					return f.toObject([
 						'options',
 						(t && t.options) || void 0,
@@ -3748,7 +3737,7 @@
 			const n = r(16);
 			((a.prototype = Object.create(n.prototype)).constructor = a).className = 'MapField';
 			const i = r(20);
-				const s = r(4);
+			const s = r(4);
 			function a(e, t, r, o, i, a) {
 				if ((n.call(this, e, t, o, void 0, void 0, i, a), !s.isString(r))) throw TypeError('keyType must be a string');
 				(this.keyType = r), (this.resolvedKeyType = null), (this.map = !0);
@@ -3795,8 +3784,8 @@
 			const o = r(27);
 			((a.prototype = Object.create(o.prototype)).constructor = a).className = 'Service';
 			const n = r(49);
-				const i = r(4);
-				const s = r(81);
+			const i = r(4);
+			const s = r(81);
 			function a(e, t) {
 				o.call(this, e, t), (this.methods = {}), (this._methodsArray = null);
 			}
@@ -3811,7 +3800,7 @@
 			}),
 				(a.prototype.toJSON = function (e) {
 					const t = o.prototype.toJSON.call(this, e);
-						const r = !!e && Boolean(e.keepComments);
+					const r = !!e && Boolean(e.keepComments);
 					return i.toObject([
 						'options',
 						(t && t.options) || void 0,
@@ -3955,12 +3944,12 @@
 			const o = r(27);
 			((p.prototype = Object.create(o.prototype)).constructor = p).className = 'Root';
 			let n;
-				let i;
-				let s;
-				const a = r(16);
-				const u = r(11);
-				const c = r(36);
-				const l = r(4);
+			let i;
+			let s;
+			const a = r(16);
+			const u = r(11);
+			const c = r(36);
+			const l = r(4);
 			function p(e) {
 				o.call(this, '', e), (this.deferred = []), (this.files = []);
 			}
@@ -3986,8 +3975,8 @@
 							if ((l.isString(t) && t.charAt(0) === '{' && (t = JSON.parse(t)), l.isString(t))) {
 								i.filename = e;
 								let o;
-									const s = i(t, n, r);
-									let c = 0;
+								const s = i(t, n, r);
+								let c = 0;
 								if (s.imports) for (; c < s.imports.length; ++c) (o = n.resolvePath(e, s.imports[c])) && p(o);
 								if (s.weakImports)
 									for (c = 0; c < s.weakImports.length; ++c) (o = n.resolvePath(e, s.weakImports[c])) && p(o, !0);
@@ -4089,80 +4078,80 @@
 			const o = r(1);
 			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
 			let n;
-				let i;
-				const s = o(r(7));
-				const a = o(r(28));
-				const u = o(r(53));
-				const c = o(r(29));
-				const l = o(r(30));
-				const p = o(r(55));
-				const f = o(r(56));
-				const h = o(r(57));
-				const d = o(r(8));
-				const y = o(r(58));
-				const m = {};
-				const g = (0, s.default)();
-				const v = [];
-				const _ = 1;
-				const b = function () {};
-				const E = function e(t) {
-					if (!this instanceof e) return new e(t);
-					t = t || {};
-					(this.isDebug = t.isDebug || !1),
-						(this.isHttpDNS = t.isHttpDNS || !1),
-						(this.isMultiLoginSessions = t.isMultiLoginSessions || !1),
-						(this.wait = t.wait || 30),
-						(this.retry = t.retry || !1),
-						(this.https = t.https && location.protocol === 'https:'),
-						(this.url = t.url),
-						(this.hold = t.hold || 1),
-						(this.route = t.route || null),
-						(this.inactivity = t.inactivity || 30),
-						(this.heartBeatWait = t.heartBeatWait || 4500),
-						(this.maxRetries = t.maxRetries || 5),
-						(this.isAutoLogin = !1 !== t.isAutoLogin),
-						(this.pollingTime = t.pollingTime || 800),
-						(this.stropheConn = !1),
-						(this.autoReconnectNumMax = t.autoReconnectNumMax || 0),
-						(this.autoReconnectNumTotal = 0),
-						(this.autoReconnectInterval = t.autoReconnectInterval || 0),
-						(this.context = { status: g.STATUS_INIT }),
-						(this.sendQueue = new u.default()),
-						(this.intervalId = null),
-						(this.apiUrl = t.apiUrl || ''),
-						(this.isWindowSDK = t.isWindowSDK || !1),
-						(this.encrypt = t.encrypt || { encrypt: { type: 'none' } }),
-						(this.delivery = t.delivery || !1),
-						(this.appKey = t.appKey || ''),
-						(this.domain = t.domain || 'easemob.com'),
-						(this.clientResource = '84ff3eba1'),
-						(this.user = ''),
-						(this.orgName = ''),
-						(this.appName = ''),
-						(this.token = ''),
-						(this.unSendMsgArr = []),
-						(this.dnsArr = ['https://rs.easemob.com', 'http://182.92.174.78', 'http://112.126.66.111']),
-						(this.dnsIndex = 0),
-						(this.dnsTotal = this.dnsArr.length),
-						(this.restHosts = []),
-						(this.restIndex = 0),
-						(this.restTotal = 0),
-						(this.xmppHosts = []),
-						(this.xmppIndex = 0),
-						(this.xmppTotal = 0),
-						(this.groupOption = {}),
-						(this.version = t.version || '3.0.0'),
-						(this.compressAlgorimth = t.compressAlgorimth || 0),
-						(this.userAgent = t.userAgent || 0),
-						(this.pov = t.pov || 0),
-						(this.command = t.command || 3),
-						(this.deviceId = t.deviceId || 'webim'),
-						(this.encryptKey = t.encryptKey || ''),
-						(this.firstPayload = t.firstPayload || []),
-						(this.compressType = t.compressType || [0]),
-						(this.encryptType = t.encryptType || [0]),
-						(this.osType = 16);
-				};
+			let i;
+			const s = o(r(7));
+			const a = o(r(28));
+			const u = o(r(53));
+			const c = o(r(29));
+			const l = o(r(30));
+			const p = o(r(55));
+			const f = o(r(56));
+			const h = o(r(57));
+			const d = o(r(8));
+			const y = o(r(58));
+			const m = {};
+			const g = (0, s.default)();
+			const v = [];
+			const _ = 1;
+			const b = function () {};
+			const E = function e(t) {
+				if (!this instanceof e) return new e(t);
+				t = t || {};
+				(this.isDebug = t.isDebug || !1),
+					(this.isHttpDNS = t.isHttpDNS || !1),
+					(this.isMultiLoginSessions = t.isMultiLoginSessions || !1),
+					(this.wait = t.wait || 30),
+					(this.retry = t.retry || !1),
+					(this.https = t.https && location.protocol === 'https:'),
+					(this.url = t.url),
+					(this.hold = t.hold || 1),
+					(this.route = t.route || null),
+					(this.inactivity = t.inactivity || 30),
+					(this.heartBeatWait = t.heartBeatWait || 4500),
+					(this.maxRetries = t.maxRetries || 5),
+					(this.isAutoLogin = !1 !== t.isAutoLogin),
+					(this.pollingTime = t.pollingTime || 800),
+					(this.stropheConn = !1),
+					(this.autoReconnectNumMax = t.autoReconnectNumMax || 0),
+					(this.autoReconnectNumTotal = 0),
+					(this.autoReconnectInterval = t.autoReconnectInterval || 0),
+					(this.context = { status: g.STATUS_INIT }),
+					(this.sendQueue = new u.default()),
+					(this.intervalId = null),
+					(this.apiUrl = t.apiUrl || ''),
+					(this.isWindowSDK = t.isWindowSDK || !1),
+					(this.encrypt = t.encrypt || { encrypt: { type: 'none' } }),
+					(this.delivery = t.delivery || !1),
+					(this.appKey = t.appKey || ''),
+					(this.domain = t.domain || 'easemob.com'),
+					(this.clientResource = '84ff3eba1'),
+					(this.user = ''),
+					(this.orgName = ''),
+					(this.appName = ''),
+					(this.token = ''),
+					(this.unSendMsgArr = []),
+					(this.dnsArr = ['https://rs.easemob.com', 'http://182.92.174.78', 'http://112.126.66.111']),
+					(this.dnsIndex = 0),
+					(this.dnsTotal = this.dnsArr.length),
+					(this.restHosts = []),
+					(this.restIndex = 0),
+					(this.restTotal = 0),
+					(this.xmppHosts = []),
+					(this.xmppIndex = 0),
+					(this.xmppTotal = 0),
+					(this.groupOption = {}),
+					(this.version = t.version || '3.0.0'),
+					(this.compressAlgorimth = t.compressAlgorimth || 0),
+					(this.userAgent = t.userAgent || 0),
+					(this.pov = t.pov || 0),
+					(this.command = t.command || 3),
+					(this.deviceId = t.deviceId || 'webim'),
+					(this.encryptKey = t.encryptKey || ''),
+					(this.firstPayload = t.firstPayload || []),
+					(this.compressType = t.compressType || [0]),
+					(this.encryptType = t.encryptType || [0]),
+					(this.osType = 16);
+			};
 			(E.prototype.registerUser = function (e) {
 				this.isHttpDNS ? ((this.dnsIndex = 0), this.getHttpDNS(e, 'signup')) : this.signup(e);
 			}),
@@ -4210,14 +4199,14 @@
 				(E.prototype._queues = []),
 				(E.prototype._lastsession = function (e, t, r) {
 					const o = [];
-						const i = n.lookup('easemob.pb.CommSyncUL');
-						let s = i.decode(o);
+					const i = n.lookup('easemob.pb.CommSyncUL');
+					let s = i.decode(o);
 					(s.queue = t),
 						(s.key = new d.default(e.low, e.high, e.unsigned).toString()),
 						r.isDebug && console.log('上行_lastsession: ', s),
 						(s = i.encode(s).finish());
 					const a = n.lookup('easemob.pb.MSync');
-						let u = a.decode(o);
+					let u = a.decode(o);
 					if (
 						((u.version = r.version),
 						(u.encryptType = r.encryptType),
@@ -4250,16 +4239,16 @@
 				}),
 				(E.prototype._rebuild = function () {
 					const e = [];
-						const t = n.lookup('easemob.pb.StatisticsBody');
-						let r = t.decode(e);
+					const t = n.lookup('easemob.pb.StatisticsBody');
+					let r = t.decode(e);
 					(r.operation = 0), (r = t.encode(r).finish());
 					const o = n.lookup('easemob.pb.Meta').decode(e);
 					(o.id = new Date().valueOf()), (o.ns = 0), (o.payload = r);
 					const i = n.lookup('easemob.pb.CommSyncUL');
-						let s = i.decode(e);
+					let s = i.decode(e);
 					(s.meta = o), this.isDebug && console.log('上行rebuild: ', o), (s = i.encode(s).finish());
 					const a = n.lookup('easemob.pb.MSync');
-						let u = a.decode(e);
+					let u = a.decode(e);
 					(u.version = '3.0.8'),
 						(u.encryptType = [0]),
 						(u.command = 0),
@@ -4269,11 +4258,11 @@
 				}),
 				(E.prototype._backqueue = function (e, t) {
 					const r = [];
-						const o = n.lookup('easemob.pb.CommSyncUL');
-						let i = o.decode(r);
+					const o = n.lookup('easemob.pb.CommSyncUL');
+					let i = o.decode(r);
 					(i.queue = e), t.isDebug && console.log('上行queue: ', i), (i = o.encode(i).finish());
 					const s = n.lookup('easemob.pb.MSync');
-						let a = s.decode(r);
+					let a = s.decode(r);
 					(a.version = t.version),
 						(a.encryptType = t.encryptType),
 						(a.command = 0),
@@ -4283,7 +4272,7 @@
 				});
 			const O = function (e) {
 				const t = n.lookup('easemob.pb.MSync');
-					let r = t.decode([]);
+				let r = t.decode([]);
 				(r.version = e.version),
 					(r.encryptType = e.encryptType),
 					(r.command = 1),
@@ -4308,9 +4297,9 @@
 				(E.prototype.getRestFromHttpDNS = function (e, t) {
 					if (!(this.restIndex > this.restTotal)) {
 						let r = '';
-							const o = this.restHosts[this.restIndex];
-							const n = o.domain;
-							const i = o.ip;
+						const o = this.restHosts[this.restIndex];
+						const n = o.domain;
+						const i = o.ip;
 						if (i && location.protocol == 'http:') {
 							const s = o.port;
 							r = (location.protocol === 'https:' ? 'https:' : 'http:') + '//' + i + ':' + s;
@@ -4320,65 +4309,65 @@
 				}),
 				(E.prototype.getHttpDNS = function (e, t) {
 					const r = this;
-						const o = {
-							url: this.dnsArr[this.dnsIndex] + '/easemob/server.json',
-							dataType: 'json',
-							type: 'GET',
-							data: { app_key: encodeURIComponent(e.appKey || this.appKey) },
-							success:
-								function (o, n) {
-									const i = o.rest.hosts;
-									if (i) {
-										for (
-											var s = r.https ? 'https' : 'http',
-												a = i.filter(function (e, t) {
-													if (e.protocol == s) return e;
-												}),
-												u = 0;
-											u < a.length;
-											u++
-										)
-											if (a[u].protocol === s) {
-												var c = a[u];
-												a.splice(u, 1), a.unshift(c);
-											}
-										(r.restHosts = a), (r.restTotal = a.length);
-										try {
-											Array.prototype.slice.call(document.documentElement.childNodes, 0)[0].nodeType;
-										} catch (e) {
-											(function (e) {
-												for (var t = [], r = 0, o = e.length; r < o; r++) t.push(e[r]);
-												return t;
-											});
-										}
-										const l = o['msync-ws'].hosts;
-										if (l) {
-											const p = l.filter(function (e, t) {
+					const o = {
+						url: this.dnsArr[this.dnsIndex] + '/easemob/server.json',
+						dataType: 'json',
+						type: 'GET',
+						data: { app_key: encodeURIComponent(e.appKey || this.appKey) },
+						success:
+							function (o, n) {
+								const i = o.rest.hosts;
+								if (i) {
+									for (
+										var s = r.https ? 'https' : 'http',
+											a = i.filter(function (e, t) {
 												if (e.protocol == s) return e;
-											});
-											for (u = 0; u < p.length; u++)
-												if (p[u].protocol === s) {
-													c = p[u];
-													p.splice(u, 1), p.unshift(c);
-												}
-											(r.xmppHosts = p), (r.xmppTotal = p.length), r.getRestFromHttpDNS(e, t);
+											}),
+											u = 0;
+										u < a.length;
+										u++
+									)
+										if (a[u].protocol === s) {
+											var c = a[u];
+											a.splice(u, 1), a.unshift(c);
 										}
+									(r.restHosts = a), (r.restTotal = a.length);
+									try {
+										Array.prototype.slice.call(document.documentElement.childNodes, 0)[0].nodeType;
+									} catch (e) {
+										(function (e) {
+											for (var t = [], r = 0, o = e.length; r < o; r++) t.push(e[r]);
+											return t;
+										});
 									}
-								} || b,
-							error:
-								function (o, n, i) {
-									console.log('getHttpDNS error', o, i), r.dnsIndex++, r.dnsIndex < r.dnsTotal && r.getHttpDNS(e, t);
-								} || b
-						};
+									const l = o['msync-ws'].hosts;
+									if (l) {
+										const p = l.filter(function (e, t) {
+											if (e.protocol == s) return e;
+										});
+										for (u = 0; u < p.length; u++)
+											if (p[u].protocol === s) {
+												c = p[u];
+												p.splice(u, 1), p.unshift(c);
+											}
+										(r.xmppHosts = p), (r.xmppTotal = p.length), r.getRestFromHttpDNS(e, t);
+									}
+								}
+							} || b,
+						error:
+							function (o, n, i) {
+								console.log('getHttpDNS error', o, i), r.dnsIndex++, r.dnsIndex < r.dnsTotal && r.getHttpDNS(e, t);
+							} || b
+					};
 					i.ajax(o);
 				}),
 				(E.prototype.signup = function (e) {
 					const t = this;
-						let r = e.orgName || '';
-						let o = e.appName || '';
-						const n = e.appKey || this.appKey;
-						const s = e.success || b;
-						const a = e.error || b;
+					let r = e.orgName || '';
+					let o = e.appName || '';
+					const n = e.appKey || this.appKey;
+					const s = e.success || b;
+					const a = e.error || b;
 					if (!r && !o && n) {
 						const u = n.split('#');
 						u.length === 2 && ((r = u[0]), (o = u[1]));
@@ -4386,25 +4375,25 @@
 					if (r || o) {
 						e.https || this.https;
 						const c = (e.apiUrl || this.apiUrl) + '/' + r + '/' + o + '/users';
-							const l = { username: e.username, password: e.password, nickname: e.nickname || '' };
-							const p = {
-								url: c,
-								dataType: 'json',
-								data: i.stringify(l),
-								success: s,
-								error: function (r, o, n) {
-									if (t.isHttpDNS && t.restIndex + 1 < t.restTotal)
-										return t.restIndex++, void t.getRestFromHttpDNS(e, 'signup');
-									t.clear(), a(r);
-								}
-							};
+						const l = { username: e.username, password: e.password, nickname: e.nickname || '' };
+						const p = {
+							url: c,
+							dataType: 'json',
+							data: i.stringify(l),
+							success: s,
+							error: function (r, o, n) {
+								if (t.isHttpDNS && t.restIndex + 1 < t.restTotal)
+									return t.restIndex++, void t.getRestFromHttpDNS(e, 'signup');
+								t.clear(), a(r);
+							}
+						};
 						i.ajax(p);
 					} else a({ type: g.WEBIM_CONNCTION_APPKEY_NOT_ASSIGN_ERROR });
 				}),
 				(E.prototype.open = function (e) {
 					const t = e.appKey;
-						const r = t.split('#')[0];
-						const o = t.split('#')[1];
+					const r = t.split('#')[0];
+					const o = t.split('#')[1];
 					(this.orgName = r),
 						(this.appName = o),
 						e.accessToken && (this.token = e.accessToken),
@@ -4416,11 +4405,11 @@
 						(function (e, t) {
 							if ((e = e || {}).user == '') return t.onError({ type: g.WEBIM_CONNCTION_USER_NOT_ASSIGN_ERROR }), !1;
 							const r = e.user + '' || '';
-								const o = e.appKey || '';
-								const i = o.split('#');
+							const o = e.appKey || '';
+							const i = o.split('#');
 							if (i.length !== 2) return t.onError({ type: g.WEBIM_CONNCTION_APPKEY_NOT_ASSIGN_ERROR }), !1;
 							const s = i[0];
-								const a = i[1];
+							const a = i[1];
 							return s && a
 								? ((t.context.jid = { appKey: o, name: r, domain: t.domain, clientResource: t.clientResource }),
 								  (t.context.root = n),
@@ -4437,33 +4426,33 @@
 							if (e.accessToken) (e.access_token = e.accessToken), this._login(e, t);
 							else {
 								const r = e.apiUrl;
-									const o = this.context.userId;
-									const s = e.pwd || '';
-									const a = this.context.appName;
-									const u = this.context.orgName;
-									const c = { grant_type: 'password', username: o, password: s, timestamp: +new Date() };
-									const l = {
-										headers: { 'Content-type': 'application/json' },
-										url: r + '/' + u + '/' + a + '/token',
-										dataType: 'json',
-										data: i.stringify(c),
-										success:
-											function (r, o) {
-												e.success && e.success(r),
-													(t.token = r.access_token),
-													(t.context.restTokenData = r.access_token),
-													t._login(r, t);
-											} || b,
-										error:
-											function (r, o, n) {
-												if ((e.error && e.error(), t.isHttpDNS && t.restIndex + 1 < t.restTotal))
-													return t.restIndex++, void t.getRestFromHttpDNS(e, 'login');
-												t.clear(),
-													r.error && r.error_description
-														? t.onError({ type: g.WEBIM_CONNCTION_OPEN_USERGRID_ERROR, data: r, xhr: o })
-														: t.onError({ type: g.WEBIM_CONNCTION_OPEN_ERROR, data: r, xhr: o });
-											} || b
-									};
+								const o = this.context.userId;
+								const s = e.pwd || '';
+								const a = this.context.appName;
+								const u = this.context.orgName;
+								const c = { grant_type: 'password', username: o, password: s, timestamp: +new Date() };
+								const l = {
+									headers: { 'Content-type': 'application/json' },
+									url: r + '/' + u + '/' + a + '/token',
+									dataType: 'json',
+									data: i.stringify(c),
+									success:
+										function (r, o) {
+											e.success && e.success(r),
+												(t.token = r.access_token),
+												(t.context.restTokenData = r.access_token),
+												t._login(r, t);
+										} || b,
+									error:
+										function (r, o, n) {
+											if ((e.error && e.error(), t.isHttpDNS && t.restIndex + 1 < t.restTotal))
+												return t.restIndex++, void t.getRestFromHttpDNS(e, 'login');
+											t.clear(),
+												r.error && r.error_description
+													? t.onError({ type: g.WEBIM_CONNCTION_OPEN_USERGRID_ERROR, data: r, xhr: o })
+													: t.onError({ type: g.WEBIM_CONNCTION_OPEN_ERROR, data: r, xhr: o });
+										} || b
+								};
 								i.ajax(l);
 							}
 					}
@@ -4499,7 +4488,7 @@
 				(E.prototype.getUniqueId = function (e) {
 					this.autoIncrement ? this.autoIncrement++ : (this.autoIncrement = 1);
 					const t = new Date();
-						const r = new Date(2010, 1, 1);
+					const r = new Date(2010, 1, 1);
 					return t.getTime() - r.getTime() + this.autoIncrement;
 				}),
 				(E.prototype.send = function (e) {
@@ -4623,7 +4612,7 @@
 				},
 				head: function () {
 					let e = null;
-						const t = this._array_h.length();
+					const t = this._array_h.length();
 					return t && (e = this._array_h.at(t - 1)), e;
 				},
 				tail: function () {
@@ -4648,10 +4637,10 @@
 			const o = r(1);
 			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
 			let n;
-				let i;
-				let s;
-				let a;
-				const u = o(r(6));
+			let i;
+			let s;
+			let a;
+			const u = o(r(6));
 			Object.keys ||
 				(Object.keys =
 					((n = Object.prototype.hasOwnProperty),
@@ -4669,118 +4658,118 @@
 						if ((0, u.default)(e) !== 'object' && (typeof e !== 'function' || e === null))
 							throw new TypeError('Object.keys called on non-object');
 						let t;
-							let r;
-							const o = [];
+						let r;
+						const o = [];
 						for (t in e) n.call(e, t) && o.push(t);
 						if (i) for (r = 0; r < a; r++) n.call(e, s[r]) && o.push(s[r]);
 						return o;
 					}));
 			const c = {
-					emptyfn: function () {},
-					stringify: function (e) {
-						if (typeof JSON !== 'undefined' && JSON.stringify) return JSON.stringify(e);
-						let t = '';
-							const r = [];
-						return (function e(o) {
-							let n = !1;
-							for (const i in (Object.prototype.toString.call(o) === '[object Array]'
-								? (r.push(']', '['), (n = !0))
-								: Object.prototype.toString.call(o) === '[object Object]' && r.push('}', '{'),
-							o))
-								Object.prototype.toString.call(o[i]) === '[object Null]'
-									? (o[i] = 'null')
-									: Object.prototype.toString.call(o[i]) === '[object Undefined]' && (o[i] = 'undefined'),
-									o[i] && (0, u.default)(o[i]) === 'object'
-										? (t += ',' + (n ? '' : '"' + i + '":' + (n ? '"' : '')) + e(o[i]))
-										: (t += ',"' + (n ? '' : i + '":"') + o[i] + '"');
-							return t != '' && (t = t.slice(1)), r.pop() + t + r.pop();
-						})(e);
-					},
-					getFileSize: function (e) {
-						let t = this.getFileLength(e);
-						if (t > 1e7) return !1;
-						const r = Math.round(t / 1e3);
-						if (r < 1e3) t = r + ' KB';
-						else if (r >= 1e3) {
-							const o = r / 1e3;
-							if (o < 1e3) t = o.toFixed(1) + ' MB';
-							else t = (o / 1e3).toFixed(1) + ' GB';
-						}
-						return t;
-					},
-					trim: function (e) {
-						return (e = typeof e === 'string' ? e : '').trim ? e.trim() : e.replace(/^\s|\s$/g, '');
-					},
-					parseTextMessage: function (e, t) {
-						if (typeof e === 'string') {
-							if (Object.prototype.toString.call(t) !== '[object Object]')
-								return { isemoji: !1, body: [{ type: 'txt', data: e }] };
-							let r = e;
-								const o = [];
-								const n = r.match(/\[[^[\]]{2,3}\]/gm);
-							if (!n || n.length < 1) return { isemoji: !1, body: [{ type: 'txt', data: e }] };
-							for (var i = !1, s = 0; s < n.length; s++) {
-								const a = r.substring(0, r.indexOf(n[s]));
-									const u = WebIM.Emoji.map[n[s]];
-								if ((a && o.push({ type: 'txt', data: a }), u)) {
-									const c = WebIM.Emoji.map ? WebIM.Emoji.path + u : null;
-									c ? ((i = !0), o.push({ type: 'emoji', data: c })) : o.push({ type: 'txt', data: n[s] });
-									const l = r.indexOf(n[s]) + n[s].length;
-									r = r.substring(l);
-								} else o.push({ type: 'txt', data: n[s] });
-							}
-							return (
-								r && o.push({ type: 'txt', data: r }),
-								i ? { isemoji: i, body: o } : { isemoji: !1, body: [{ type: 'txt', data: e }] }
-							);
-						}
-					},
-					ts: function () {
-						const e = new Date();
-							const t = e.getHours();
-							const r = e.getMinutes();
-							const o = e.getSeconds();
-						return (
-							(t < 10 ? '0' + t : t) +
-							':' +
-							(r < 10 ? '0' + r : r) +
-							':' +
-							(o < 10 ? '0' + o : o) +
-							':' +
-							e.getMilliseconds() +
-							' '
-						);
-					},
-					getObjectKey: function (e, t) {
-						for (const r in e) if (e[r] == t) return r;
-						return '';
-					},
-					sprintf: function () {
-						let e;
-							let t;
-							const r = arguments;
-							let o = r[0] || '';
-						for (e = 1, t = r.length; e < t; e++) o = o.replace(/%s/, r[e]);
-						return o;
-					},
-					reverse: function (e) {
-						let t = [];
-						if (Array.prototype.reverse) t = e.reverse();
-						else for (let r = 0; r < e.length; r++) t.unshift(e[r]);
-						return t;
-					},
-					checkArray: function (e, t) {
-						let r = 'off';
-						if (
-							(e.forEach(function (e, o) {
-								if (e.name === t.name) return (r = 'on'), o;
-							}),
-							r == 'off')
-						)
-							return !1;
+				emptyfn: function () {},
+				stringify: function (e) {
+					if (typeof JSON !== 'undefined' && JSON.stringify) return JSON.stringify(e);
+					let t = '';
+					const r = [];
+					return (function e(o) {
+						let n = !1;
+						for (const i in (Object.prototype.toString.call(o) === '[object Array]'
+							? (r.push(']', '['), (n = !0))
+							: Object.prototype.toString.call(o) === '[object Object]' && r.push('}', '{'),
+						o))
+							Object.prototype.toString.call(o[i]) === '[object Null]'
+								? (o[i] = 'null')
+								: Object.prototype.toString.call(o[i]) === '[object Undefined]' && (o[i] = 'undefined'),
+								o[i] && (0, u.default)(o[i]) === 'object'
+									? (t += ',' + (n ? '' : '"' + i + '":' + (n ? '"' : '')) + e(o[i]))
+									: (t += ',"' + (n ? '' : i + '":"') + o[i] + '"');
+						return t != '' && (t = t.slice(1)), r.pop() + t + r.pop();
+					})(e);
+				},
+				getFileSize: function (e) {
+					let t = this.getFileLength(e);
+					if (t > 1e7) return !1;
+					const r = Math.round(t / 1e3);
+					if (r < 1e3) t = r + ' KB';
+					else if (r >= 1e3) {
+						const o = r / 1e3;
+						if (o < 1e3) t = o.toFixed(1) + ' MB';
+						else t = (o / 1e3).toFixed(1) + ' GB';
 					}
-				};
-				const l = c;
+					return t;
+				},
+				trim: function (e) {
+					return (e = typeof e === 'string' ? e : '').trim ? e.trim() : e.replace(/^\s|\s$/g, '');
+				},
+				parseTextMessage: function (e, t) {
+					if (typeof e === 'string') {
+						if (Object.prototype.toString.call(t) !== '[object Object]')
+							return { isemoji: !1, body: [{ type: 'txt', data: e }] };
+						let r = e;
+						const o = [];
+						const n = r.match(/\[[^[\]]{2,3}\]/gm);
+						if (!n || n.length < 1) return { isemoji: !1, body: [{ type: 'txt', data: e }] };
+						for (var i = !1, s = 0; s < n.length; s++) {
+							const a = r.substring(0, r.indexOf(n[s]));
+							const u = WebIM.Emoji.map[n[s]];
+							if ((a && o.push({ type: 'txt', data: a }), u)) {
+								const c = WebIM.Emoji.map ? WebIM.Emoji.path + u : null;
+								c ? ((i = !0), o.push({ type: 'emoji', data: c })) : o.push({ type: 'txt', data: n[s] });
+								const l = r.indexOf(n[s]) + n[s].length;
+								r = r.substring(l);
+							} else o.push({ type: 'txt', data: n[s] });
+						}
+						return (
+							r && o.push({ type: 'txt', data: r }),
+							i ? { isemoji: i, body: o } : { isemoji: !1, body: [{ type: 'txt', data: e }] }
+						);
+					}
+				},
+				ts: function () {
+					const e = new Date();
+					const t = e.getHours();
+					const r = e.getMinutes();
+					const o = e.getSeconds();
+					return (
+						(t < 10 ? '0' + t : t) +
+						':' +
+						(r < 10 ? '0' + r : r) +
+						':' +
+						(o < 10 ? '0' + o : o) +
+						':' +
+						e.getMilliseconds() +
+						' '
+					);
+				},
+				getObjectKey: function (e, t) {
+					for (const r in e) if (e[r] == t) return r;
+					return '';
+				},
+				sprintf: function () {
+					let e;
+					let t;
+					const r = arguments;
+					let o = r[0] || '';
+					for (e = 1, t = r.length; e < t; e++) o = o.replace(/%s/, r[e]);
+					return o;
+				},
+				reverse: function (e) {
+					let t = [];
+					if (Array.prototype.reverse) t = e.reverse();
+					else for (let r = 0; r < e.length; r++) t.unshift(e[r]);
+					return t;
+				},
+				checkArray: function (e, t) {
+					let r = 'off';
+					if (
+						(e.forEach(function (e, o) {
+							if (e.name === t.name) return (r = 'on'), o;
+						}),
+						r == 'off')
+					)
+						return !1;
+				}
+			};
+			const l = c;
 			t.default = l;
 		},
 		function (e, t, r) {
@@ -4788,209 +4777,126 @@
 			const o = r(1);
 			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
 			const n = o(r(8));
-				const i = function (e, t, r) {
-					const o = r.context.root.lookup('easemob.pb.MUCBody').decode(e.payload);
-					new n.default(e.id.low, e.id.high, e.id.unsigned).toString();
-					!(function (e) {
-						const t = {
-							type: '',
-							owner: o.from.name,
-							gid: o.mucId.name,
-							from: o.from.name,
-							fromJid: o.from,
-							to: o.to.length ? o.to[0].name : '',
-							toJid: o.to,
-							chatroom: o.isChatroom,
-							status: o.status
-						};
-						(
-							({
-								32: function () {
-									(t.type = o.isChatroom ? 'rmChatRoomMute' : 'rmGroupMute'), r.onPresence(t);
-								},
-								31: function () {
-									(t.type = o.isChatroom ? 'muteChatRoom' : 'muteGroup'), r.onPresence(t);
-								},
-								30: function () {
-									(t.type = o.isChatroom ? 'rmUserFromChatRoomWhiteList' : 'rmUserFromGroupWhiteList'), r.onPresence(t);
-								},
-								29: function () {
-									(t.type = o.isChatroom ? 'addUserToChatRoomWhiteList' : 'addUserToGroupWhiteList'), r.onPresence(t);
-								},
-								28: function () {
-									(t.type = 'deleteFile'), r.onPresence(t);
-								},
-								27: function () {
-									(t.type = 'uploadFile'), r.onPresence(t);
-								},
-								26: function () {
-									(t.type = 'deleteAnnouncement'), r.onPresence(t);
-								},
-								25: function () {
-									(t.type = 'updateAnnouncement'), r.onPresence(t);
-								},
-								24: function () {
-									(t.type = 'removeMute'), r.onPresence(t);
-								},
-								23: function () {
-									(t.type = 'addMute'), r.onPresence(t);
-								},
-								22: function () {
-									(t.type = 'removeAdmin'), r.onPresence(t);
-								},
-								21: function () {
-									(t.type = 'addAdmin'), r.onPresence(t);
-								},
-								20: function () {
-									(t.type = 'changeOwner'), r.onPresence(t);
-								},
-								19: function () {
-									(t.type = 'direct_joined'), r.onPresence(t);
-								},
-								18: function () {
-									(t.type = o.isChatroom ? 'leaveChatRoom' : 'leaveGroup'), r.onPresence(t);
-								},
-								17: function () {
-									(t.type = o.isChatroom ? 'memberJoinChatRoomSuccess' : 'memberJoinPublicGroupSuccess'),
-										r.onPresence(t);
-								},
-								16: function () {
-									(t.type = 'unblock'), r.onPresence(t);
-								},
-								15: function () {
-									(t.type = 'block'), r.onPresence(t);
-								},
-								14: function () {
-									(t.type = 'update'), r.onPresence(t);
-								},
-								13: function () {
-									(t.type = 'allow'), (t.reason = o.reason), r.onPresence(t);
-								},
-								12: function () {
-									(t.type = 'ban'), r.onPresence(t);
-								},
-								11: function () {
-									(t.type = 'getBlackList'), r.onPresence(t);
-								},
-								10: function () {
-									(t.type = 'removedFromGroup'), (t.kicked = t.to), r.onPresence(t);
-								},
-								9: function () {
-									(t.type = 'invite_decline'), (t.kicked = t.to), r.onPresence(t);
-								},
-								8: function () {
-									(t.type = 'invite_accept'), (t.kicked = t.to), r.onPresence(t);
-								},
-								7: function () {
-									(t.type = 'invite'), (t.kicked = t.to), r.onPresence(t);
-								},
-								6: function () {
-									(t.type = 'joinPublicGroupDeclined'), r.onPresence(t);
-								},
-								5: function () {
-									(t.type = 'joinPublicGroupSuccess'), r.onPresence(t);
-								},
-								4: function () {
-									(t.type = 'joinGroupNotifications'), (t.reason = o.reason), r.onPresence(t);
-								},
-								3: function () {
-									(t.type = 'leave'), r.onPresence(t);
-								},
-								2: function () {
-									(t.type = 'join'), r.onPresence(t);
-								},
-								1: function () {
-									(t.type = 'deleteGroupChat'), r.onPresence(t);
-								}
-							})[e] ||
-							function () {
-								console.log('%c没有匹配'.concat(e, '类型'), 'background: green');
+			const i = function (e, t, r) {
+				const o = r.context.root.lookup('easemob.pb.MUCBody').decode(e.payload);
+				new n.default(e.id.low, e.id.high, e.id.unsigned).toString();
+				!(function (e) {
+					const t = {
+						type: '',
+						owner: o.from.name,
+						gid: o.mucId.name,
+						from: o.from.name,
+						fromJid: o.from,
+						to: o.to.length ? o.to[0].name : '',
+						toJid: o.to,
+						chatroom: o.isChatroom,
+						status: o.status
+					};
+					(
+						({
+							32: function () {
+								(t.type = o.isChatroom ? 'rmChatRoomMute' : 'rmGroupMute'), r.onPresence(t);
+							},
+							31: function () {
+								(t.type = o.isChatroom ? 'muteChatRoom' : 'muteGroup'), r.onPresence(t);
+							},
+							30: function () {
+								(t.type = o.isChatroom ? 'rmUserFromChatRoomWhiteList' : 'rmUserFromGroupWhiteList'), r.onPresence(t);
+							},
+							29: function () {
+								(t.type = o.isChatroom ? 'addUserToChatRoomWhiteList' : 'addUserToGroupWhiteList'), r.onPresence(t);
+							},
+							28: function () {
+								(t.type = 'deleteFile'), r.onPresence(t);
+							},
+							27: function () {
+								(t.type = 'uploadFile'), r.onPresence(t);
+							},
+							26: function () {
+								(t.type = 'deleteAnnouncement'), r.onPresence(t);
+							},
+							25: function () {
+								(t.type = 'updateAnnouncement'), r.onPresence(t);
+							},
+							24: function () {
+								(t.type = 'removeMute'), r.onPresence(t);
+							},
+							23: function () {
+								(t.type = 'addMute'), r.onPresence(t);
+							},
+							22: function () {
+								(t.type = 'removeAdmin'), r.onPresence(t);
+							},
+							21: function () {
+								(t.type = 'addAdmin'), r.onPresence(t);
+							},
+							20: function () {
+								(t.type = 'changeOwner'), r.onPresence(t);
+							},
+							19: function () {
+								(t.type = 'direct_joined'), r.onPresence(t);
+							},
+							18: function () {
+								(t.type = o.isChatroom ? 'leaveChatRoom' : 'leaveGroup'), r.onPresence(t);
+							},
+							17: function () {
+								(t.type = o.isChatroom ? 'memberJoinChatRoomSuccess' : 'memberJoinPublicGroupSuccess'), r.onPresence(t);
+							},
+							16: function () {
+								(t.type = 'unblock'), r.onPresence(t);
+							},
+							15: function () {
+								(t.type = 'block'), r.onPresence(t);
+							},
+							14: function () {
+								(t.type = 'update'), r.onPresence(t);
+							},
+							13: function () {
+								(t.type = 'allow'), (t.reason = o.reason), r.onPresence(t);
+							},
+							12: function () {
+								(t.type = 'ban'), r.onPresence(t);
+							},
+							11: function () {
+								(t.type = 'getBlackList'), r.onPresence(t);
+							},
+							10: function () {
+								(t.type = 'removedFromGroup'), (t.kicked = t.to), r.onPresence(t);
+							},
+							9: function () {
+								(t.type = 'invite_decline'), (t.kicked = t.to), r.onPresence(t);
+							},
+							8: function () {
+								(t.type = 'invite_accept'), (t.kicked = t.to), r.onPresence(t);
+							},
+							7: function () {
+								(t.type = 'invite'), (t.kicked = t.to), r.onPresence(t);
+							},
+							6: function () {
+								(t.type = 'joinPublicGroupDeclined'), r.onPresence(t);
+							},
+							5: function () {
+								(t.type = 'joinPublicGroupSuccess'), r.onPresence(t);
+							},
+							4: function () {
+								(t.type = 'joinGroupNotifications'), (t.reason = o.reason), r.onPresence(t);
+							},
+							3: function () {
+								(t.type = 'leave'), r.onPresence(t);
+							},
+							2: function () {
+								(t.type = 'join'), r.onPresence(t);
+							},
+							1: function () {
+								(t.type = 'deleteGroupChat'), r.onPresence(t);
 							}
-						)();
-					})(o.operation);
-				};
-			t.default = i;
-		},
-		function (e, t, r) {
-			'use strict';
-			const o = r(1);
-			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
-			const n = o(r(8));
-				const i = {
-					handleMessage: function (e, t, r) {
-						const o = r.context.root.lookup('easemob.pb.RosterBody').decode(e.payload);
-							const i =
-								(new n.default(e.id.low, e.id.high, e.id.unsigned).toString(),
-								{ to: o.to[0].name, from: o.from.name, status: o.reason });
-						switch (o.operation) {
-							case 0:
-								break;
-							case 2:
-								i.type = 'subscribe';
-								break;
-							case 3:
-								i.type = 'unsubscribed';
-								break;
-							case 4:
-								i.type = 'subscribed';
-								break;
-							case 5:
-								i.type = 'unsubscribed';
-								break;
-							case 6:
-							case 7:
-								r.getBlacklist();
-								break;
-							case 8:
-								i.type = 'subscribed';
-								break;
-							case 9:
-								i.type = 'unsubscribed';
+						})[e] ||
+						function () {
+							console.log('%c没有匹配'.concat(e, '类型'), 'background: green');
 						}
-						r.onPresence(i);
-					},
-					operatRoster: function (e, t, r) {
-						const o = [];
-							const n = r.context.root.lookup('easemob.pb.RosterBody');
-							let i = n.decode(o);
-						t === 'add'
-							? (i.operation = 2)
-							: t === 'remove'
-							? (i.operation = 3)
-							: t === 'accept'
-							? (i.operation = 4)
-							: t === 'decline'
-							? (i.operation = 5)
-							: t === 'ban'
-							? (i.operation = 6)
-							: t === 'allow' && (i.operation = 7),
-							(i.from = r.context.jid);
-						const s = [];
-						if (typeof e.to === 'string')
-							s.push({ appKey: r.appKey || r.context.appKey, name: e.to, domain: 'easemob.com' });
-						else if (e.to instanceof Array)
-							for (let a = 0; a < e.to.length; a++) s.push({ appKey: r.appKey, name: e.to[a], domain: 'easemob.com' });
-						(i.to = s), (i.reason = e.message), (i = n.encode(i).finish());
-						const u = r.context.root.lookup('easemob.pb.Meta').decode(o);
-						(u.id = e.id || r.getUniqueId()),
-							(u.from = r.context.jid),
-							(u.to = { domain: '@easemob.com' }),
-							(u.ns = 3),
-							(u.payload = i);
-						const c = r.context.root.lookup('easemob.pb.CommSyncUL');
-							let l = c.decode(o);
-						(l.meta = u), (l = c.encode(l).finish());
-						const p = r.context.root.lookup('easemob.pb.MSync');
-							let f = p.decode(o);
-						(f.version = r.version),
-							(f.encryptType = [0]),
-							(f.command = 0),
-							(f.guid = r.jid),
-							(f.payload = l),
-							(f = p.encode(f).finish()),
-							r.sendMSync(f);
-					}
-				};
+					)();
+				})(o.operation);
+			};
 			t.default = i;
 		},
 		function (e, t, r) {
@@ -4998,31 +4904,113 @@
 			const o = r(1);
 			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
 			const n = o(r(8));
-				const i = (0, o(r(7)).default)();
-				const s = function (e, t, r) {
-					const o = r.context.root.lookup('easemob.pb.StatisticsBody').decode(e.payload);
-					new n.default(e.id.low, e.id.high, e.id.unsigned).toString();
+			const i = {
+				handleMessage: function (e, t, r) {
+					const o = r.context.root.lookup('easemob.pb.RosterBody').decode(e.payload);
+					const i =
+						(new n.default(e.id.low, e.id.high, e.id.unsigned).toString(),
+						{ to: o.to[0].name, from: o.from.name, status: o.reason });
 					switch (o.operation) {
 						case 0:
-							r.onStatisticMessage(o);
-							break;
-						case 1:
-							var s = { type: i.WEBIM_CONNCTION_USER_REMOVED };
-							(r.logOut = !0), r.onError(s);
 							break;
 						case 2:
-							s = { type: i.WEBIM_CONNCTION_USER_LOGIN_ANOTHER_DEVICE };
-							(r.logOut = !0), r.onError(s);
+							i.type = 'subscribe';
 							break;
 						case 3:
-							s = { type: i.WEBIM_CONNCTION_USER_KICKED_BY_CHANGE_PASSWORD };
-							(r.logOut = !0), r.onError(s);
+							i.type = 'unsubscribed';
 							break;
 						case 4:
-							s = { type: i.WEBIM_CONNCTION_USER_KICKED_BY_OTHER_DEVICE };
-							(r.logOut = !0), r.onError(s);
+							i.type = 'subscribed';
+							break;
+						case 5:
+							i.type = 'unsubscribed';
+							break;
+						case 6:
+						case 7:
+							r.getBlacklist();
+							break;
+						case 8:
+							i.type = 'subscribed';
+							break;
+						case 9:
+							i.type = 'unsubscribed';
 					}
-				};
+					r.onPresence(i);
+				},
+				operatRoster: function (e, t, r) {
+					const o = [];
+					const n = r.context.root.lookup('easemob.pb.RosterBody');
+					let i = n.decode(o);
+					t === 'add'
+						? (i.operation = 2)
+						: t === 'remove'
+						? (i.operation = 3)
+						: t === 'accept'
+						? (i.operation = 4)
+						: t === 'decline'
+						? (i.operation = 5)
+						: t === 'ban'
+						? (i.operation = 6)
+						: t === 'allow' && (i.operation = 7),
+						(i.from = r.context.jid);
+					const s = [];
+					if (typeof e.to === 'string')
+						s.push({ appKey: r.appKey || r.context.appKey, name: e.to, domain: 'easemob.com' });
+					else if (e.to instanceof Array)
+						for (let a = 0; a < e.to.length; a++) s.push({ appKey: r.appKey, name: e.to[a], domain: 'easemob.com' });
+					(i.to = s), (i.reason = e.message), (i = n.encode(i).finish());
+					const u = r.context.root.lookup('easemob.pb.Meta').decode(o);
+					(u.id = e.id || r.getUniqueId()),
+						(u.from = r.context.jid),
+						(u.to = { domain: '@easemob.com' }),
+						(u.ns = 3),
+						(u.payload = i);
+					const c = r.context.root.lookup('easemob.pb.CommSyncUL');
+					let l = c.decode(o);
+					(l.meta = u), (l = c.encode(l).finish());
+					const p = r.context.root.lookup('easemob.pb.MSync');
+					let f = p.decode(o);
+					(f.version = r.version),
+						(f.encryptType = [0]),
+						(f.command = 0),
+						(f.guid = r.jid),
+						(f.payload = l),
+						(f = p.encode(f).finish()),
+						r.sendMSync(f);
+				}
+			};
+			t.default = i;
+		},
+		function (e, t, r) {
+			'use strict';
+			const o = r(1);
+			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
+			const n = o(r(8));
+			const i = (0, o(r(7)).default)();
+			const s = function (e, t, r) {
+				const o = r.context.root.lookup('easemob.pb.StatisticsBody').decode(e.payload);
+				new n.default(e.id.low, e.id.high, e.id.unsigned).toString();
+				switch (o.operation) {
+					case 0:
+						r.onStatisticMessage(o);
+						break;
+					case 1:
+						var s = { type: i.WEBIM_CONNCTION_USER_REMOVED };
+						(r.logOut = !0), r.onError(s);
+						break;
+					case 2:
+						s = { type: i.WEBIM_CONNCTION_USER_LOGIN_ANOTHER_DEVICE };
+						(r.logOut = !0), r.onError(s);
+						break;
+					case 3:
+						s = { type: i.WEBIM_CONNCTION_USER_KICKED_BY_CHANGE_PASSWORD };
+						(r.logOut = !0), r.onError(s);
+						break;
+					case 4:
+						s = { type: i.WEBIM_CONNCTION_USER_KICKED_BY_OTHER_DEVICE };
+						(r.logOut = !0), r.onError(s);
+				}
+			};
 			t.default = s;
 		},
 		function (e, t, r) {
@@ -5030,327 +5018,306 @@
 			const o = r(1);
 			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
 			let n;
-				const i = o(r(59));
-				const s = o(r(30));
-				const a = o(r(7));
-				const u = o(r(35));
-				const c = (0, a.default)();
-				const l =
-					((n = {
-						mr_cache: [],
-						_fetchMessages: function (e, t) {
-							const r = e.accessToken || t.context.accessToken;
-							if (t._utils.isCanSetRequestHeader)
-								if (r) {
-									const o = t.apiUrl;
-										const n = t.context.appName;
-										const i = t.context.orgName;
-									if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
-									if (!e.queue) return void t.onError({ type: '', msg: 'queue is not specified' });
-									const a = e.queue;
-										const l = this.mr_cache[a] || (this.mr_cache[a] = { msgs: [] });
-										const p = t.context.userId;
-										let f = -1;
-									if (l.msgs.length >= e.count || l.is_last)
-										return void (typeof e.success === 'function' && e.success(l));
-									l && l.next_key && (f = l.next_key);
-									const h = { queue: a + (e.isGroup ? '@conference.easemob.com' : '@easemob.com'), start: f, end: -1 };
-										const d = {
-											url: o + '/' + i + '/' + n + '/users/' + p + '/messageroaming',
-											dataType: 'json',
-											type: 'POST',
-											headers: { Authorization: 'Bearer ' + r },
-											data: JSON.stringify(h),
-											success:
-												function (r, o) {
-													if (r && r.data) {
-														const n = r.data;
-														if (!r.data.msgs)
-															return (
-																typeof e.success === 'function' && e.success(l), (l.is_last = !0), void (l.next_key = '')
-															);
-														const i = n.msgs;
-															const a = i.length;
-														(l.is_last = n.is_last), (l.next_key = n.next_key);
-														const c = function (e) {
-															for (var r = [], o = 0, n = (e = u.default.atob(e)).length; o < n; ++o)
-																r.push(e.charCodeAt(o));
-															let i = t.context.root.lookup('easemob.pb.Meta');
-															if ((i = i.decode(r)).ns == 1)
-																return (0, s.default)(i, { errorCode: 0, reason: '' }, t, !0);
-														};
-														try {
-															for (let p = 0; p < a; p++) {
-																const f = c(i[p].msg);
-																f && l.msgs.push(f);
-															}
-														} catch (e) {
-															console.log(e);
-														} finally {
-															typeof e.success === 'function' && e.success(l);
-														}
+			const i = o(r(59));
+			const s = o(r(30));
+			const a = o(r(7));
+			const u = o(r(35));
+			const c = (0, a.default)();
+			const l =
+				((n = {
+					mr_cache: [],
+					_fetchMessages: function (e, t) {
+						const r = e.accessToken || t.context.accessToken;
+						if (t._utils.isCanSetRequestHeader)
+							if (r) {
+								const o = t.apiUrl;
+								const n = t.context.appName;
+								const i = t.context.orgName;
+								if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
+								if (!e.queue) return void t.onError({ type: '', msg: 'queue is not specified' });
+								const a = e.queue;
+								const l = this.mr_cache[a] || (this.mr_cache[a] = { msgs: [] });
+								const p = t.context.userId;
+								let f = -1;
+								if (l.msgs.length >= e.count || l.is_last)
+									return void (typeof e.success === 'function' && e.success(l));
+								l && l.next_key && (f = l.next_key);
+								const h = { queue: a + (e.isGroup ? '@conference.easemob.com' : '@easemob.com'), start: f, end: -1 };
+								const d = {
+									url: o + '/' + i + '/' + n + '/users/' + p + '/messageroaming',
+									dataType: 'json',
+									type: 'POST',
+									headers: { Authorization: 'Bearer ' + r },
+									data: JSON.stringify(h),
+									success:
+										function (r, o) {
+											if (r && r.data) {
+												const n = r.data;
+												if (!r.data.msgs)
+													return (
+														typeof e.success === 'function' && e.success(l), (l.is_last = !0), void (l.next_key = '')
+													);
+												const i = n.msgs;
+												const a = i.length;
+												(l.is_last = n.is_last), (l.next_key = n.next_key);
+												const c = function (e) {
+													for (var r = [], o = 0, n = (e = u.default.atob(e)).length; o < n; ++o)
+														r.push(e.charCodeAt(o));
+													let i = t.context.root.lookup('easemob.pb.Meta');
+													if ((i = i.decode(r)).ns == 1) return (0, s.default)(i, { errorCode: 0, reason: '' }, t, !0);
+												};
+												try {
+													for (let p = 0; p < a; p++) {
+														const f = c(i[p].msg);
+														f && l.msgs.push(f);
 													}
-												} || t._utils.emptyfn,
-											error:
-												function (e, r) {
-													e.error &&
-														e.error_description &&
-														t.onError({
-															type: c.WEBIM_CONNCTION_LOAD_CHATROOM_ERROR,
-															msg: e.error_description,
-															data: e
-														});
-												} || t._utils.emptyfn
-										};
-									t._utils.ajax(d);
-								} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
-							else t.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
-						},
-						fetchHistoryMessages: function (e) {
-							const t = this;
-							if (e.queue) {
-								const r = e.count || 20;
-								!(function o() {
-									t._fetchMessages(
-										{
-											count: r,
-											isGroup: !!e.isGroup,
-											queue: e.queue,
-											success: function (n) {
-												n.msgs.length >= r || n.is_last
-													? e.success && e.success(t._utils.reverse(n.msgs.splice(0, r)))
-													: o();
-											},
-											fail: function () {}
+												} catch (e) {
+													console.log(e);
+												} finally {
+													typeof e.success === 'function' && e.success(l);
+												}
+											}
+										} || t._utils.emptyfn,
+									error:
+										function (e, r) {
+											e.error &&
+												e.error_description &&
+												t.onError({
+													type: c.WEBIM_CONNCTION_LOAD_CHATROOM_ERROR,
+													msg: e.error_description,
+													data: e
+												});
+										} || t._utils.emptyfn
+								};
+								t._utils.ajax(d);
+							} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
+						else t.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
+					},
+					fetchHistoryMessages: function (e) {
+						const t = this;
+						if (e.queue) {
+							const r = e.count || 20;
+							!(function o() {
+								t._fetchMessages(
+									{
+										count: r,
+										isGroup: !!e.isGroup,
+										queue: e.queue,
+										success: function (n) {
+											n.msgs.length >= r || n.is_last
+												? e.success && e.success(t._utils.reverse(n.msgs.splice(0, r)))
+												: o();
 										},
-										t
-									);
-								})();
-							} else t.onError({ type: '', msg: 'queue is not specified' });
-						},
-						getChatRooms: function (e) {
-							const t = this;
-								const r = e.accessToken || this.context.accessToken;
-							if (t._utils.isCanSetRequestHeader)
-								if (r) {
-									const o = e.apiUrl;
-										const n = this.context.appName;
-										const i = this.context.orgName;
-									if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
-									const s = {
-										url: o + '/' + i + '/' + n + '/chatrooms',
-										dataType: 'json',
-										type: 'GET',
-										headers: { Authorization: 'Bearer ' + r },
-										data: { pagenum: parseInt(e.pagenum) || 1, pagesize: parseInt(e.pagesize) || 20 },
-										success:
-											function (t, r) {
-												typeof e.success === 'function' && e.success(t);
-											} || t._utils.emptyfn,
-										error:
-											function (e, r, o) {
-												e.error &&
-													e.error_description &&
-													t.onError({
-														type: c.WEBIM_CONNCTION_LOAD_CHATROOM_ERROR,
-														msg: e.error_description,
-														data: e,
-														xhr: r
-													});
-											} || t._utils.emptyfn
-									};
-									t._utils.ajax(s);
-								} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
-							else t.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
-						},
-						joinChatRoom: function (e) {
-							e = e || {};
-							if (this._utils.isCanSetRequestHeader) {
-								var t = this;
-									const r = e.accessToken || this.token;
-								if (r) {
-									const o = e.apiUrl || this.apiUrl;
-										const n = this.context.appName;
-										const i = this.context.orgName;
-										const s = e.roomId;
-										const a = e.message || '';
-									if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
-									const u = {
-										url: o + '/' + i + '/' + n + '/chatrooms/' + s + '/apply',
-										dataType: 'json',
-										type: 'POST',
-										data: JSON.stringify({ message: a }),
-										headers: { Authorization: 'Bearer ' + r, 'Content-Type': 'application/json' },
-										success:
-											function (t, r) {
-												typeof e.success === 'function' && e.success(t);
-											} || t._utils.emptyfn,
-										error:
-											function (t, r, o) {
-												typeof e.error === 'function' && e.error(t);
-											} || t._utils.emptyfn
-									};
-									t._utils.ajax(u);
-								} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
-							} else t.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
-						},
-						quitChatRoom: function (e) {
-							e = e || {};
-							if (this._utils.isCanSetRequestHeader) {
-								var t = this;
-									const r = e.accessToken || this.token;
-								if (r) {
-									const o = e.apiUrl || this.apiUrl;
-										const n = this.context.appName;
-										const i = this.context.orgName;
-										const s = e.roomId;
-									if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
-									const a = {
-										url: o + '/' + i + '/' + n + '/chatrooms/' + s + '/quit',
-										dataType: 'json',
-										type: 'DELETE',
-										headers: { Authorization: 'Bearer ' + r },
-										success:
-											function (t, r) {
-												typeof e.success === 'function' && e.success(t);
-											} || t._utils.emptyfn,
-										error:
-											function (t, r, o) {
-												typeof e.error === 'function' && e.error(t);
-											} || t._utils.emptyfn
-									};
-									t._utils.ajax(a);
-								} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
-							} else t.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
-						},
-						createGroupNew: function (e) {
-							(e.data.owner = this.user), (e.data.invite_need_confirm = !1);
-							const t = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups',
-								dataType: 'json',
-								type: 'POST',
-								data: JSON.stringify(e.data),
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-							(t.success = function (t) {
-								e.success(t), this.onCreateGroup(t);
-							}.bind(this)),
-								(t.error = e.error || this._utils.emptyfn),
-								this._utils.ajax(t);
-						},
-						blockGroup: function (e) {
-							let t = e.groupId;
-							t = 'notification_ignore_' + t;
-							const r = { entities: [] };
-							(r.entities[0] = {}), (r.entities[0][t] = !0);
-							const o = {
-								type: 'PUT',
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/users/' + this.user,
-								data: JSON.stringify(r),
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-							(o.success = e.success || this._utils.emptyfn),
-								(o.error = e.error || this._utils.emptyfn),
-								this._utils.ajax(o);
-						},
-						listGroups: function (e) {
-							const t = [];
-							if (((t.limit = e.limit), (t.cursor = e.cursor), t.cursor || delete t.cursor, isNaN(e.limit)))
-								throw 'The parameter "limit" should be a number';
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/publicchatgroups',
-								type: 'GET',
-								dataType: 'json',
-								data: t,
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-							(r.success = e.success || this._utils.emptyfn),
-								(r.error = e.error || this._utils.emptyfn),
-								this._utils.ajax(r);
-						},
-						getGroup: function (e) {
-							const t = {
-								url:
-									this.apiUrl + '/' + this.orgName + '/' + this.appName + '/users/' + this.user + '/joined_chatgroups',
-								dataType: 'json',
-								type: 'GET',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-							(t.success = e.success || this._utils.emptyfn),
-								(t.error = e.error || this._utils.emptyfn),
-								this._utils.ajax(t);
-						},
-						changeOwner: function (e) {
-							const t = { newowner: e.newOwner };
-								const r = {
-									url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + e.groupId,
-									type: 'PUT',
+										fail: function () {}
+									},
+									t
+								);
+							})();
+						} else t.onError({ type: '', msg: 'queue is not specified' });
+					},
+					getChatRooms: function (e) {
+						const t = this;
+						const r = e.accessToken || this.context.accessToken;
+						if (t._utils.isCanSetRequestHeader)
+							if (r) {
+								const o = e.apiUrl;
+								const n = this.context.appName;
+								const i = this.context.orgName;
+								if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
+								const s = {
+									url: o + '/' + i + '/' + n + '/chatrooms',
 									dataType: 'json',
-									headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' },
-									data: JSON.stringify(t)
+									type: 'GET',
+									headers: { Authorization: 'Bearer ' + r },
+									data: { pagenum: parseInt(e.pagenum) || 1, pagesize: parseInt(e.pagesize) || 20 },
+									success:
+										function (t, r) {
+											typeof e.success === 'function' && e.success(t);
+										} || t._utils.emptyfn,
+									error:
+										function (e, r, o) {
+											e.error &&
+												e.error_description &&
+												t.onError({
+													type: c.WEBIM_CONNCTION_LOAD_CHATROOM_ERROR,
+													msg: e.error_description,
+													data: e,
+													xhr: r
+												});
+										} || t._utils.emptyfn
 								};
-							(r.success = e.success || this._utils.emptyfn),
-								(r.error = e.error || this._utils.emptyfn),
-								this._utils.ajax(r);
-						},
-						getGroupInfo: function (e) {
-							const t = {
-								url:
-									this.apiUrl +
-									'/' +
-									this.orgName +
-									'/' +
-									this.appName +
-									'/chatgroups/' +
-									e.groupId +
-									'?joined_time=true',
-								type: 'GET',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-							(t.success = e.success || this._utils.emptyfn),
-								(t.error = e.error || this._utils.emptyfn),
-								this._utils.ajax(t);
-						},
-						modifyGroup: function (e) {
-							const t = e.groupId;
-								const r = { groupname: e.groupName, description: e.description };
-								const o = {
-									url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t,
-									type: 'PUT',
-									data: JSON.stringify(r),
+								t._utils.ajax(s);
+							} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
+						else t.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
+					},
+					joinChatRoom: function (e) {
+						e = e || {};
+						if (this._utils.isCanSetRequestHeader) {
+							var t = this;
+							const r = e.accessToken || this.token;
+							if (r) {
+								const o = e.apiUrl || this.apiUrl;
+								const n = this.context.appName;
+								const i = this.context.orgName;
+								const s = e.roomId;
+								const a = e.message || '';
+								if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
+								const u = {
+									url: o + '/' + i + '/' + n + '/chatrooms/' + s + '/apply',
 									dataType: 'json',
-									headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+									type: 'POST',
+									data: JSON.stringify({ message: a }),
+									headers: { Authorization: 'Bearer ' + r, 'Content-Type': 'application/json' },
+									success:
+										function (t, r) {
+											typeof e.success === 'function' && e.success(t);
+										} || t._utils.emptyfn,
+									error:
+										function (t, r, o) {
+											typeof e.error === 'function' && e.error(t);
+										} || t._utils.emptyfn
 								};
-							(o.success = e.success || this._utils.emptyfn),
-								(o.error = e.error || this._utils.emptyfn),
-								this._utils.ajax(o);
-						},
-						listGroupMember: function (e) {
-							if (isNaN(e.pageNum) || e.pageNum <= 0) throw 'The parameter "pageNum" should be a positive number';
-							if (isNaN(e.pageSize) || e.pageSize <= 0) throw 'The parameter "pageSize" should be a positive number';
-							if (e.groupId === null && void 0 === e.groupId) throw 'The parameter "groupId" should be added';
-							const t = [];
-								const r = e.groupId;
-							(t.pagenum = e.pageNum), (t.pagesize = e.pageSize);
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + r + '/users',
-								dataType: 'json',
-								type: 'GET',
-								data: t,
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-							(o.success = e.success || this._utils.emptyfn),
-								(o.error = e.error || this._utils.emptyfn),
-								this._utils.ajax(o);
-						}
-					}),
-					(0, i.default)(n, 'listGroupMember', function (e) {
+								t._utils.ajax(u);
+							} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
+						} else t.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
+					},
+					quitChatRoom: function (e) {
+						e = e || {};
+						if (this._utils.isCanSetRequestHeader) {
+							var t = this;
+							const r = e.accessToken || this.token;
+							if (r) {
+								const o = e.apiUrl || this.apiUrl;
+								const n = this.context.appName;
+								const i = this.context.orgName;
+								const s = e.roomId;
+								if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
+								const a = {
+									url: o + '/' + i + '/' + n + '/chatrooms/' + s + '/quit',
+									dataType: 'json',
+									type: 'DELETE',
+									headers: { Authorization: 'Bearer ' + r },
+									success:
+										function (t, r) {
+											typeof e.success === 'function' && e.success(t);
+										} || t._utils.emptyfn,
+									error:
+										function (t, r, o) {
+											typeof e.error === 'function' && e.error(t);
+										} || t._utils.emptyfn
+								};
+								t._utils.ajax(a);
+							} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
+						} else t.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
+					},
+					createGroupNew: function (e) {
+						(e.data.owner = this.user), (e.data.invite_need_confirm = !1);
+						const t = {
+							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups',
+							dataType: 'json',
+							type: 'POST',
+							data: JSON.stringify(e.data),
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+						};
+						(t.success = function (t) {
+							e.success(t), this.onCreateGroup(t);
+						}.bind(this)),
+							(t.error = e.error || this._utils.emptyfn),
+							this._utils.ajax(t);
+					},
+					blockGroup: function (e) {
+						let t = e.groupId;
+						t = 'notification_ignore_' + t;
+						const r = { entities: [] };
+						(r.entities[0] = {}), (r.entities[0][t] = !0);
+						const o = {
+							type: 'PUT',
+							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/users/' + this.user,
+							data: JSON.stringify(r),
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+						};
+						(o.success = e.success || this._utils.emptyfn),
+							(o.error = e.error || this._utils.emptyfn),
+							this._utils.ajax(o);
+					},
+					listGroups: function (e) {
+						const t = [];
+						if (((t.limit = e.limit), (t.cursor = e.cursor), t.cursor || delete t.cursor, isNaN(e.limit)))
+							throw 'The parameter "limit" should be a number';
+						const r = {
+							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/publicchatgroups',
+							type: 'GET',
+							dataType: 'json',
+							data: t,
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+						};
+						(r.success = e.success || this._utils.emptyfn),
+							(r.error = e.error || this._utils.emptyfn),
+							this._utils.ajax(r);
+					},
+					getGroup: function (e) {
+						const t = {
+							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/users/' + this.user + '/joined_chatgroups',
+							dataType: 'json',
+							type: 'GET',
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+						};
+						(t.success = e.success || this._utils.emptyfn),
+							(t.error = e.error || this._utils.emptyfn),
+							this._utils.ajax(t);
+					},
+					changeOwner: function (e) {
+						const t = { newowner: e.newOwner };
+						const r = {
+							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + e.groupId,
+							type: 'PUT',
+							dataType: 'json',
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' },
+							data: JSON.stringify(t)
+						};
+						(r.success = e.success || this._utils.emptyfn),
+							(r.error = e.error || this._utils.emptyfn),
+							this._utils.ajax(r);
+					},
+					getGroupInfo: function (e) {
+						const t = {
+							url:
+								this.apiUrl +
+								'/' +
+								this.orgName +
+								'/' +
+								this.appName +
+								'/chatgroups/' +
+								e.groupId +
+								'?joined_time=true',
+							type: 'GET',
+							dataType: 'json',
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+						};
+						(t.success = e.success || this._utils.emptyfn),
+							(t.error = e.error || this._utils.emptyfn),
+							this._utils.ajax(t);
+					},
+					modifyGroup: function (e) {
+						const t = e.groupId;
+						const r = { groupname: e.groupName, description: e.description };
+						const o = {
+							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t,
+							type: 'PUT',
+							data: JSON.stringify(r),
+							dataType: 'json',
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+						};
+						(o.success = e.success || this._utils.emptyfn),
+							(o.error = e.error || this._utils.emptyfn),
+							this._utils.ajax(o);
+					},
+					listGroupMember: function (e) {
 						if (isNaN(e.pageNum) || e.pageNum <= 0) throw 'The parameter "pageNum" should be a positive number';
 						if (isNaN(e.pageSize) || e.pageSize <= 0) throw 'The parameter "pageSize" should be a positive number';
 						if (e.groupId === null && void 0 === e.groupId) throw 'The parameter "groupId" should be added';
 						const t = [];
-							const r = e.groupId;
+						const r = e.groupId;
 						(t.pagenum = e.pageNum), (t.pagesize = e.pageSize);
 						const o = {
 							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + r + '/users',
@@ -5362,884 +5329,887 @@
 						(o.success = e.success || this._utils.emptyfn),
 							(o.error = e.error || this._utils.emptyfn),
 							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'listChatRoomMember', function (e) {
-						if (isNaN(e.pageNum) || e.pageNum <= 0) throw 'The parameter "pageNum" should be a positive number';
-						if (isNaN(e.pageSize) || e.pageSize <= 0) throw 'The parameter "pageSize" should be a positive number';
-						if (e.chatRoomId === null && void 0 === e.chatRoomId) throw 'The parameter "chatRoomId" should be added';
-						const t = [];
-							const r = e.chatRoomId;
-						(t.pagenum = e.pageNum), (t.pagesize = e.pageSize);
-						const o = {
-							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + r + '/users',
-							dataType: 'json',
+					}
+				}),
+				(0, i.default)(n, 'listGroupMember', function (e) {
+					if (isNaN(e.pageNum) || e.pageNum <= 0) throw 'The parameter "pageNum" should be a positive number';
+					if (isNaN(e.pageSize) || e.pageSize <= 0) throw 'The parameter "pageSize" should be a positive number';
+					if (e.groupId === null && void 0 === e.groupId) throw 'The parameter "groupId" should be added';
+					const t = [];
+					const r = e.groupId;
+					(t.pagenum = e.pageNum), (t.pagesize = e.pageSize);
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + r + '/users',
+						dataType: 'json',
+						type: 'GET',
+						data: t,
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'listChatRoomMember', function (e) {
+					if (isNaN(e.pageNum) || e.pageNum <= 0) throw 'The parameter "pageNum" should be a positive number';
+					if (isNaN(e.pageSize) || e.pageSize <= 0) throw 'The parameter "pageSize" should be a positive number';
+					if (e.chatRoomId === null && void 0 === e.chatRoomId) throw 'The parameter "chatRoomId" should be added';
+					const t = [];
+					const r = e.chatRoomId;
+					(t.pagenum = e.pageNum), (t.pagesize = e.pageSize);
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + r + '/users',
+						dataType: 'json',
+						type: 'GET',
+						data: t,
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'getGroupAdmin', function (e) {
+					const t = e.groupId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/admin',
+						dataType: 'json',
+						type: 'GET',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'setAdmin', function (e) {
+					const t = e.groupId;
+					const r = { newadmin: e.username };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/admin',
+						type: 'POST',
+						dataType: 'json',
+						data: JSON.stringify(r),
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'removeAdmin', function (e) {
+					const t = e.groupId;
+					const r = e.username;
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/admin/' + r,
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'dissolveGroup', function (e) {
+					const t = e.groupId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '?version=v3',
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'quitGroup', function (e) {
+					const t = e.groupId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/quit',
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'inviteToGroup', function (e) {
+					const t = e.groupId;
+					const r = { usernames: e.users };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/invite',
+						type: 'POST',
+						data: JSON.stringify(r),
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'joinGroup', function (e) {
+					const t = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + e.groupId + '/apply',
+						type: 'POST',
+						dataType: 'json',
+						data: JSON.stringify({ message: 'join group' }),
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(t.success = e.success || this._utils.emptyfn),
+						(t.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(t);
+				}),
+				(0, i.default)(n, 'agreeJoinGroup', function (e) {
+					const t = e.groupId;
+					const r = { applicant: e.applicant, verifyResult: !0, reason: 'no clue' };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/apply_verify',
+						type: 'POST',
+						dataType: 'json',
+						data: JSON.stringify(r),
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'rejectJoinGroup', function (e) {
+					const t = e.groupId;
+					const r = { applicant: e.applicant, verifyResult: !1, reason: 'no clue' };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/apply_verify',
+						type: 'POST',
+						dataType: 'json',
+						data: JSON.stringify(r),
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'agreeInviteIntoGroup', function (e) {
+					const t = e.groupId;
+					const r = { invitee: e.invitee, verifyResult: !0 };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/invite_verify',
+						type: 'POST',
+						dataType: 'json',
+						data: JSON.stringify(r),
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'rejectInviteIntoGroup', function (e) {
+					const t = e.groupId;
+					const r = { invitee: e.invitee, verifyResult: !1 };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/invite_verify',
+						type: 'POST',
+						dataType: 'json',
+						data: JSON.stringify(r),
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'removeSingleGroupMember', function (e) {
+					const t = e.groupId;
+					const r = e.username;
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/users/' + r,
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'removeMultiGroupMember', function (e) {
+					const t = e.groupId;
+					const r = e.users.join(',');
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/users/' + r,
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'mute', function (e) {
+					const t = e.groupId;
+					const r = { usernames: [e.username], mute_duration: e.muteDuration };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/mute',
+						dataType: 'json',
+						type: 'POST',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' },
+						data: JSON.stringify(r)
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'muteChatRoomMember', function (e) {
+					const t = e.chatRoomId;
+					const r = { usernames: [e.username], mute_duration: e.muteDuration };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/mute',
+						dataType: 'json',
+						type: 'POST',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' },
+						data: JSON.stringify(r)
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'removeMute', function (e) {
+					const t = e.groupId;
+					const r = e.username;
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/mute/' + r,
+						dataType: 'json',
+						type: 'DELETE',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'removeMuteChatRoomMember', function (e) {
+					const t = e.chatRoomId;
+					const r = e.username;
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/mute/' + r,
+						dataType: 'json',
+						type: 'DELETE',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'getMuted', function (e) {
+					const t = e.groupId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/mute',
+						dataType: 'json',
+						type: 'GET',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'getChatRoomMuted', function (e) {
+					const t = e.chatRoomId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/mute',
+						dataType: 'json',
+						type: 'GET',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'groupBlockSingle', function (e) {
+					const t = e.groupId;
+					const r = e.username;
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users/' + r,
+						type: 'POST',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'chatRoomBlockSingle', function (e) {
+					const t = e.chatRoomId;
+					const r = e.username;
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users/' + r,
+						type: 'POST',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'groupBlockMulti', function (e) {
+					const t = e.groupId;
+					const r = { usernames: e.usernames };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users',
+						data: JSON.stringify(r),
+						type: 'POST',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'chatRoomBlockMulti', function (e) {
+					const t = e.chatRoomId;
+					const r = { usernames: e.usernames };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users',
+						data: JSON.stringify(r),
+						type: 'POST',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'removeGroupBlockSingle', function (e) {
+					const t = e.groupId;
+					const r = e.username;
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users/' + r,
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'removeChatRoomBlockSingle', function (e) {
+					const t = e.chatRoomId;
+					const r = e.username;
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users/' + r,
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'removeGroupBlockMulti', function (e) {
+					const t = e.groupId;
+					const r = e.usernames.join(',');
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users/' + r,
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'removeChatRoomBlockMulti', function (e) {
+					const t = e.chatRoomId;
+					const r = e.usernames.join(',');
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users/' + r,
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'getGroupBlacklistNew', function (e) {
+					const t = e.groupId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users',
+						type: 'GET',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'getChatRoomBlacklistNew', function (e) {
+					const t = e.chatRoomId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users',
+						type: 'GET',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'disableSendGroupMsg', function (e) {
+					const t = e.groupId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/ban',
+						type: 'POST',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'disableSendChatRoomMsg', function (e) {
+					const t = e.chatRoomId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/ban',
+						type: 'POST',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'enableSendGroupMsg', function (e) {
+					const t = e.groupId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/ban',
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'enableSendChatRoomMsg', function (e) {
+					const t = e.chatRoomId;
+					const r = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/ban',
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'addUsersToGroupWhitelist', function (e) {
+					const t = e.groupId;
+					const r = { usernames: e.users };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/white/users',
+						type: 'POST',
+						data: JSON.stringify(r),
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'addUsersToChatRoomWhitelist', function (e) {
+					const t = e.chatRoomId;
+					const r = { usernames: e.users };
+					const o = {
+						url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/white/users',
+						type: 'POST',
+						data: JSON.stringify(r),
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(o.success = e.success || this._utils.emptyfn),
+						(o.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(o);
+				}),
+				(0, i.default)(n, 'rmUsersFromGroupWhitelist', function (e) {
+					const t = e.groupId;
+					const r = {
+						url:
+							this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/white/users/' + e.userName,
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'rmUsersFromChatRoomWhitelist', function (e) {
+					const t = e.chatRoomId;
+					const r = {
+						url:
+							this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/white/users/' + e.userName,
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'getGroupWhitelist', function (e) {
+					const t = e.groupId;
+					const r =
+						(e.users,
+						{
+							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/white/users',
 							type: 'GET',
-							data: t,
-							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-						};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'getGroupAdmin', function (e) {
-						const t = e.groupId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/admin',
-								dataType: 'json',
-								type: 'GET',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'setAdmin', function (e) {
-						const t = e.groupId;
-							const r = { newadmin: e.username };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/admin',
-								type: 'POST',
-								dataType: 'json',
-								data: JSON.stringify(r),
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'removeAdmin', function (e) {
-						const t = e.groupId;
-							const r = e.username;
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/admin/' + r,
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'dissolveGroup', function (e) {
-						const t = e.groupId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '?version=v3',
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'quitGroup', function (e) {
-						const t = e.groupId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/quit',
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'inviteToGroup', function (e) {
-						const t = e.groupId;
-							const r = { usernames: e.users };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/invite',
-								type: 'POST',
-								data: JSON.stringify(r),
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'joinGroup', function (e) {
-						const t = {
-							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + e.groupId + '/apply',
-							type: 'POST',
 							dataType: 'json',
-							data: JSON.stringify({ message: 'join group' }),
 							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-						};
-						(t.success = e.success || this._utils.emptyfn),
-							(t.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(t);
-					}),
-					(0, i.default)(n, 'agreeJoinGroup', function (e) {
-						const t = e.groupId;
-							const r = { applicant: e.applicant, verifyResult: !0, reason: 'no clue' };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/apply_verify',
-								type: 'POST',
-								dataType: 'json',
-								data: JSON.stringify(r),
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'rejectJoinGroup', function (e) {
-						const t = e.groupId;
-							const r = { applicant: e.applicant, verifyResult: !1, reason: 'no clue' };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/apply_verify',
-								type: 'POST',
-								dataType: 'json',
-								data: JSON.stringify(r),
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'agreeInviteIntoGroup', function (e) {
-						const t = e.groupId;
-							const r = { invitee: e.invitee, verifyResult: !0 };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/invite_verify',
-								type: 'POST',
-								dataType: 'json',
-								data: JSON.stringify(r),
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'rejectInviteIntoGroup', function (e) {
-						const t = e.groupId;
-							const r = { invitee: e.invitee, verifyResult: !1 };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/invite_verify',
-								type: 'POST',
-								dataType: 'json',
-								data: JSON.stringify(r),
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'removeSingleGroupMember', function (e) {
-						const t = e.groupId;
-							const r = e.username;
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/users/' + r,
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'removeMultiGroupMember', function (e) {
-						const t = e.groupId;
-							const r = e.users.join(',');
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/users/' + r,
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'mute', function (e) {
-						const t = e.groupId;
-							const r = { usernames: [e.username], mute_duration: e.muteDuration };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/mute',
-								dataType: 'json',
-								type: 'POST',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' },
-								data: JSON.stringify(r)
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'muteChatRoomMember', function (e) {
-						const t = e.chatRoomId;
-							const r = { usernames: [e.username], mute_duration: e.muteDuration };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/mute',
-								dataType: 'json',
-								type: 'POST',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' },
-								data: JSON.stringify(r)
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'removeMute', function (e) {
-						const t = e.groupId;
-							const r = e.username;
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/mute/' + r,
-								dataType: 'json',
-								type: 'DELETE',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'removeMuteChatRoomMember', function (e) {
-						const t = e.chatRoomId;
-							const r = e.username;
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/mute/' + r,
-								dataType: 'json',
-								type: 'DELETE',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'getMuted', function (e) {
-						const t = e.groupId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/mute',
-								dataType: 'json',
-								type: 'GET',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'getChatRoomMuted', function (e) {
-						const t = e.chatRoomId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/mute',
-								dataType: 'json',
-								type: 'GET',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'groupBlockSingle', function (e) {
-						const t = e.groupId;
-							const r = e.username;
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users/' + r,
-								type: 'POST',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'chatRoomBlockSingle', function (e) {
-						const t = e.chatRoomId;
-							const r = e.username;
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users/' + r,
-								type: 'POST',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'groupBlockMulti', function (e) {
-						const t = e.groupId;
-							const r = { usernames: e.usernames };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users',
-								data: JSON.stringify(r),
-								type: 'POST',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'chatRoomBlockMulti', function (e) {
-						const t = e.chatRoomId;
-							const r = { usernames: e.usernames };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users',
-								data: JSON.stringify(r),
-								type: 'POST',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'removeGroupBlockSingle', function (e) {
-						const t = e.groupId;
-							const r = e.username;
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users/' + r,
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'removeChatRoomBlockSingle', function (e) {
-						const t = e.chatRoomId;
-							const r = e.username;
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users/' + r,
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'removeGroupBlockMulti', function (e) {
-						const t = e.groupId;
-							const r = e.usernames.join(',');
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users/' + r,
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'removeChatRoomBlockMulti', function (e) {
-						const t = e.chatRoomId;
-							const r = e.usernames.join(',');
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users/' + r,
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'getGroupBlacklistNew', function (e) {
-						const t = e.groupId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/blocks/users',
-								type: 'GET',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'getChatRoomBlacklistNew', function (e) {
-						const t = e.chatRoomId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/blocks/users',
-								type: 'GET',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'disableSendGroupMsg', function (e) {
-						const t = e.groupId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/ban',
-								type: 'POST',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'disableSendChatRoomMsg', function (e) {
-						const t = e.chatRoomId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/ban',
-								type: 'POST',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'enableSendGroupMsg', function (e) {
-						const t = e.groupId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/ban',
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'enableSendChatRoomMsg', function (e) {
-						const t = e.chatRoomId;
-							const r = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/ban',
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'addUsersToGroupWhitelist', function (e) {
-						const t = e.groupId;
-							const r = { usernames: e.users };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/white/users',
-								type: 'POST',
-								data: JSON.stringify(r),
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'addUsersToChatRoomWhitelist', function (e) {
-						const t = e.chatRoomId;
-							const r = { usernames: e.users };
-							const o = {
-								url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/white/users',
-								type: 'POST',
-								data: JSON.stringify(r),
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(o.success = e.success || this._utils.emptyfn),
-							(o.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(o);
-					}),
-					(0, i.default)(n, 'rmUsersFromGroupWhitelist', function (e) {
-						const t = e.groupId;
-							const r = {
-								url:
-									this.apiUrl +
-									'/' +
-									this.orgName +
-									'/' +
-									this.appName +
-									'/chatgroups/' +
-									t +
-									'/white/users/' +
-									e.userName,
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'rmUsersFromChatRoomWhitelist', function (e) {
-						const t = e.chatRoomId;
-							const r = {
-								url:
-									this.apiUrl +
-									'/' +
-									this.orgName +
-									'/' +
-									this.appName +
-									'/chatrooms/' +
-									t +
-									'/white/users/' +
-									e.userName,
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'getGroupWhitelist', function (e) {
-						const t = e.groupId;
-							const r =
-								(e.users,
-								{
-									url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatgroups/' + t + '/white/users',
-									type: 'GET',
-									dataType: 'json',
-									headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-								});
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'getChatRoomWhitelist', function (e) {
-						const t = e.chatRoomId;
-							const r =
-								(e.users,
-								{
-									url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/white/users',
-									type: 'GET',
-									dataType: 'json',
-									headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-								});
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'isGroupWhiteUser', function (e) {
-						const t = e.groupId;
-							const r =
-								(e.users,
-								{
-									url:
-										this.apiUrl +
-										'/' +
-										this.orgName +
-										'/' +
-										this.appName +
-										'/chatgroups/' +
-										t +
-										'/white/users/' +
-										e.userName,
-									type: 'GET',
-									dataType: 'json',
-									headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-								});
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'isChatRoomWhiteUser', function (e) {
-						const t = e.chatRoomId;
-							const r =
-								(e.users,
-								{
-									url:
-										this.apiUrl +
-										'/' +
-										this.orgName +
-										'/' +
-										this.appName +
-										'/chatrooms/' +
-										t +
-										'/white/users/' +
-										e.userName,
-									type: 'GET',
-									dataType: 'json',
-									headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-								});
-						(r.success = e.success || this._utils.emptyfn),
-							(r.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(r);
-					}),
-					(0, i.default)(n, 'getGroupMsgReadUser', function (e) {
-						const t = this;
-						e = e || {};
-						if (this._utils.isCanSetRequestHeader) {
-							const r = e.accessToken || this.token;
-							if (r) {
-								const o = t.apiUrl;
-									const n = t.context.appName;
-									const i = t.context.orgName;
-								if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
-								const s = {
-									url: o + '/' + i + '/' + n + '/chatgroups/' + e.groupId + '/acks/' + e.msgId,
-									dataType: 'json',
-									type: 'GET',
-									data: { limit: 500, key: void 0 },
-									headers: { Authorization: 'Bearer ' + r },
-									success:
-										function (t) {
-											typeof e.success === 'function' && e.success(t);
-										} || this._utils.emptyfn,
-									error:
-										function (t) {
-											typeof e.error === 'function' && e.error(t);
-										} || this._utils.emptyfn
-								};
-								this._utils.ajax(s);
-							} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
-						} else conn.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
-					}),
-					(0, i.default)(n, 'getBlacklist', function (e) {
-						const t = this;
-						e = e || {};
-						if (this._utils.isCanSetRequestHeader) {
-							var r = this;
-								const o = e.accessToken || this.token;
-							if (o) {
-								const n = e.apiUrl || this.apiUrl;
-									const i = this.context.appName;
-									const s = this.context.orgName;
-								if (!i || !s) return void r.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
-								const a = {
-									url: n + '/' + s + '/' + i + '/users/' + this.user + '/blocks/users',
-									dataType: 'json',
-									type: 'GET',
-									headers: { Authorization: 'Bearer ' + o },
-									success:
-										function (r, o) {
-											const n = {};
-											r.data.forEach(function (e, t) {
-												n[e] = { name: e };
-											}),
-												t.onBlacklistUpdate(n),
-												typeof e.success === 'function' && e.success(r);
-										} || this._utils.emptyfn,
-									error:
-										function (r, o, n) {
-											t.onBlacklistUpdate([]), typeof e.error === 'function' && e.error(r);
-										} || this._utils.emptyfn
-								};
-								this._utils.ajax(a);
-							} else r.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
-						} else r.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
-					}),
-					(0, i.default)(n, 'getRoster', function (e) {
-						e = e || {};
-						const t = this;
-						if (this._utils.isCanSetRequestHeader) {
-							var r = this;
-								const o = e.accessToken || this.token;
-							if (o) {
-								const n = e.apiUrl || this.apiUrl;
-									const i = this.context.appName;
-									const s = this.context.orgName;
-								if (!i || !s) return void r.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
-								const a = {
-									url: n + '/' + s + '/' + i + '/users/' + this.user + '/contacts/users',
-									dataType: 'json',
-									type: 'GET',
-									headers: { Authorization: 'Bearer ' + o },
-									success:
-										function (r, o) {
-											const n = [];
-											r.data.forEach(function (e, r) {
-												n.push({ name: e, subscription: 'both', jid: t.context.jid });
-											}),
-												typeof e.success === 'function' && e.success(n),
-												t.onRoster && t.onRoster(n);
-										} || this._utils.emptyfn,
-									error:
-										function (t, r, o) {
-											typeof e.error === 'function' && e.error(t);
-										} || this._utils.emptyfn
-								};
-								this._utils.ajax(a);
-							} else r.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
-						} else r.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
-					}),
-					(0, i.default)(n, 'fetchGroupAnnouncement', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.groupId;
-							const i = {
-								url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/announcement'),
-								type: 'GET',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(i.success = e.success || this._utils.emptyfn),
-							(i.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(i);
-					}),
-					(0, i.default)(n, 'fetchChatRoomAnnouncement', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.roomId;
-							const i = {
-								url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/announcement'),
-								type: 'GET',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(i.success = e.success || this._utils.emptyfn),
-							(i.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(i);
-					}),
-					(0, i.default)(n, 'updateGroupAnnouncement', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.groupId;
-							const i = { announcement: e.announcement };
-							const s = {
-								url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/announcement'),
-								type: 'POST',
-								dataType: 'json',
-								data: JSON.stringify(i),
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(s.success = e.success || this._utils.emptyfn),
-							(s.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(s);
-					}),
-					(0, i.default)(n, 'updateChatRoomAnnouncement', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.roomId;
-							const i = { announcement: e.announcement };
-							const s = {
-								url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/announcement'),
-								type: 'POST',
-								dataType: 'json',
-								data: JSON.stringify(i),
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(s.success = e.success || this._utils.emptyfn),
-							(s.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(s);
-					}),
-					(0, i.default)(n, 'uploadGroupSharedFile', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.groupId;
-						this._utils.uploadFile({
-							uploadUrl: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/share_files'),
-							onFileUploadProgress: e.onFileUploadProgress,
-							onFileUploadComplete: e.onFileUploadComplete,
-							onFileUploadError: e.onFileUploadError,
-							onFileUploadCanceled: e.onFileUploadCanceled,
-							accessToken: this.token,
-							apiUrl: t,
-							file: e.file,
-							appKey: this.context.appKey
 						});
-					}),
-					(0, i.default)(n, 'uploadChatRoomSharedFile', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.roomId;
-						this._utils.uploadFile({
-							uploadUrl: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/share_files'),
-							onFileUploadProgress: e.onFileUploadProgress,
-							onFileUploadComplete: e.onFileUploadComplete,
-							onFileUploadError: e.onFileUploadError,
-							onFileUploadCanceled: e.onFileUploadCanceled,
-							accessToken: this.token,
-							apiUrl: t,
-							file: e.file,
-							appKey: this.context.appKey
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'getChatRoomWhitelist', function (e) {
+					const t = e.chatRoomId;
+					const r =
+						(e.users,
+						{
+							url: this.apiUrl + '/' + this.orgName + '/' + this.appName + '/chatrooms/' + t + '/white/users',
+							type: 'GET',
+							dataType: 'json',
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
 						});
-					}),
-					(0, i.default)(n, 'deleteGroupSharedFile', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.groupId;
-							const i = e.fileId;
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'isGroupWhiteUser', function (e) {
+					const t = e.groupId;
+					const r =
+						(e.users,
+						{
+							url:
+								this.apiUrl +
+								'/' +
+								this.orgName +
+								'/' +
+								this.appName +
+								'/chatgroups/' +
+								t +
+								'/white/users/' +
+								e.userName,
+							type: 'GET',
+							dataType: 'json',
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+						});
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'isChatRoomWhiteUser', function (e) {
+					const t = e.chatRoomId;
+					const r =
+						(e.users,
+						{
+							url:
+								this.apiUrl +
+								'/' +
+								this.orgName +
+								'/' +
+								this.appName +
+								'/chatrooms/' +
+								t +
+								'/white/users/' +
+								e.userName,
+							type: 'GET',
+							dataType: 'json',
+							headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+						});
+					(r.success = e.success || this._utils.emptyfn),
+						(r.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(r);
+				}),
+				(0, i.default)(n, 'getGroupMsgReadUser', function (e) {
+					const t = this;
+					e = e || {};
+					if (this._utils.isCanSetRequestHeader) {
+						const r = e.accessToken || this.token;
+						if (r) {
+							const o = t.apiUrl;
+							const n = t.context.appName;
+							const i = t.context.orgName;
+							if (!n || !i) return void t.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
 							const s = {
-								url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/share_files/').concat(i),
-								type: 'DELETE',
+								url: o + '/' + i + '/' + n + '/chatgroups/' + e.groupId + '/acks/' + e.msgId,
 								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(s.success = e.success || this._utils.emptyfn),
-							(s.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(s);
-					}),
-					(0, i.default)(n, 'deleteChatRoomSharedFile', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.roomId;
-							const i = e.fileId;
-							const s = {
-								url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/share_files/').concat(i),
-								type: 'DELETE',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
-							};
-						(s.success = e.success || this._utils.emptyfn),
-							(s.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(s);
-					}),
-					(0, i.default)(n, 'downloadGroupSharedFile', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.groupId;
-							const i = e.fileId;
-						this._utils.download.call(this, {
-							url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/share_files/').concat(i),
-							onFileDownloadComplete: e.onFileDownloadComplete,
-							onFileDownloadError: e.onFileDownloadError,
-							accessToken: this.token,
-							id: i,
-							secret: ''
-						});
-					}),
-					(0, i.default)(n, 'downloadChatRoomSharedFile', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.roomId;
-							const i = e.fileId;
-						this._utils.download.call(this, {
-							url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/share_files/').concat(i),
-							onFileDownloadComplete: e.onFileDownloadComplete,
-							onFileDownloadError: e.onFileDownloadError,
-							accessToken: this.token,
-							id: i,
-							secret: ''
-						});
-					}),
-					(0, i.default)(n, 'fetchGroupSharedFileList', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.groupId;
-							const i = {
-								url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/share_files'),
 								type: 'GET',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+								data: { limit: 500, key: void 0 },
+								headers: { Authorization: 'Bearer ' + r },
+								success:
+									function (t) {
+										typeof e.success === 'function' && e.success(t);
+									} || this._utils.emptyfn,
+								error:
+									function (t) {
+										typeof e.error === 'function' && e.error(t);
+									} || this._utils.emptyfn
 							};
-						(i.success = e.success || this._utils.emptyfn),
-							(i.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(i);
-					}),
-					(0, i.default)(n, 'fetchChatRoomSharedFileList', function (e) {
-						const t = e.apiUrl || this.apiUrl;
-							const r = this.context.appName;
-							const o = this.context.orgName;
-							const n = e.roomId;
-							const i = {
-								url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/share_files'),
+							this._utils.ajax(s);
+						} else t.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
+					} else conn.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
+				}),
+				(0, i.default)(n, 'getBlacklist', function (e) {
+					const t = this;
+					e = e || {};
+					if (this._utils.isCanSetRequestHeader) {
+						var r = this;
+						const o = e.accessToken || this.token;
+						if (o) {
+							const n = e.apiUrl || this.apiUrl;
+							const i = this.context.appName;
+							const s = this.context.orgName;
+							if (!i || !s) return void r.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
+							const a = {
+								url: n + '/' + s + '/' + i + '/users/' + this.user + '/blocks/users',
+								dataType: 'json',
 								type: 'GET',
-								dataType: 'json',
-								headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+								headers: { Authorization: 'Bearer ' + o },
+								success:
+									function (r, o) {
+										const n = {};
+										r.data.forEach(function (e, t) {
+											n[e] = { name: e };
+										}),
+											t.onBlacklistUpdate(n),
+											typeof e.success === 'function' && e.success(r);
+									} || this._utils.emptyfn,
+								error:
+									function (r, o, n) {
+										t.onBlacklistUpdate([]), typeof e.error === 'function' && e.error(r);
+									} || this._utils.emptyfn
 							};
-						(i.success = e.success || this._utils.emptyfn),
-							(i.error = e.error || this._utils.emptyfn),
-							this._utils.ajax(i);
-					}),
-					n);
+							this._utils.ajax(a);
+						} else r.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
+					} else r.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
+				}),
+				(0, i.default)(n, 'getRoster', function (e) {
+					e = e || {};
+					const t = this;
+					if (this._utils.isCanSetRequestHeader) {
+						var r = this;
+						const o = e.accessToken || this.token;
+						if (o) {
+							const n = e.apiUrl || this.apiUrl;
+							const i = this.context.appName;
+							const s = this.context.orgName;
+							if (!i || !s) return void r.onError({ type: c.WEBIM_CONNCTION_AUTH_ERROR });
+							const a = {
+								url: n + '/' + s + '/' + i + '/users/' + this.user + '/contacts/users',
+								dataType: 'json',
+								type: 'GET',
+								headers: { Authorization: 'Bearer ' + o },
+								success:
+									function (r, o) {
+										const n = [];
+										r.data.forEach(function (e, r) {
+											n.push({ name: e, subscription: 'both', jid: t.context.jid });
+										}),
+											typeof e.success === 'function' && e.success(n),
+											t.onRoster && t.onRoster(n);
+									} || this._utils.emptyfn,
+								error:
+									function (t, r, o) {
+										typeof e.error === 'function' && e.error(t);
+									} || this._utils.emptyfn
+							};
+							this._utils.ajax(a);
+						} else r.onError({ type: c.WEBIM_CONNCTION_TOKEN_NOT_ASSIGN_ERROR });
+					} else r.onError({ type: c.WEBIM_CONNCTION_NOT_SUPPORT_CHATROOM_ERROR });
+				}),
+				(0, i.default)(n, 'fetchGroupAnnouncement', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.groupId;
+					const i = {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/announcement'),
+						type: 'GET',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(i.success = e.success || this._utils.emptyfn),
+						(i.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(i);
+				}),
+				(0, i.default)(n, 'fetchChatRoomAnnouncement', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.roomId;
+					const i = {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/announcement'),
+						type: 'GET',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(i.success = e.success || this._utils.emptyfn),
+						(i.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(i);
+				}),
+				(0, i.default)(n, 'updateGroupAnnouncement', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.groupId;
+					const i = { announcement: e.announcement };
+					const s = {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/announcement'),
+						type: 'POST',
+						dataType: 'json',
+						data: JSON.stringify(i),
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(s.success = e.success || this._utils.emptyfn),
+						(s.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(s);
+				}),
+				(0, i.default)(n, 'updateChatRoomAnnouncement', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.roomId;
+					const i = { announcement: e.announcement };
+					const s = {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/announcement'),
+						type: 'POST',
+						dataType: 'json',
+						data: JSON.stringify(i),
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(s.success = e.success || this._utils.emptyfn),
+						(s.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(s);
+				}),
+				(0, i.default)(n, 'uploadGroupSharedFile', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.groupId;
+					this._utils.uploadFile({
+						uploadUrl: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/share_files'),
+						onFileUploadProgress: e.onFileUploadProgress,
+						onFileUploadComplete: e.onFileUploadComplete,
+						onFileUploadError: e.onFileUploadError,
+						onFileUploadCanceled: e.onFileUploadCanceled,
+						accessToken: this.token,
+						apiUrl: t,
+						file: e.file,
+						appKey: this.context.appKey
+					});
+				}),
+				(0, i.default)(n, 'uploadChatRoomSharedFile', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.roomId;
+					this._utils.uploadFile({
+						uploadUrl: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/share_files'),
+						onFileUploadProgress: e.onFileUploadProgress,
+						onFileUploadComplete: e.onFileUploadComplete,
+						onFileUploadError: e.onFileUploadError,
+						onFileUploadCanceled: e.onFileUploadCanceled,
+						accessToken: this.token,
+						apiUrl: t,
+						file: e.file,
+						appKey: this.context.appKey
+					});
+				}),
+				(0, i.default)(n, 'deleteGroupSharedFile', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.groupId;
+					const i = e.fileId;
+					const s = {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/share_files/').concat(i),
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(s.success = e.success || this._utils.emptyfn),
+						(s.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(s);
+				}),
+				(0, i.default)(n, 'deleteChatRoomSharedFile', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.roomId;
+					const i = e.fileId;
+					const s = {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/share_files/').concat(i),
+						type: 'DELETE',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(s.success = e.success || this._utils.emptyfn),
+						(s.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(s);
+				}),
+				(0, i.default)(n, 'downloadGroupSharedFile', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.groupId;
+					const i = e.fileId;
+					this._utils.download.call(this, {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/share_files/').concat(i),
+						onFileDownloadComplete: e.onFileDownloadComplete,
+						onFileDownloadError: e.onFileDownloadError,
+						accessToken: this.token,
+						id: i,
+						secret: ''
+					});
+				}),
+				(0, i.default)(n, 'downloadChatRoomSharedFile', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.roomId;
+					const i = e.fileId;
+					this._utils.download.call(this, {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/share_files/').concat(i),
+						onFileDownloadComplete: e.onFileDownloadComplete,
+						onFileDownloadError: e.onFileDownloadError,
+						accessToken: this.token,
+						id: i,
+						secret: ''
+					});
+				}),
+				(0, i.default)(n, 'fetchGroupSharedFileList', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.groupId;
+					const i = {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatgroups/').concat(n, '/share_files'),
+						type: 'GET',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(i.success = e.success || this._utils.emptyfn),
+						(i.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(i);
+				}),
+				(0, i.default)(n, 'fetchChatRoomSharedFileList', function (e) {
+					const t = e.apiUrl || this.apiUrl;
+					const r = this.context.appName;
+					const o = this.context.orgName;
+					const n = e.roomId;
+					const i = {
+						url: ''.concat(t, '/').concat(o, '/').concat(r, '/chatrooms/').concat(n, '/share_files'),
+						type: 'GET',
+						dataType: 'json',
+						headers: { Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' }
+					};
+					(i.success = e.success || this._utils.emptyfn),
+						(i.error = e.error || this._utils.emptyfn),
+						this._utils.ajax(i);
+				}),
+				n);
 			t.default = l;
 		},
 		function (e, t, r) {
@@ -6715,29 +6685,29 @@
 							  })(e);
 				}
 				const n = r(107);
-					const i = r(108);
-					const s = /^([a-z][a-z0-9.+-]*:)?(\/\/)?([\S\s]*)/i;
-					const a = /^[A-Za-z][A-Za-z0-9+-.]*:\/\//;
-					const u = [
-						['#', 'hash'],
-						['?', 'query'],
-						function (e) {
-							return e.replace('\\', '/');
-						},
-						['/', 'pathname'],
-						['@', 'auth', 1],
-						[NaN, 'host', void 0, 1, 1],
-						[/:(\d+)$/, 'port', void 0, 1],
-						[NaN, 'hostname', void 0, 1, 1]
-					];
-					const c = { hash: 1, query: 1 };
+				const i = r(108);
+				const s = /^([a-z][a-z0-9.+-]*:)?(\/\/)?([\S\s]*)/i;
+				const a = /^[A-Za-z][A-Za-z0-9+-.]*:\/\//;
+				const u = [
+					['#', 'hash'],
+					['?', 'query'],
+					function (e) {
+						return e.replace('\\', '/');
+					},
+					['/', 'pathname'],
+					['@', 'auth', 1],
+					[NaN, 'host', void 0, 1, 1],
+					[/:(\d+)$/, 'port', void 0, 1],
+					[NaN, 'hostname', void 0, 1, 1]
+				];
+				const c = { hash: 1, query: 1 };
 				function l(e) {
 					let r;
-						const n =
-							(typeof window !== 'undefined' ? window : void 0 !== t ? t : typeof self !== 'undefined' ? self : {})
-								.location || {};
-						let i = {};
-						const s = o((e = e || n));
+					const n =
+						(typeof window !== 'undefined' ? window : void 0 !== t ? t : typeof self !== 'undefined' ? self : {})
+							.location || {};
+					let i = {};
+					const s = o((e = e || n));
 					if (e.protocol === 'blob:') i = new f(unescape(e.pathname), {});
 					else if (s === 'string') for (r in ((i = new f(e, {})), c)) delete i[r];
 					else if (s === 'object') {
@@ -6753,15 +6723,15 @@
 				function f(e, t, r) {
 					if (!(this instanceof f)) return new f(e, t, r);
 					let s;
-						let a;
-						let c;
-						let h;
-						let d;
-						let y;
-						const m = u.slice();
-						const g = o(t);
-						const v = this;
-						let _ = 0;
+					let a;
+					let c;
+					let h;
+					let d;
+					let y;
+					const m = u.slice();
+					const g = o(t);
+					const v = this;
+					let _ = 0;
 					for (
 						g !== 'object' && g !== 'string' && ((r = t), (t = null)),
 							r && typeof r !== 'function' && (r = i.parse),
@@ -6862,8 +6832,8 @@
 					toString: function (e) {
 						(e && typeof e === 'function') || (e = i.stringify);
 						let t;
-							const r = this;
-							let n = r.protocol;
+						const r = this;
+						let n = r.protocol;
 						n && n.charAt(n.length - 1) !== ':' && (n += ':');
 						let s = n + (r.slashes ? '//' : '');
 						return (
@@ -6901,8 +6871,8 @@
 				}),
 				(o.prototype.dispatchEvent = function () {
 					const e = arguments[0];
-						const t = e.type;
-						const r = arguments.length === 1 ? [e] : Array.apply(null, arguments);
+					const t = e.type;
+					const r = arguments.length === 1 ? [e] : Array.apply(null, arguments);
 					if ((this['on' + t] && this['on' + t].apply(this, r), t in this._listeners))
 						for (let o = this._listeners[t], n = 0; n < o.length; n++) o[n].apply(this, r);
 				}),
@@ -6911,12 +6881,12 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(9);
-				const i = r(111);
-				const s = r(112);
+			const n = r(9);
+			const i = r(111);
+			const s = r(112);
 			function a(e, t, r, o, a) {
 				const u = n.addPath(e, t);
-					const c = this;
+				const c = this;
 				i.call(this, e, r),
 					(this.poll = new s(o, u, a)),
 					this.poll.on('message', function (e) {
@@ -6936,10 +6906,10 @@
 			'use strict';
 			(function (t) {
 				const o = r(5).EventEmitter;
-					const n = r(0);
-					const i = r(14);
-					const s = r(9);
-					let a = t.XMLHttpRequest;
+				const n = r(0);
+				const i = r(14);
+				const s = r(9);
+				let a = t.XMLHttpRequest;
 				function u(e, t, r, n) {
 					const i = this;
 					o.call(this),
@@ -6974,8 +6944,8 @@
 						this.xhr.onreadystatechange = function () {
 							if (n.xhr) {
 								let e;
-									let t;
-									const r = n.xhr;
+								let t;
+								const r = n.xhr;
 								switch ((r.readyState, r.readyState)) {
 									case 3:
 										try {
@@ -7038,9 +7008,9 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(18);
-				const i = r(33);
-				const s = r(40);
+			const n = r(18);
+			const i = r(33);
+			const s = r(40);
 			function a(e) {
 				if (!s.enabled) throw new Error('Transport created when disabled');
 				n.call(this, e, '/xhr_streaming', i, s);
@@ -7056,10 +7026,10 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(18);
-				const i = r(113);
-				const s = r(34);
-				const a = r(71);
+			const n = r(18);
+			const i = r(113);
+			const s = r(34);
+			const a = r(71);
 			function u(e) {
 				if (!u.enabled()) throw new Error('Transport created when disabled');
 				n.call(this, e, '/eventsource', i, s);
@@ -7081,13 +7051,13 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(12);
-				const i = r(5).EventEmitter;
-				const s = r(73);
-				const a = r(9);
-				const u = r(26);
-				const c = r(14);
-				const l = r(17);
+			const n = r(12);
+			const i = r(5).EventEmitter;
+			const s = r(73);
+			const a = r(9);
+			const u = r(26);
+			const c = r(14);
+			const l = r(17);
 			function p(e, t, r) {
 				if (!p.enabled()) throw new Error('Transport created when disabled');
 				i.call(this);
@@ -7161,9 +7131,9 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(116);
-				const i = r(24);
-				const s = r(18);
+			const n = r(116);
+			const i = r(24);
+			const s = r(18);
 			function a(e) {
 				if (!n.enabled) throw new Error('Transport created when disabled');
 				s.call(this, e, '/htmlfile', n, i);
@@ -7179,10 +7149,10 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(18);
-				const i = r(33);
-				const s = r(34);
-				const a = r(24);
+			const n = r(18);
+			const i = r(33);
+			const s = r(34);
+			const a = r(24);
 			function u(e) {
 				if (!a.enabled && !s.enabled) throw new Error('Transport created when disabled');
 				n.call(this, e, '/xhr', i, s);
@@ -7211,10 +7181,10 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(5).EventEmitter;
-				const i = r(12);
-				const s = r(24);
-				const a = r(78);
+			const n = r(5).EventEmitter;
+			const i = r(12);
+			const s = r(24);
+			const a = r(78);
 			function u(e) {
 				const t = this;
 				n.call(this),
@@ -7233,13 +7203,13 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(5).EventEmitter;
-				const n = r(0);
-				const i = r(12);
-				const s = r(42);
+			const n = r(0);
+			const i = r(12);
+			const s = r(42);
 			function a(e, t) {
 				o.call(this);
 				const r = this;
-					const n = +new Date();
+				const n = +new Date();
 				(this.xo = new t('GET', e)),
 					this.xo.once('finish', function (e, t) {
 						let o, a;
@@ -7263,9 +7233,9 @@
 			'use strict';
 			e.exports = function (e, t) {
 				const r = new Array(arguments.length - 1);
-					let o = 0;
-					let n = 2;
-					let i = !0;
+				let o = 0;
+				let n = 2;
+				let i = !0;
 				for (; n < arguments.length; ) r[o++] = arguments[n++];
 				return new Promise(function (n, s) {
 					r[o] = function (e) {
@@ -7315,9 +7285,9 @@
 					++u
 				) {
 					const c = a[u].resolve();
-						const l = e._fieldsArray.indexOf(c);
-						const p = c.resolvedType instanceof o ? 'int32' : c.type;
-						const f = n.basic[p];
+					const l = e._fieldsArray.indexOf(c);
+					const p = c.resolvedType instanceof o ? 'int32' : c.type;
+					const f = n.basic[p];
 					(t = 'm' + i.safeProp(c.name)),
 						c.map
 							? (r(
@@ -7351,8 +7321,8 @@
 				return r('return w');
 			};
 			var o = r(11);
-				var n = r(20);
-				var i = r(4);
+			var n = r(20);
+			var i = r(4);
 			function s(e, t, r, o) {
 				return t.resolvedType.group
 					? e('types[%i].encode(%s,w.uint32(%i)).uint32(%i)', r, o, ((t.id << 3) | 3) >>> 0, ((t.id << 3) | 4) >>> 0)
@@ -7374,8 +7344,8 @@
 				t('switch(t>>>3){');
 				for (var r = 0; r < e.fieldsArray.length; ++r) {
 					const a = e._fieldsArray[r].resolve();
-						const u = a.resolvedType instanceof o ? 'int32' : a.type;
-						const c = 'm' + i.safeProp(a.name);
+					const u = a.resolvedType instanceof o ? 'int32' : a.type;
+					const c = 'm' + i.safeProp(a.name);
 					t('case %i:', a.id),
 						a.map
 							? (t('r.skip().pos++')('if(%s===util.emptyObject)', c)('%s={}', c)('k=r.%s()', a.keyType)('r.pos++'),
@@ -7409,8 +7379,8 @@
 				return t('return m');
 			};
 			var o = r(11);
-				var n = r(20);
-				var i = r(4);
+			var n = r(20);
+			var i = r(4);
 			function s(e) {
 				return "missing required '" + e.name + "'";
 			}
@@ -7419,15 +7389,15 @@
 			'use strict';
 			e.exports = function (e) {
 				const t = n.codegen(['m'], e.name + '$verify')('if(typeof m!=="object"||m===null)')(
-						'return%j',
-						'object expected'
-					);
-					const r = e.oneofsArray;
-					const o = {};
+					'return%j',
+					'object expected'
+				);
+				const r = e.oneofsArray;
+				const o = {};
 				r.length && t('var p={}');
 				for (let u = 0; u < e.fieldsArray.length; ++u) {
 					const c = e._fieldsArray[u].resolve();
-						const l = 'm' + n.safeProp(c.name);
+					const l = 'm' + n.safeProp(c.name);
 					if ((c.optional && t('if(%s!=null&&m.hasOwnProperty(%j)){', l, c.name), c.map))
 						t('if(!util.isObject(%s))', l)('return%j', i(c, 'object'))('var k=Object.keys(%s)', l)(
 							'for(var i=0;i<k.length;++i){'
@@ -7451,7 +7421,7 @@
 				return t('return null');
 			};
 			const o = r(11);
-				var n = r(4);
+			var n = r(4);
 			function i(e, t) {
 				return (
 					e.name +
@@ -7531,8 +7501,8 @@
 		function (e, t, r) {
 			'use strict';
 			const o = t;
-				const n = r(11);
-				const i = r(4);
+			const n = r(11);
+			const i = r(4);
 			function s(e, t, r, o) {
 				if (t.resolvedType)
 					if (t.resolvedType instanceof n) {
@@ -7652,12 +7622,12 @@
 			}
 			(o.fromObject = function (e) {
 				const t = e.fieldsArray;
-					const r = i.codegen(['d'], e.name + '$fromObject')('if(d instanceof this.ctor)')('return d');
+				const r = i.codegen(['d'], e.name + '$fromObject')('if(d instanceof this.ctor)')('return d');
 				if (!t.length) return r('return new this.ctor');
 				r('var m=new this.ctor');
 				for (let o = 0; o < t.length; ++o) {
 					const a = t[o].resolve();
-						const u = i.safeProp(a.name);
+					const u = i.safeProp(a.name);
 					a.map
 						? (r('if(d%s){', u)('if(typeof d%s!=="object")', u)(
 								'throw TypeError(%j)',
@@ -7700,7 +7670,7 @@
 					if (u.length) {
 						for (r('if(o.defaults){'), c = 0; c < u.length; ++c) {
 							var l = u[c];
-								var p = i.safeProp(l.name);
+							var p = i.safeProp(l.name);
 							if (l.resolvedType instanceof n)
 								r('d%s=o.enums===String?%j:%j', p, l.resolvedType.valuesById[l.typeDefault], l.typeDefault);
 							else if (l.long)
@@ -7751,7 +7721,7 @@
 		function (e, t, r) {
 			'use strict';
 			const o = t;
-				const n = r(50);
+			const n = r(50);
 			o['.google.protobuf.Any'] = {
 				fromObject: function (e) {
 					if (e && e['@type']) {
@@ -7766,7 +7736,7 @@
 				toObject: function (e, t) {
 					if (t && t.json && e.type_url && e.value) {
 						const r = e.type_url.substring(e.type_url.lastIndexOf('/') + 1);
-							const o = this.lookup(r);
+						const o = this.lookup(r);
 						o && (e = o.decode(e.value));
 					}
 					if (!(e instanceof this.ctor) && e instanceof n) {
@@ -7781,14 +7751,14 @@
 			'use strict';
 			e.exports = h;
 			const o = /[\s{}=;:[\],'"()<>]/g;
-				const n = /(?:"([^"\\]*(?:\\.[^"\\]*)*)")/g;
-				const i = /(?:'([^'\\]*(?:\\.[^'\\]*)*)')/g;
-				const s = /^ *[*/]+ */;
-				const a = /^\s*\*?\/*/;
-				const u = /\n/g;
-				const c = /\s/;
-				const l = /\\(.?)/g;
-				const p = { 0: '\0', r: '\r', n: '\n', t: '\t' };
+			const n = /(?:"([^"\\]*(?:\\.[^"\\]*)*)")/g;
+			const i = /(?:'([^'\\]*(?:\\.[^'\\]*)*)')/g;
+			const s = /^ *[*/]+ */;
+			const a = /^\s*\*?\/*/;
+			const u = /\n/g;
+			const c = /\s/;
+			const l = /\\(.?)/g;
+			const p = { 0: '\0', r: '\r', n: '\n', t: '\t' };
 			function f(e) {
 				return e.replace(l, function (e, t) {
 					switch (t) {
@@ -7803,14 +7773,14 @@
 			function h(e, t) {
 				e = e.toString();
 				let r = 0;
-					const l = e.length;
-					let p = 1;
-					let h = null;
-					let d = null;
-					let y = 0;
-					let m = !1;
-					const g = [];
-					let v = null;
+				const l = e.length;
+				let p = 1;
+				let h = null;
+				let d = null;
+				let y = 0;
+				let m = !1;
+				const g = [];
+				let v = null;
 				function _(e) {
 					return Error('illegal ' + e + ' (line ' + p + ')');
 				}
@@ -7820,7 +7790,7 @@
 				function E(r, o) {
 					(h = e.charAt(r++)), (y = p), (m = !1);
 					let n;
-						let i = r - (t ? 2 : 3);
+					let i = r - (t ? 2 : 3);
 					do {
 						if (--i < 0 || (n = e.charAt(i)) === '\n') {
 							m = !0;
@@ -7832,7 +7802,7 @@
 				}
 				function O(t) {
 					const r = N(t);
-						const o = e.substring(t, r);
+					const o = e.substring(t, r);
 					return /^\s*\/{1,2}/.test(o);
 				}
 				function N(e) {
@@ -7945,17 +7915,17 @@
 			const o = r(1);
 			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
 			const n = o(r(103));
-				const i = o(r(35));
-				const s = o(r(133));
-				const a = o(r(52));
-				const u = o(r(8));
-				const c = o(r(60));
-				const l = o(r(151));
-				const p = (0, o(r(7)).default)();
-				const f = (0, c.default)();
+			const i = o(r(35));
+			const s = o(r(133));
+			const a = o(r(52));
+			const u = o(r(8));
+			const c = o(r(60));
+			const l = o(r(151));
+			const p = (0, o(r(7)).default)();
+			const f = (0, c.default)();
 			(s.default.util.Long = u.default), s.default.configure();
 			let h;
-				const d = s.default.Root.fromJSON(f);
+			const d = s.default.Root.fromJSON(f);
 			a.default.connection.prototype.getParams({ root: d, utils: l.default });
 			const y = function (e, t, r) {
 				for (var o = '', n = 0; n < e.length; n++) {
@@ -7971,9 +7941,9 @@
 			function m(e) {
 				if (e.isHttpDNS) {
 					const t = e.xmppHosts[e.xmppIndex];
-						const r = t.domain;
-						const o = t.ip;
-						let i = '';
+					const r = t.domain;
+					const o = t.ip;
+					let i = '';
 					if (o) {
 						i = o;
 						const s = t.port;
@@ -7992,9 +7962,9 @@
 						(h.onopen = function () {
 							(t.autoReconnectInterval = 0), (t.times = 1), (t.autoReconnectNumTotal = 0);
 							const r = [];
-								const o = new Date().valueOf();
-								const n = d.lookup('easemob.pb.Provision');
-								let i = n.decode(r);
+							const o = new Date().valueOf();
+							const n = d.lookup('easemob.pb.Provision');
+							let i = n.decode(r);
 							(t.context.jid.clientResource = t.deviceId + '_' + o.toString()),
 								(i.compressType = t.compressType),
 								(i.encryptType = t.encryptType),
@@ -8006,7 +7976,7 @@
 								(i.auth = '$t$' + e.access_token),
 								(i = n.encode(i).finish());
 							const s = d.lookup('easemob.pb.MSync');
-								let a = s.decode(r);
+							let a = s.decode(r);
 							if (
 								((a.version = t.version),
 								(a.guid = t.context.jid),
@@ -8050,7 +8020,7 @@
 									var c = d.lookup('easemob.pb.CommSyncDL');
 									c = c.decode(a.payload);
 									var f = new u.default(c.serverId.low, c.serverId.high, c.serverId.unsigned).toString();
-										var h = new u.default(c.metaId.low, c.metaId.high, c.metaId.unsigned).toString();
+									var h = new u.default(c.metaId.low, c.metaId.high, c.metaId.unsigned).toString();
 									if ((t.isDebug && console.log('下行CommSyncDLMessage：', c), c.metas.length !== 0))
 										t._metapayload(c.metas, c.status, t), t._lastsession(c.nextKey, c.queue, t);
 									else if (c.isLast) {
@@ -8174,15 +8144,15 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(14);
-				const n = r(9);
-				const i = r(0);
-				const s = r(5).EventEmitter;
-				const a = r(109);
+			const n = r(9);
+			const i = r(0);
+			const s = r(5).EventEmitter;
+			const a = r(109);
 			function u(e, t, r) {
 				if (!u.enabled()) throw new Error('Transport created when disabled');
 				s.call(this);
 				const i = this;
-					let c = n.addPath(e, '/websocket');
+				let c = n.addPath(e, '/websocket');
 				(c = c.slice(0, 5) === 'https' ? 'wss' + c.slice(5) : 'ws' + c.slice(4)),
 					(this.url = c),
 					(this.ws = new a(this.url, [], r)),
@@ -8270,8 +8240,8 @@
 			(t.stringify = function (e, t) {
 				t = t || '';
 				let r;
-					let n;
-					const i = [];
+				let n;
+				const i = [];
 				for (n in (typeof t !== 'string' && (t = '?'), e))
 					if (o.call(e, n)) {
 						if (
@@ -8288,7 +8258,7 @@
 				(t.parse = function (e) {
 					for (var t, r = /([^=?&]+)=?([^&]*)/g, o = {}; (t = r.exec(e)); ) {
 						const i = n(t[1]);
-							const s = n(t[2]);
+						const s = n(t[2]);
 						i === null || s === null || i in o || (o[i] = s);
 					}
 					return o;
@@ -8309,11 +8279,11 @@
 			'use strict';
 			(function (t) {
 				const o = r(0);
-					const n = r(18);
-					const i = r(33);
-					const s = r(34);
-					const a = r(24);
-					const u = r(25);
+				const n = r(18);
+				const i = r(33);
+				const s = r(34);
+				const a = r(24);
+				const u = r(25);
 				function c(e) {
 					if (!a.enabled && !s.enabled) throw new Error('Transport created when disabled');
 					n.call(this, e, '/xhr_streaming', i, s);
@@ -8331,7 +8301,7 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(5).EventEmitter;
+			const n = r(5).EventEmitter;
 			function i(e, t) {
 				n.call(this), (this.sendBuffer = []), (this.sender = t), (this.url = e);
 			}
@@ -8341,7 +8311,7 @@
 				}),
 				(i.prototype.sendScheduleWait = function () {
 					let e;
-						const t = this;
+					const t = this;
 					(this.sendStop = function () {
 						(t.sendStop = null), clearTimeout(e);
 					}),
@@ -8372,14 +8342,14 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(5).EventEmitter;
+			const n = r(5).EventEmitter;
 			function i(e, t, r) {
 				n.call(this), (this.Receiver = e), (this.receiveUrl = t), (this.AjaxObject = r), this._scheduleReceiver();
 			}
 			o(i, n),
 				(i.prototype._scheduleReceiver = function () {
 					const e = this;
-						let t = (this.poll = new this.Receiver(this.receiveUrl, this.AjaxObject));
+					let t = (this.poll = new this.Receiver(this.receiveUrl, this.AjaxObject));
 					t.on('message', function (t) {
 						e.emit('message', t);
 					}),
@@ -8398,12 +8368,12 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(5).EventEmitter;
-				const i = r(71);
+			const n = r(5).EventEmitter;
+			const i = r(71);
 			function s(e) {
 				n.call(this);
 				const t = this;
-					const r = (this.es = new i(e));
+				const r = (this.es = new i(e));
 				(r.onmessage = function (e) {
 					e.data, t.emit('message', decodeURI(e.data));
 				}),
@@ -8463,10 +8433,10 @@
 			'use strict';
 			(function (t) {
 				const o = r(0);
-					const n = r(26);
-					const i = r(9);
-					const s = r(5).EventEmitter;
-					const a = r(17);
+				const n = r(26);
+				const i = r(9);
+				const s = r(5).EventEmitter;
+				const a = r(17);
 				function u(e) {
 					s.call(this);
 					const r = this;
@@ -8512,10 +8482,10 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(18);
-				const i = r(69);
-				const s = r(33);
-				const a = r(40);
+			const n = r(18);
+			const i = r(69);
+			const s = r(33);
+			const a = r(40);
 			function u(e) {
 				if (!a.enabled) throw new Error('Transport created when disabled');
 				n.call(this, e, '/xhr', s, a);
@@ -8526,9 +8496,9 @@
 			'use strict';
 			(function (t) {
 				const o = r(0);
-					const n = r(67);
-					const i = r(119);
-					const s = r(120);
+				const n = r(67);
+				const i = r(119);
+				const s = r(120);
 				function a(e) {
 					if (!a.enabled()) throw new Error('Transport created when disabled');
 					n.call(this, e, '/jsonp', s, i);
@@ -8547,11 +8517,11 @@
 			'use strict';
 			(function (t) {
 				const o = r(26);
-					const n = r(17);
-					const i = r(25);
-					const s = r(9);
-					const a = r(0);
-					const u = r(5).EventEmitter;
+				const n = r(17);
+				const i = r(25);
+				const s = r(9);
+				const a = r(0);
+				const u = r(5).EventEmitter;
 				function c(e) {
 					const r = this;
 					u.call(this), o.polluteGlobalNamespace(), (this.id = 'a' + n.string(6));
@@ -8601,8 +8571,8 @@
 					}),
 					(c.prototype._createScript = function (e) {
 						let r;
-							const o = this;
-							const s = (this.script = t.document.createElement('script'));
+						const o = this;
+						const s = (this.script = t.document.createElement('script'));
 						if (
 							((s.id = 'a' + n.string(8)),
 							(s.src = e),
@@ -8646,9 +8616,9 @@
 			'use strict';
 			(function (t) {
 				let o;
-					let n;
-					const i = r(17);
-					const s = r(9);
+				let n;
+				const i = r(17);
+				const s = r(9);
 				e.exports = function (e, r, a) {
 					o ||
 						(((o = t.document.createElement('form')).style.display = 'none'),
@@ -8705,23 +8675,23 @@
 			(function (t) {
 				r(122);
 				let o;
-					const n = r(65);
-					const i = r(0);
-					const s = r(12);
-					const a = r(17);
-					const u = r(123);
-					const c = r(9);
-					const l = r(14);
-					const p = r(124);
-					const f = r(42);
-					const h = r(25);
-					const d = r(125);
-					const y = r(43);
-					const m = r(66);
-					const g = r(76);
-					const v = r(126);
-					const _ = r(127);
-					const b = r(128);
+				const n = r(65);
+				const i = r(0);
+				const s = r(12);
+				const a = r(17);
+				const u = r(123);
+				const c = r(9);
+				const l = r(14);
+				const p = r(124);
+				const f = r(42);
+				const h = r(25);
+				const d = r(125);
+				const y = r(43);
+				const m = r(66);
+				const g = r(76);
+				const v = r(126);
+				const _ = r(127);
+				const b = r(128);
 				function E(e, t, r) {
 					if (!(this instanceof E)) return new E(e, t, r);
 					if (arguments.length < 1)
@@ -8820,8 +8790,8 @@
 							const r = this._rto * e.roundTrips || 5e3;
 							this._transportTimeoutId = setTimeout(this._transportTimeout.bind(this), r);
 							const o = c.addPath(this._transUrl, '/' + this._server + '/' + this._generateSessionId());
-								const n = this._transportOptions[e.transportName];
-								const i = new e(o, this._transUrl, n);
+							const n = this._transportOptions[e.transportName];
+							const i = new e(o, this._transUrl, n);
 							return (
 								i.on('message', this._transportMessage.bind(this)),
 								i.once('close', this._transportClose.bind(this)),
@@ -8837,9 +8807,9 @@
 					}),
 					(E.prototype._transportMessage = function (e) {
 						let t;
-							const r = this;
-							const o = e.slice(0, 1);
-							const n = e.slice(1);
+						const r = this;
+						const o = e.slice(0, 1);
+						const n = e.slice(1);
 						switch (o) {
 							case 'o':
 								return void this._open();
@@ -8929,27 +8899,27 @@
 						  })(e);
 			}
 			let n;
-				const i = Array.prototype;
-				const s = Object.prototype;
-				const a = Function.prototype;
-				const u = String.prototype;
-				const c = i.slice;
-				const l = s.toString;
-				const p = function (e) {
-					return s.toString.call(e) === '[object Function]';
-				};
-				const f = function (e) {
-					return l.call(e) === '[object String]';
-				};
-				const h =
-					Object.defineProperty &&
-					(function () {
-						try {
-							return Object.defineProperty({}, 'x', {}), !0;
-						} catch (e) {
-							return !1;
-						}
-					})();
+			const i = Array.prototype;
+			const s = Object.prototype;
+			const a = Function.prototype;
+			const u = String.prototype;
+			const c = i.slice;
+			const l = s.toString;
+			const p = function (e) {
+				return s.toString.call(e) === '[object Function]';
+			};
+			const f = function (e) {
+				return l.call(e) === '[object String]';
+			};
+			const h =
+				Object.defineProperty &&
+				(function () {
+					try {
+						return Object.defineProperty({}, 'x', {}), !0;
+					} catch (e) {
+						return !1;
+					}
+				})();
 			n = h
 				? function (e, t, r, o) {
 						(!o && t in e) || Object.defineProperty(e, t, { configurable: !0, enumerable: !1, writable: !0, value: r });
@@ -8958,12 +8928,12 @@
 						(!o && t in e) || (e[t] = r);
 				  };
 			const d = function (e, t, r) {
-					for (const o in t) s.hasOwnProperty.call(t, o) && n(e, o, t[o], r);
-				};
-				const y = function (e) {
-					if (e == null) throw new TypeError("can't convert " + e + ' to object');
-					return Object(e);
-				};
+				for (const o in t) s.hasOwnProperty.call(t, o) && n(e, o, t[o], r);
+			};
+			const y = function (e) {
+				if (e == null) throw new TypeError("can't convert " + e + ' to object');
+				return Object(e);
+			};
 			function m(e) {
 				let t = +e;
 				return (
@@ -9004,19 +8974,19 @@
 					}
 				});
 			let v;
-				let _;
-				let b;
-				const E = Object('a');
-				const O = E[0] !== 'a' || !(0 in E);
+			let _;
+			let b;
+			const E = Object('a');
+			const O = E[0] !== 'a' || !(0 in E);
 			d(
 				i,
 				{
 					forEach: function (e) {
 						const t = y(this);
-							const r = O && f(this) ? this.split('') : t;
-							const o = arguments[1];
-							let n = -1;
-							const i = r.length >>> 0;
+						const r = O && f(this) ? this.split('') : t;
+						const o = arguments[1];
+						let n = -1;
+						const i = r.length >>> 0;
 						if (!p(e)) throw new TypeError();
 						for (; ++n < i; ) n in r && e.call(o, r[n], n, t);
 					}
@@ -9043,7 +9013,7 @@
 				{
 					indexOf: function (e) {
 						const t = O && f(this) ? this.split('') : y(this);
-							const r = t.length >>> 0;
+						const r = t.length >>> 0;
 						if (!r) return -1;
 						let o = 0;
 						for (arguments.length > 1 && (o = m(arguments[1])), o = o >= 0 ? o : Math.max(0, r + o); o < r; o++)
@@ -9054,7 +9024,7 @@
 				N
 			);
 			let T;
-				const S = u.split;
+			const S = u.split;
 			'ab'.split(/(?:ab)*/).length !== 2 ||
 			'.'.split(/(.?)(.?)/).length !== 4 ||
 			'tesst'.split(/(s)*/)[1] === 't' ||
@@ -9067,13 +9037,13 @@
 						if (void 0 === e && t === 0) return [];
 						if (l.call(e) !== '[object RegExp]') return S.call(this, e, t);
 						let o;
-							let n;
-							let s;
-							let a;
-							const u = [];
-							const c =
-								(e.ignoreCase ? 'i' : '') + (e.multiline ? 'm' : '') + (e.extended ? 'x' : '') + (e.sticky ? 'y' : '');
-							let p = 0;
+						let n;
+						let s;
+						let a;
+						const u = [];
+						const c =
+							(e.ignoreCase ? 'i' : '') + (e.multiline ? 'm' : '') + (e.extended ? 'x' : '') + (e.sticky ? 'y' : '');
+						let p = 0;
 						for (
 							e = new RegExp(e.source, c + 'g'),
 								r += '',
@@ -9105,7 +9075,7 @@
 						return void 0 === e && t === 0 ? [] : S.call(this, e, t);
 				  });
 			const I = u.substr;
-				const w = ''.substr && '0b'.substr(-1) !== 'b';
+			const w = ''.substr && '0b'.substr(-1) !== 'b';
 			d(
 				u,
 				{
@@ -9119,9 +9089,9 @@
 		function (e, t, r) {
 			'use strict';
 			let o;
-				const n = r(12);
-				const i =
-					/[\x00-\x1f\ud800-\udfff\ufffe\uffff\u0300-\u0333\u033d-\u0346\u034a-\u034c\u0350-\u0352\u0357-\u0358\u035c-\u0362\u0374\u037e\u0387\u0591-\u05af\u05c4\u0610-\u0617\u0653-\u0654\u0657-\u065b\u065d-\u065e\u06df-\u06e2\u06eb-\u06ec\u0730\u0732-\u0733\u0735-\u0736\u073a\u073d\u073f-\u0741\u0743\u0745\u0747\u07eb-\u07f1\u0951\u0958-\u095f\u09dc-\u09dd\u09df\u0a33\u0a36\u0a59-\u0a5b\u0a5e\u0b5c-\u0b5d\u0e38-\u0e39\u0f43\u0f4d\u0f52\u0f57\u0f5c\u0f69\u0f72-\u0f76\u0f78\u0f80-\u0f83\u0f93\u0f9d\u0fa2\u0fa7\u0fac\u0fb9\u1939-\u193a\u1a17\u1b6b\u1cda-\u1cdb\u1dc0-\u1dcf\u1dfc\u1dfe\u1f71\u1f73\u1f75\u1f77\u1f79\u1f7b\u1f7d\u1fbb\u1fbe\u1fc9\u1fcb\u1fd3\u1fdb\u1fe3\u1feb\u1fee-\u1fef\u1ff9\u1ffb\u1ffd\u2000-\u2001\u20d0-\u20d1\u20d4-\u20d7\u20e7-\u20e9\u2126\u212a-\u212b\u2329-\u232a\u2adc\u302b-\u302c\uaab2-\uaab3\uf900-\ufa0d\ufa10\ufa12\ufa15-\ufa1e\ufa20\ufa22\ufa25-\ufa26\ufa2a-\ufa2d\ufa30-\ufa6d\ufa70-\ufad9\ufb1d\ufb1f\ufb2a-\ufb36\ufb38-\ufb3c\ufb3e\ufb40-\ufb41\ufb43-\ufb44\ufb46-\ufb4e\ufff0-\uffff]/g;
+			const n = r(12);
+			const i =
+				/[\x00-\x1f\ud800-\udfff\ufffe\uffff\u0300-\u0333\u033d-\u0346\u034a-\u034c\u0350-\u0352\u0357-\u0358\u035c-\u0362\u0374\u037e\u0387\u0591-\u05af\u05c4\u0610-\u0617\u0653-\u0654\u0657-\u065b\u065d-\u065e\u06df-\u06e2\u06eb-\u06ec\u0730\u0732-\u0733\u0735-\u0736\u073a\u073d\u073f-\u0741\u0743\u0745\u0747\u07eb-\u07f1\u0951\u0958-\u095f\u09dc-\u09dd\u09df\u0a33\u0a36\u0a59-\u0a5b\u0a5e\u0b5c-\u0b5d\u0e38-\u0e39\u0f43\u0f4d\u0f52\u0f57\u0f5c\u0f69\u0f72-\u0f76\u0f78\u0f80-\u0f83\u0f93\u0f9d\u0fa2\u0fa7\u0fac\u0fb9\u1939-\u193a\u1a17\u1b6b\u1cda-\u1cdb\u1dc0-\u1dcf\u1dfc\u1dfe\u1f71\u1f73\u1f75\u1f77\u1f79\u1f7b\u1f7d\u1fbb\u1fbe\u1fc9\u1fcb\u1fd3\u1fdb\u1fe3\u1feb\u1fee-\u1fef\u1ff9\u1ffb\u1ffd\u2000-\u2001\u20d0-\u20d1\u20d4-\u20d7\u20e7-\u20e9\u2126\u212a-\u212b\u2329-\u232a\u2adc\u302b-\u302c\uaab2-\uaab3\uf900-\ufa0d\ufa10\ufa12\ufa15-\ufa1e\ufa20\ufa22\ufa25-\ufa26\ufa2a-\ufa2d\ufa30-\ufa6d\ufa70-\ufad9\ufb1d\ufb1f\ufb2a-\ufb36\ufb38-\ufb3c\ufb3e\ufb40-\ufb41\ufb43-\ufb44\ufb46-\ufb4e\ufff0-\uffff]/g;
 			e.exports = {
 				quote: function (e) {
 					const t = n.stringify(e);
@@ -9131,8 +9101,8 @@
 							? (o ||
 									(o = (function (e) {
 										let t;
-											const r = {};
-											const o = [];
+										const r = {};
+										const o = [];
 										for (t = 0; t < 65536; t++) o.push(String.fromCharCode(t));
 										return (
 											(e.lastIndex = 0),
@@ -9197,7 +9167,7 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(43);
+			const n = r(43);
 			function i() {
 				n.call(this), this.initEvent('close', !1, !1), (this.wasClean = !1), (this.code = 0), (this.reason = '');
 			}
@@ -9206,7 +9176,7 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(0);
-				const n = r(43);
+			const n = r(43);
 			function i(e) {
 				n.call(this), this.initEvent('message', !1, !1), (this.data = e);
 			}
@@ -9215,14 +9185,14 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(5).EventEmitter;
-				const n = r(0);
-				const i = r(9);
-				const s = r(40);
-				const a = r(34);
-				const u = r(24);
-				const c = r(129);
-				const l = r(130);
-				const p = r(78);
+			const n = r(0);
+			const i = r(9);
+			const s = r(40);
+			const a = r(34);
+			const u = r(24);
+			const c = r(129);
+			const l = r(130);
+			const p = r(78);
 			function f(e, t) {
 				const r = this;
 				o.call(this),
@@ -9244,7 +9214,7 @@
 				}),
 				(f.prototype.doXhr = function (e, t) {
 					const r = this;
-						const o = i.addPath(e, '/info');
+					const o = i.addPath(e, '/info');
 					(this.xo = f._getReceiver(e, o, t)),
 						(this.timeoutRef = setTimeout(function () {
 							r._cleanup(!1), r.emit('finish');
@@ -9283,11 +9253,11 @@
 			'use strict';
 			(function (t) {
 				const o = r(5).EventEmitter;
-					const n = r(0);
-					const i = r(12);
-					const s = r(14);
-					const a = r(72);
-					const u = r(77);
+				const n = r(0);
+				const i = r(12);
+				const s = r(14);
+				const a = r(72);
+				const u = r(77);
 				function c(e, r) {
 					const n = this;
 					o.call(this);
@@ -9302,7 +9272,7 @@
 									return n.emit('finish'), void n.close();
 								}
 								const r = t[0];
-									const o = t[1];
+								const o = t[1];
 								n.emit('finish', r, o);
 							}
 							n.close();
@@ -9326,15 +9296,15 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(9);
-				const n = r(14);
-				const i = r(12);
-				const s = r(132);
-				const a = r(77);
-				const u = r(26);
-				const c = r(76);
+			const n = r(14);
+			const i = r(12);
+			const s = r(132);
+			const a = r(77);
+			const u = r(26);
+			const c = r(76);
 			e.exports = function (e, t) {
 				let r;
-					const l = {};
+				const l = {};
 				t.forEach(function (e) {
 					e.facadeTransport && (l[e.facadeTransport.transportName] = e.facadeTransport);
 				}),
@@ -9361,9 +9331,9 @@
 												break;
 											}
 											var f = p[0];
-												var h = p[1];
-												var d = p[2];
-												var y = p[3];
+											var h = p[1];
+											var d = p[2];
+											var y = p[3];
 											if (f !== e.version)
 												throw new Error(
 													'Incompatible SockJS! Main site uses: "' + f + '", the iframe: "' + e.version + '".'
@@ -9395,7 +9365,7 @@
 		function (e, t, r) {
 			'use strict';
 			const o = r(12);
-				const n = r(26);
+			const n = r(26);
 			function i(e) {
 				(this._transport = e),
 					e.on('message', this._transportMessage.bind(this)),
@@ -9569,8 +9539,8 @@
 					typeof Float32Array !== 'undefined'
 						? (function () {
 								const t = new Float32Array([-0]);
-									const r = new Uint8Array(t.buffer);
-									const o = r[3] === 128;
+								const r = new Uint8Array(t.buffer);
+								const o = r[3] === 128;
 								function n(e, o, n) {
 									(t[0] = e), (o[n] = r[0]), (o[n + 1] = r[1]), (o[n + 2] = r[2]), (o[n + 3] = r[3]);
 								}
@@ -9606,9 +9576,9 @@
 								}
 								function r(e, t, r) {
 									const o = e(t, r);
-										const n = 2 * (o >> 31) + 1;
-										const i = (o >>> 23) & 255;
-										const s = 8388607 & o;
+									const n = 2 * (o >> 31) + 1;
+									const i = (o >>> 23) & 255;
+									const s = 8388607 & o;
 									return i === 255
 										? s
 											? NaN
@@ -9625,8 +9595,8 @@
 					typeof Float64Array !== 'undefined'
 						? (function () {
 								const t = new Float64Array([-0]);
-									const r = new Uint8Array(t.buffer);
-									const o = r[7] === 128;
+								const r = new Uint8Array(t.buffer);
+								const o = r[7] === 128;
 								function n(e, o, n) {
 									(t[0] = e),
 										(o[n] = r[0]),
@@ -9700,10 +9670,10 @@
 								}
 								function r(e, t, r, o, n) {
 									const i = e(o, n + t);
-										const s = e(o, n + r);
-										const a = 2 * (s >> 31) + 1;
-										const u = (s >>> 20) & 2047;
-										const c = 4294967296 * (1048575 & s) + i;
+									const s = e(o, n + r);
+									const a = 2 * (s >> 31) + 1;
+									const u = (s >>> 20) & 2047;
+									const c = 4294967296 * (1048575 & s) + i;
 									return u === 2047
 										? c
 											? NaN
@@ -9786,9 +9756,9 @@
 			'use strict';
 			e.exports = function (e, t, r) {
 				const o = r || 8192;
-					const n = o >>> 1;
-					let i = null;
-					let s = o;
+				const n = o >>> 1;
+				let i = null;
+				let s = o;
 				return function (r) {
 					if (r < 1 || r > n) return e(r);
 					s + r > o && ((i = e(o)), (s = 0));
@@ -9821,7 +9791,7 @@
 				const t = e < 0;
 				t && (e = -e);
 				let r = e >>> 0;
-					let o = ((e - r) / 4294967296) >>> 0;
+				let o = ((e - r) / 4294967296) >>> 0;
 				return (
 					t && ((o = ~o >>> 0), (r = ~r >>> 0), ++r > 4294967295 && ((r = 0), ++o > 4294967295 && (o = 0))), new n(r, o)
 				);
@@ -9837,7 +9807,7 @@
 				(n.prototype.toNumber = function (e) {
 					if (!e && this.hi >>> 31) {
 						const t = (1 + ~this.lo) >>> 0;
-							let r = ~this.hi >>> 0;
+						let r = ~this.hi >>> 0;
 						return t || (r = (r + 1) >>> 0), -(t + 4294967296 * r);
 					}
 					return this.lo + 4294967296 * this.hi;
@@ -9882,8 +9852,8 @@
 				}),
 				(n.prototype.length = function () {
 					const e = this.lo;
-						const t = ((this.lo >>> 28) | (this.hi << 4)) >>> 0;
-						const r = this.hi >>> 24;
+					const t = ((this.lo >>> 28) | (this.hi << 4)) >>> 0;
+					const r = this.hi >>> 24;
 					return r === 0
 						? t === 0
 							? e < 16384
@@ -9911,7 +9881,7 @@
 			const o = r(44);
 			(s.prototype = Object.create(o.prototype)).constructor = s;
 			const n = r(13);
-				const i = n.Buffer;
+			const i = n.Buffer;
 			function s() {
 				o.call(this);
 			}
@@ -10054,7 +10024,7 @@
 			'use strict';
 			e.exports = i;
 			const o = r(79);
-				const n = r(80)('fs');
+			const n = r(80)('fs');
 			function i(e, t, r) {
 				return (
 					typeof t === 'function' ? ((r = t), (t = {})) : t || (t = {}),
@@ -10097,26 +10067,26 @@
 		function (e, t, r) {
 			'use strict';
 			const o = t;
-				const n = (o.isAbsolute = function (e) {
-					return /^(?:\/|\w+:)/.test(e);
-				});
-				const i = (o.normalize = function (e) {
-					const t = (e = e.replace(/\\/g, '/').replace(/\/{2,}/g, '/')).split('/');
-						const r = n(e);
-						let o = '';
-					r && (o = t.shift() + '/');
-					for (let i = 0; i < t.length; )
-						t[i] === '..'
-							? i > 0 && t[i - 1] !== '..'
-								? t.splice(--i, 2)
-								: r
-								? t.splice(i, 1)
-								: ++i
-							: t[i] === '.'
+			const n = (o.isAbsolute = function (e) {
+				return /^(?:\/|\w+:)/.test(e);
+			});
+			const i = (o.normalize = function (e) {
+				const t = (e = e.replace(/\\/g, '/').replace(/\/{2,}/g, '/')).split('/');
+				const r = n(e);
+				let o = '';
+				r && (o = t.shift() + '/');
+				for (let i = 0; i < t.length; )
+					t[i] === '..'
+						? i > 0 && t[i - 1] !== '..'
+							? t.splice(--i, 2)
+							: r
 							? t.splice(i, 1)
-							: ++i;
-					return o + t.join('/');
-				});
+							: ++i
+						: t[i] === '.'
+						? t.splice(i, 1)
+						: ++i;
+				return o + t.join('/');
+			});
 			o.resolve = function (e, t, r) {
 				return (
 					r || (t = i(t)),
@@ -10128,47 +10098,47 @@
 			'use strict';
 			(e.exports = T), (T.filename = null), (T.defaults = { keepCase: !1 });
 			const o = r(88);
-				const n = r(51);
-				const i = r(46);
-				const s = r(16);
-				const a = r(47);
-				const u = r(36);
-				const c = r(11);
-				const l = r(48);
-				const p = r(49);
-				const f = r(20);
-				const h = r(4);
-				const d = /^[1-9][0-9]*$/;
-				const y = /^-?[1-9][0-9]*$/;
-				const m = /^0[x][0-9a-fA-F]+$/;
-				const g = /^-?0[x][0-9a-fA-F]+$/;
-				const v = /^0[0-7]+$/;
-				const _ = /^-?0[0-7]+$/;
-				const b = /^(?![eE])[0-9]*(?:\.[0-9]*)?(?:[eE][+-]?[0-9]+)?$/;
-				const E = /^[a-zA-Z_][a-zA-Z_0-9]*$/;
-				const O = /^(?:\.?[a-zA-Z_][a-zA-Z_0-9]*)(?:\.[a-zA-Z_][a-zA-Z_0-9]*)*$/;
-				const N = /^(?:\.[a-zA-Z_][a-zA-Z_0-9]*)+$/;
+			const n = r(51);
+			const i = r(46);
+			const s = r(16);
+			const a = r(47);
+			const u = r(36);
+			const c = r(11);
+			const l = r(48);
+			const p = r(49);
+			const f = r(20);
+			const h = r(4);
+			const d = /^[1-9][0-9]*$/;
+			const y = /^-?[1-9][0-9]*$/;
+			const m = /^0[x][0-9a-fA-F]+$/;
+			const g = /^-?0[x][0-9a-fA-F]+$/;
+			const v = /^0[0-7]+$/;
+			const _ = /^-?0[0-7]+$/;
+			const b = /^(?![eE])[0-9]*(?:\.[0-9]*)?(?:[eE][+-]?[0-9]+)?$/;
+			const E = /^[a-zA-Z_][a-zA-Z_0-9]*$/;
+			const O = /^(?:\.?[a-zA-Z_][a-zA-Z_0-9]*)(?:\.[a-zA-Z_][a-zA-Z_0-9]*)*$/;
+			const N = /^(?:\.[a-zA-Z_][a-zA-Z_0-9]*)+$/;
 			function T(e, t, r) {
 				t instanceof n || ((r = t), (t = new n())), r || (r = T.defaults);
 				let S;
-					let I;
-					let w;
-					let C;
-					let R;
-					const x = o(e, r.alternateCommentMode || !1);
-					const A = x.next;
-					const j = x.push;
-					const k = x.peek;
-					const M = x.skip;
-					const U = x.cmnt;
-					let B = !0;
-					let L = !1;
-					let D = t;
-					const P = r.keepCase
-						? function (e) {
-								return e;
-						  }
-						: h.camelCase;
+				let I;
+				let w;
+				let C;
+				let R;
+				const x = o(e, r.alternateCommentMode || !1);
+				const A = x.next;
+				const j = x.push;
+				const k = x.peek;
+				const M = x.skip;
+				const U = x.cmnt;
+				let B = !0;
+				let L = !1;
+				let D = t;
+				const P = r.keepCase
+					? function (e) {
+							return e;
+					  }
+					: h.camelCase;
 				function F(e, t, r) {
 					const o = T.filename;
 					return (
@@ -10178,7 +10148,7 @@
 				}
 				function W() {
 					let e;
-						const t = [];
+					const t = [];
 					do {
 						if ((e = A()) !== '"' && e !== "'") throw F(e);
 						t.push(A()), M(e), (e = k());
@@ -10255,7 +10225,7 @@
 				}
 				function H() {
 					let e;
-						let t = k();
+					let t = k();
 					switch (t) {
 						case 'weak':
 							(e = w || (w = [])), A();
@@ -10357,7 +10327,7 @@
 													if (!E.test(t)) throw F(t, 'name');
 													M('=');
 													const r = z(A(), !0);
-														const o = {};
+													const o = {};
 													$(
 														o,
 														function (e) {
@@ -10388,10 +10358,10 @@
 												const r = t;
 												if (!E.test((t = A()))) throw F(t, 'name');
 												let o;
-													let n;
-													let i;
-													let s;
-													const a = t;
+												let n;
+												let i;
+												let s;
+												const a = t;
 												M('('), M('stream', !0) && (n = !0);
 												if (!O.test((t = A()))) throw F(t);
 												(o = t), M(')'), M('returns'), M('('), M('stream', !0) && (s = !0);
@@ -10468,7 +10438,7 @@
 							r === o && (r = h.ucFirst(r));
 							M('=');
 							const n = z(A());
-								const a = new i(r);
+							const a = new i(r);
 							a.group = !0;
 							const u = new s(o, n, r, t);
 							(u.filename = T.filename),
@@ -10548,7 +10518,7 @@
 			'use strict';
 			e.exports = i;
 			let o;
-				const n = /\/|\./;
+			const n = /\/|\./;
 			function i(e, t) {
 				n.test(e) ||
 					((e = 'google/protobuf/' + e + '.proto'),
@@ -10600,72 +10570,72 @@
 			const o = r(1);
 			Object.defineProperty(t, '__esModule', { value: !0 }), (t.default = void 0);
 			let n;
-				let i;
-				let s;
-				let a;
-				const u = o(r(6));
-				const c = o(r(7));
-				const l = function () {};
-				const p = (0, c.default)();
-				const f = function (e) {
-					e = e || !0;
-					const t =
-						(function () {
-							try {
-								return new window.XMLHttpRequest();
-							} catch (e) {
-								return !1;
-							}
-						})() ||
-						(function () {
-							try {
-								return new window.ActiveXObject('Microsoft.XMLHTTP');
-							} catch (e) {
-								return !1;
-							}
-						})();
-					if ('withCredentials' in t) return t;
-					if (!e) return t;
-					if (void 0 === window.XDomainRequest) return t;
-					const r = new XDomainRequest();
-					return (
-						(r.readyState = 0),
-						(r.status = 100),
-						(r.onreadystatechange = l),
-						(r.onload = function () {
-							(r.readyState = 4), (r.status = 200);
-							const e = new ActiveXObject('Microsoft.XMLDOM');
-							(e.async = 'false'),
-								e.loadXML(r.responseText),
-								(r.responseXML = e),
-								(r.response = r.responseText),
-								r.onreadystatechange();
-						}),
-						(r.ontimeout = r.onerror =
-							function () {
-								(r.readyState = 4), (r.status = 500), r.onreadystatechange();
-							}),
-						r
-					);
-				};
-				const h = (function () {
-					if ('ActiveXObject' in window)
+			let i;
+			let s;
+			let a;
+			const u = o(r(6));
+			const c = o(r(7));
+			const l = function () {};
+			const p = (0, c.default)();
+			const f = function (e) {
+				e = e || !0;
+				const t =
+					(function () {
 						try {
-							return new ActiveXObject('ShockwaveFlash.ShockwaveFlash');
+							return new window.XMLHttpRequest();
 						} catch (e) {
-							return 0;
+							return !1;
 						}
-					else if (navigator.plugins && navigator.plugins.length > 0) return navigator.plugins['Shockwave Flash'];
-					return 0;
-				})();
-				const d = f();
-				const y = typeof FormData !== 'undefined';
-				const m = typeof Blob !== 'undefined';
-				const g = d.setRequestHeader || !1;
-				const v = d.overrideMimeType || !1;
-				const _ = g && y;
-				const b = _ || h;
-				const E = g && (m || v);
+					})() ||
+					(function () {
+						try {
+							return new window.ActiveXObject('Microsoft.XMLHTTP');
+						} catch (e) {
+							return !1;
+						}
+					})();
+				if ('withCredentials' in t) return t;
+				if (!e) return t;
+				if (void 0 === window.XDomainRequest) return t;
+				const r = new XDomainRequest();
+				return (
+					(r.readyState = 0),
+					(r.status = 100),
+					(r.onreadystatechange = l),
+					(r.onload = function () {
+						(r.readyState = 4), (r.status = 200);
+						const e = new ActiveXObject('Microsoft.XMLDOM');
+						(e.async = 'false'),
+							e.loadXML(r.responseText),
+							(r.responseXML = e),
+							(r.response = r.responseText),
+							r.onreadystatechange();
+					}),
+					(r.ontimeout = r.onerror =
+						function () {
+							(r.readyState = 4), (r.status = 500), r.onreadystatechange();
+						}),
+					r
+				);
+			};
+			const h = (function () {
+				if ('ActiveXObject' in window)
+					try {
+						return new ActiveXObject('ShockwaveFlash.ShockwaveFlash');
+					} catch (e) {
+						return 0;
+					}
+				else if (navigator.plugins && navigator.plugins.length > 0) return navigator.plugins['Shockwave Flash'];
+				return 0;
+			})();
+			const d = f();
+			const y = typeof FormData !== 'undefined';
+			const m = typeof Blob !== 'undefined';
+			const g = d.setRequestHeader || !1;
+			const v = d.overrideMimeType || !1;
+			const _ = g && y;
+			const b = _ || h;
+			const E = g && (m || v);
 			Object.keys ||
 				(Object.keys =
 					((n = Object.prototype.hasOwnProperty),
@@ -10683,195 +10653,221 @@
 						if ((0, u.default)(e) !== 'object' && (typeof e !== 'function' || e === null))
 							throw new TypeError('Object.keys called on non-object');
 						let t;
-							let r;
-							const o = [];
+						let r;
+						const o = [];
 						for (t in e) n.call(e, t) && o.push(t);
 						if (i) for (r = 0; r < a; r++) n.call(e, s[r]) && o.push(s[r]);
 						return o;
 					}));
 			let O;
-				let N;
-				var T = {
-					hasFormData: y,
-					hasBlob: m,
-					emptyfn: l,
-					isCanSetRequestHeader: g,
-					hasOverrideMimeType: v,
-					isCanUploadFileAsync: _,
-					isCanUploadFile: b,
-					isCanDownLoadFile: E,
-					isSupportWss: (function () {
-						const e = [/MQQBrowser[\/]5([.]\d+)?\sTBS/];
-						if (!window.WebSocket) return !1;
-						for (let t = window.navigator.userAgent, r = 0, o = e.length; r < o; r++) if (e[r].test(t)) return !1;
-						return !0;
-					})(),
-					getIEVersion:
-						((N = navigator.userAgent),
-						(O = N.match(/MSIE (\d+)/i)) && O[1]
-							? +O[1]
-							: ((O = N.match(/Trident\/(\d+)/i)) && O[1] && { 4: 8, 5: 9, 6: 10, 7: 11 }[O[1]]) || null),
-					stringify: function (e) {
-						if (typeof JSON !== 'undefined' && JSON.stringify) return JSON.stringify(e);
-						let t = '';
-							const r = [];
-						return (function e(o) {
-							let n = !1;
-							for (const i in (Object.prototype.toString.call(o) === '[object Array]'
-								? (r.push(']', '['), (n = !0))
-								: Object.prototype.toString.call(o) === '[object Object]' && r.push('}', '{'),
-							o))
-								Object.prototype.toString.call(o[i]) === '[object Null]'
-									? (o[i] = 'null')
-									: Object.prototype.toString.call(o[i]) === '[object Undefined]' && (o[i] = 'undefined'),
-									o[i] && (0, u.default)(o[i]) === 'object'
-										? (t += ',' + (n ? '' : '"' + i + '":' + (n ? '"' : '')) + e(o[i]))
-										: (t += ',"' + (n ? '' : i + '":"') + o[i] + '"');
-							return t != '' && (t = t.slice(1)), r.pop() + t + r.pop();
-						})(e);
-					},
-					login: function (e) {
-						const t = (e = e || {}).success || l;
-							const r = e.error || l;
-							const o = (e.appKey || '').split('#');
-						if (o.length !== 2) return r({ type: p.WEBIM_CONNCTION_APPKEY_NOT_ASSIGN_ERROR }), !1;
-						const n = o[0];
-							const i = o[1];
-							var s = s || e.https;
-							const a = e.user || '';
-							const u = e.pwd || '';
-							const c = e.apiUrl;
-							const f = { grant_type: 'password', username: a, password: u, timestamp: +new Date() };
-						e = { url: c + '/' + n + '/' + i + '/token', dataType: 'json', data: T.stringify(f), success: t, error: r };
-						return T.ajax(e);
-					},
-					getFileUrl: function (e) {
-						const t = { url: '', filename: '', filetype: '', data: '' };
-							const r = typeof e === 'string' ? document.getElementById(e) : e;
-						if (!T.isCanUploadFileAsync || !r) return t;
-						try {
-							if (window.URL.createObjectURL) {
-								const o = r.files;
-								if (o.length > 0) {
-									var n = o.item(0);
-									(t.data = n), (t.url = window.URL.createObjectURL(n)), (t.filename = n.name || '');
+			let N;
+			var T = {
+				hasFormData: y,
+				hasBlob: m,
+				emptyfn: l,
+				isCanSetRequestHeader: g,
+				hasOverrideMimeType: v,
+				isCanUploadFileAsync: _,
+				isCanUploadFile: b,
+				isCanDownLoadFile: E,
+				isSupportWss: (function () {
+					const e = [/MQQBrowser[\/]5([.]\d+)?\sTBS/];
+					if (!window.WebSocket) return !1;
+					for (let t = window.navigator.userAgent, r = 0, o = e.length; r < o; r++) if (e[r].test(t)) return !1;
+					return !0;
+				})(),
+				getIEVersion:
+					((N = navigator.userAgent),
+					(O = N.match(/MSIE (\d+)/i)) && O[1]
+						? +O[1]
+						: ((O = N.match(/Trident\/(\d+)/i)) && O[1] && { 4: 8, 5: 9, 6: 10, 7: 11 }[O[1]]) || null),
+				stringify: function (e) {
+					if (typeof JSON !== 'undefined' && JSON.stringify) return JSON.stringify(e);
+					let t = '';
+					const r = [];
+					return (function e(o) {
+						let n = !1;
+						for (const i in (Object.prototype.toString.call(o) === '[object Array]'
+							? (r.push(']', '['), (n = !0))
+							: Object.prototype.toString.call(o) === '[object Object]' && r.push('}', '{'),
+						o))
+							Object.prototype.toString.call(o[i]) === '[object Null]'
+								? (o[i] = 'null')
+								: Object.prototype.toString.call(o[i]) === '[object Undefined]' && (o[i] = 'undefined'),
+								o[i] && (0, u.default)(o[i]) === 'object'
+									? (t += ',' + (n ? '' : '"' + i + '":' + (n ? '"' : '')) + e(o[i]))
+									: (t += ',"' + (n ? '' : i + '":"') + o[i] + '"');
+						return t != '' && (t = t.slice(1)), r.pop() + t + r.pop();
+					})(e);
+				},
+				login: function (e) {
+					const t = (e = e || {}).success || l;
+					const r = e.error || l;
+					const o = (e.appKey || '').split('#');
+					if (o.length !== 2) return r({ type: p.WEBIM_CONNCTION_APPKEY_NOT_ASSIGN_ERROR }), !1;
+					const n = o[0];
+					const i = o[1];
+					var s = s || e.https;
+					const a = e.user || '';
+					const u = e.pwd || '';
+					const c = e.apiUrl;
+					const f = { grant_type: 'password', username: a, password: u, timestamp: +new Date() };
+					e = { url: c + '/' + n + '/' + i + '/token', dataType: 'json', data: T.stringify(f), success: t, error: r };
+					return T.ajax(e);
+				},
+				getFileUrl: function (e) {
+					const t = { url: '', filename: '', filetype: '', data: '' };
+					const r = typeof e === 'string' ? document.getElementById(e) : e;
+					if (!T.isCanUploadFileAsync || !r) return t;
+					try {
+						if (window.URL.createObjectURL) {
+							const o = r.files;
+							if (o.length > 0) {
+								var n = o.item(0);
+								(t.data = n), (t.url = window.URL.createObjectURL(n)), (t.filename = n.name || '');
+							}
+						} else {
+							n = document.getElementById(e).value;
+							t.url = n;
+							const i = n.lastIndexOf('/');
+							const s = n.lastIndexOf('\\');
+							const a = Math.max(i, s);
+							t.filename = a < 0 ? n : n.substring(a + 1);
+						}
+						const u = t.filename.lastIndexOf('.');
+						return u != -1 && (t.filetype = t.filename.substring(u + 1).toLowerCase()), t;
+					} catch (e) {
+						throw e;
+					}
+				},
+				getFileSize: function (e) {
+					let t = this.getFileLength(e);
+					if (t > 1e7) return !1;
+					const r = Math.round(t / 1e3);
+					if (r < 1e3) t = r + ' KB';
+					else if (r >= 1e3) {
+						const o = r / 1e3;
+						if (o < 1e3) t = o.toFixed(1) + ' MB';
+						else t = (o / 1e3).toFixed(1) + ' GB';
+					}
+					return t;
+				},
+				getFileLength: function (e) {
+					let t = 0;
+					if (e)
+						if (e.files) e.files.length > 0 && (t = e.files[0].size);
+						else if (e.select && 'ActiveXObject' in window) {
+							e.select(), (t = (e = new ActiveXObject('Scripting.FileSystemObject').GetFile(e.value)).Size);
+						}
+					return t;
+				},
+				hasFlash: h,
+				trim: function (e) {
+					return (e = typeof e === 'string' ? e : '').trim ? e.trim() : e.replace(/^\s|\s$/g, '');
+				},
+				parseEmoji: function (e) {
+					if (void 0 === WebIM.Emoji || void 0 === WebIM.Emoji.map) return e;
+					const t = WebIM.Emoji;
+					for (const r in t.map)
+						if (t.map.hasOwnProperty(r))
+							for (; e.indexOf(r) > -1; ) e = e.replace(r, '<img class="emoji" src="' + t.path + t.map[r] + '" />');
+					return e;
+				},
+				parseLink: function (e) {
+					return (e = e.replace(
+						/(https?\:\/\/|www\.)([a-zA-Z0-9-]+(\.[a-zA-Z0-9]+)+)(\:[0-9]{2,4})?\/?((\.[:_0-9a-zA-Z-]+)|[:_0-9a-zA-Z-]*\/?)*\??[:_#@*&%0-9a-zA-Z-/=]*/gm,
+						function (e) {
+							return "<a href='" + (/^https?/gm.test(e) ? e : '//' + e) + "' target='_blank'>" + e + '</a>';
+						}
+					));
+				},
+				parseJSON: function (e) {
+					if (window.JSON && window.JSON.parse) return window.JSON.parse(e + '');
+					let t;
+					let r = null;
+					const o = T.trim(e + '');
+					return o &&
+						!T.trim(
+							o.replace(
+								/(,)|(\[|{)|(}|])|"(?:[^"\\\r\n]|\\["\\\/bfnrt]|\\u[\da-fA-F]{4})*"\s*:?|true|false|null|-?(?!0\d)\d+(?:\.\d+|)(?:[eE][+-]?\d+|)/g,
+								function (e, o, n, i) {
+									return t && o && (r = 0), r === 0 ? e : ((t = n || o), (r += !i - !n), '');
 								}
-							} else {
-								n = document.getElementById(e).value;
-								t.url = n;
-								const i = n.lastIndexOf('/');
-									const s = n.lastIndexOf('\\');
-									const a = Math.max(i, s);
-								t.filename = a < 0 ? n : n.substring(a + 1);
-							}
-							const u = t.filename.lastIndexOf('.');
-							return u != -1 && (t.filetype = t.filename.substring(u + 1).toLowerCase()), t;
-						} catch (e) {
-							throw e;
-						}
-					},
-					getFileSize: function (e) {
-						let t = this.getFileLength(e);
-						if (t > 1e7) return !1;
-						const r = Math.round(t / 1e3);
-						if (r < 1e3) t = r + ' KB';
-						else if (r >= 1e3) {
-							const o = r / 1e3;
-							if (o < 1e3) t = o.toFixed(1) + ' MB';
-							else t = (o / 1e3).toFixed(1) + ' GB';
-						}
-						return t;
-					},
-					getFileLength: function (e) {
-						let t = 0;
-						if (e)
-							if (e.files) e.files.length > 0 && (t = e.files[0].size);
-							else if (e.select && 'ActiveXObject' in window) {
-								e.select(), (t = (e = new ActiveXObject('Scripting.FileSystemObject').GetFile(e.value)).Size);
-							}
-						return t;
-					},
-					hasFlash: h,
-					trim: function (e) {
-						return (e = typeof e === 'string' ? e : '').trim ? e.trim() : e.replace(/^\s|\s$/g, '');
-					},
-					parseEmoji: function (e) {
-						if (void 0 === WebIM.Emoji || void 0 === WebIM.Emoji.map) return e;
-						const t = WebIM.Emoji;
-						for (const r in t.map)
-							if (t.map.hasOwnProperty(r))
-								for (; e.indexOf(r) > -1; ) e = e.replace(r, '<img class="emoji" src="' + t.path + t.map[r] + '" />');
-						return e;
-					},
-					parseLink: function (e) {
-						return (e = e.replace(
-							/(https?\:\/\/|www\.)([a-zA-Z0-9-]+(\.[a-zA-Z0-9]+)+)(\:[0-9]{2,4})?\/?((\.[:_0-9a-zA-Z-]+)|[:_0-9a-zA-Z-]*\/?)*\??[:_#@*&%0-9a-zA-Z-/=]*/gm,
-							function (e) {
-								return "<a href='" + (/^https?/gm.test(e) ? e : '//' + e) + "' target='_blank'>" + e + '</a>';
-							}
-						));
-					},
-					parseJSON: function (e) {
-						if (window.JSON && window.JSON.parse) return window.JSON.parse(e + '');
-						let t;
-							let r = null;
-							const o = T.trim(e + '');
-						return o &&
-							!T.trim(
-								o.replace(
-									/(,)|(\[|{)|(}|])|"(?:[^"\\\r\n]|\\["\\\/bfnrt]|\\u[\da-fA-F]{4})*"\s*:?|true|false|null|-?(?!0\d)\d+(?:\.\d+|)(?:[eE][+-]?\d+|)/g,
-									function (e, o, n, i) {
-										return t && o && (r = 0), r === 0 ? e : ((t = n || o), (r += !i - !n), '');
-									}
-								)
 							)
-							? Function('return ' + o)()
-							: Function('Invalid JSON: ' + e)();
-					},
-					parseUploadResponse: function (e) {
-						return e.indexOf('callback') > -1 ? e.slice(9, -1) : e;
-					},
-					parseDownloadResponse: function (e) {
-						return (e && e.type && e.type === 'application/json') ||
-							Object.prototype.toString.call(e).indexOf('Blob') < 0
-							? this.url + '?token='
-							: window.URL.createObjectURL(e);
-					},
-					uploadFile: function (e) {
-						((e = e || {}).onFileUploadProgress = e.onFileUploadProgress || l),
-							(e.onFileUploadComplete = e.onFileUploadComplete || l),
-							(e.onFileUploadError = e.onFileUploadError || l),
-							(e.onFileUploadCanceled = e.onFileUploadCanceled || l);
-						const t = e.accessToken || this.context.accessToken;
-						if (t) {
-							let r;
-								let o;
-								let n;
-								const i = e.appKey || this.context.appKey || '';
-							if ((i && ((r = (n = i.split('#'))[0]), (o = n[1])), r || o)) {
-								let s = e.apiUrl;
-								this.isHttpDNS && (s = this.apiUrl);
-								const a = e.uploadUrl || s + '/' + r + '/' + o + '/chatfiles';
-								if (T.isCanUploadFileAsync)
-									if ((e.file.data ? e.file.data.size : void 0) <= 0)
-										e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, id: e.id });
-									else {
-										const u = T.xmlrequest();
-										u.upload && u.upload.addEventListener('progress', e.onFileUploadProgress, !1),
-											u.addEventListener
-												? (u.addEventListener('abort', e.onFileUploadCanceled, !1),
-												  u.addEventListener(
-														'load',
-														function (t) {
+						)
+						? Function('return ' + o)()
+						: Function('Invalid JSON: ' + e)();
+				},
+				parseUploadResponse: function (e) {
+					return e.indexOf('callback') > -1 ? e.slice(9, -1) : e;
+				},
+				parseDownloadResponse: function (e) {
+					return (e && e.type && e.type === 'application/json') || Object.prototype.toString.call(e).indexOf('Blob') < 0
+						? this.url + '?token='
+						: window.URL.createObjectURL(e);
+				},
+				uploadFile: function (e) {
+					((e = e || {}).onFileUploadProgress = e.onFileUploadProgress || l),
+						(e.onFileUploadComplete = e.onFileUploadComplete || l),
+						(e.onFileUploadError = e.onFileUploadError || l),
+						(e.onFileUploadCanceled = e.onFileUploadCanceled || l);
+					const t = e.accessToken || this.context.accessToken;
+					if (t) {
+						let r;
+						let o;
+						let n;
+						const i = e.appKey || this.context.appKey || '';
+						if ((i && ((r = (n = i.split('#'))[0]), (o = n[1])), r || o)) {
+							let s = e.apiUrl;
+							this.isHttpDNS && (s = this.apiUrl);
+							const a = e.uploadUrl || s + '/' + r + '/' + o + '/chatfiles';
+							if (T.isCanUploadFileAsync)
+								if ((e.file.data ? e.file.data.size : void 0) <= 0)
+									e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, id: e.id });
+								else {
+									const u = T.xmlrequest();
+									u.upload && u.upload.addEventListener('progress', e.onFileUploadProgress, !1),
+										u.addEventListener
+											? (u.addEventListener('abort', e.onFileUploadCanceled, !1),
+											  u.addEventListener(
+													'load',
+													function (t) {
+														try {
+															const r = T.parseJSON(u.responseText);
+															if (u.status === 400 && r.error === 'content improper')
+																return e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, data: r }), !1;
 															try {
-																const r = T.parseJSON(u.responseText);
-																if (u.status === 400 && r.error === 'content improper')
-																	return e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, data: r }), !1;
-																try {
-																	e.onFileUploadComplete(r);
-																} catch (t) {
-																	e.onFileUploadError({ type: p.WEBIM_CONNCTION_CALLBACK_INNER_ERROR, data: t });
-																}
+																e.onFileUploadComplete(r);
+															} catch (t) {
+																e.onFileUploadError({ type: p.WEBIM_CONNCTION_CALLBACK_INNER_ERROR, data: t });
+															}
+														} catch (t) {
+															e.onFileUploadError({
+																type: p.WEBIM_UPLOADFILE_ERROR,
+																data: u.responseText,
+																id: e.id,
+																xhr: u
+															});
+														}
+													},
+													!1
+											  ),
+											  u.addEventListener(
+													'error',
+													function (t) {
+														e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, id: e.id, xhr: u });
+													},
+													!1
+											  ))
+											: u.onreadystatechange &&
+											  (u.onreadystatechange = function () {
+													if (u.readyState === 4)
+														if (ajax.status === 200)
+															try {
+																const t = T.parseJSON(u.responseText);
+																if (u.status === 400 && t.error === 'content improper')
+																	return e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, data: t }), !1;
+																e.onFileUploadComplete(t);
 															} catch (t) {
 																e.onFileUploadError({
 																	type: p.WEBIM_UPLOADFILE_ERROR,
@@ -10880,289 +10876,262 @@
 																	xhr: u
 																});
 															}
-														},
-														!1
-												  ),
-												  u.addEventListener(
-														'error',
-														function (t) {
-															e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, id: e.id, xhr: u });
-														},
-														!1
-												  ))
-												: u.onreadystatechange &&
-												  (u.onreadystatechange = function () {
-														if (u.readyState === 4)
-															if (ajax.status === 200)
-																try {
-																	const t = T.parseJSON(u.responseText);
-																	if (u.status === 400 && t.error === 'content improper')
-																		return e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, data: t }), !1;
-																	e.onFileUploadComplete(t);
-																} catch (t) {
-																	e.onFileUploadError({
-																		type: p.WEBIM_UPLOADFILE_ERROR,
-																		data: u.responseText,
-																		id: e.id,
-																		xhr: u
-																	});
-																}
-															else
-																e.onFileUploadError({
-																	type: p.WEBIM_UPLOADFILE_ERROR,
-																	data: u.responseText,
-																	id: e.id,
-																	xhr: u
-																});
-														else u.abort(), e.onFileUploadCanceled();
-												  }),
-											u.open('POST', a),
-											u.setRequestHeader('restrict-access', 'true'),
-											u.setRequestHeader('Accept', '*/*'),
-											u.setRequestHeader('Authorization', 'Bearer ' + t);
-										const c = new FormData();
-										c.append('file', e.file.data), window.XDomainRequest && (u.readyState = 2), u.send(c);
-									}
-								else
-									T.hasFlash && typeof e.flashUpload === 'function'
-										? e.flashUpload && e.flashUpload(a, e)
-										: e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_BROWSER_ERROR, id: e.id });
-							} else e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, id: e.id });
-						} else e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_NO_LOGIN, id: e.id });
-					},
-					download: function (e) {
-						(e.onFileDownloadComplete = e.onFileDownloadComplete || l),
-							(e.onFileDownloadError = e.onFileDownloadError || l);
-						const t = e.accessToken || this.context.accessToken;
-						if (t) {
-							if (T.isCanDownLoadFile) {
-								const r = T.xmlrequest();
-								'addEventListener' in r
-									? (r.addEventListener(
-											'load',
-											function (t) {
-												e.onFileDownloadComplete(r.response, r);
-											},
-											!1
-									  ),
-									  r.addEventListener(
-											'error',
-											function (t) {
-												e.onFileDownloadError({ type: p.WEBIM_DOWNLOADFILE_ERROR, id: e.id, xhr: r });
-											},
-											!1
-									  ))
-									: 'onreadystatechange' in r &&
-									  (r.onreadystatechange = function () {
-											r.readyState === 4
-												? ajax.status === 200
-													? e.onFileDownloadComplete(r.response, r)
-													: e.onFileDownloadError({ type: p.WEBIM_DOWNLOADFILE_ERROR, id: e.id, xhr: r })
-												: (r.abort(), e.onFileDownloadError({ type: p.WEBIM_DOWNLOADFILE_ERROR, id: e.id, xhr: r }));
-									  });
-								const o = e.method || 'GET';
-									const n = e.responseType || 'blob';
-									const i = e.mimeType || 'text/plain; charset=x-user-defined';
-								r.open(o, e.url), typeof Blob !== 'undefined' ? (r.responseType = n) : r.overrideMimeType(i);
-								const s = {
-										'X-Requested-With': 'XMLHttpRequest',
-										Accept: 'application/octet-stream',
-										'share-secret': e.secret,
-										Authorization: 'Bearer ' + t
-									};
-									const a = e.headers || {};
-								for (var u in a) s[u] = a[u];
-								for (var u in s) s[u] && r.setRequestHeader(u, s[u]);
-								window.XDomainRequest && (r.readyState = 2), r.send(null);
-							} else e.onFileDownloadComplete();
-						} else e.onFileDownloadError({ type: p.WEBIM_DOWNLOADFILE_NO_LOGIN, id: e.id });
-					},
-					parseTextMessage: function (e, t) {
-						if (typeof e === 'string') {
-							if (Object.prototype.toString.call(t) !== '[object Object]')
-								return { isemoji: !1, body: [{ type: 'txt', data: e }] };
-							let r = e;
-								const o = [];
-								const n = r.match(/\[[^[\]]{2,3}\]/gm);
-							if (!n || n.length < 1) return { isemoji: !1, body: [{ type: 'txt', data: e }] };
-							for (var i = !1, s = 0; s < n.length; s++) {
-								const a = r.substring(0, r.indexOf(n[s]));
-									const u = WebIM.Emoji.map[n[s]];
-								if ((a && o.push({ type: 'txt', data: a }), u)) {
-									const c = WebIM.Emoji.map ? WebIM.Emoji.path + u : null;
-									c ? ((i = !0), o.push({ type: 'emoji', data: c })) : o.push({ type: 'txt', data: n[s] });
-									const l = r.indexOf(n[s]) + n[s].length;
-									r = r.substring(l);
-								} else o.push({ type: 'txt', data: n[s] });
-							}
-							return (
-								r && o.push({ type: 'txt', data: r }),
-								i ? { isemoji: i, body: o } : { isemoji: !1, body: [{ type: 'txt', data: e }] }
-							);
-						}
-					},
-					parseUri: function () {
-						const e = {};
-						if (window.location.search) {
-							const t = window.location.search.match(/([^\?|&])\w+=([^&]+)/g);
-							for (const r in t) {
-								const o = t[r];
-									const n = o.indexOf('=');
-									const i = o.substr(0, n);
-									const s = o.substr(n + 1);
-								e[i] = s;
-							}
-						}
-						return e;
-					},
-					parseHrefHash: function () {
-						const e = {};
-						if (window.location.hash) {
-							const t = window.location.hash.match(/([^\#|&])\w+=([^&]+)/g);
-							for (const r in t) {
-								const o = t[r];
-									const n = o.indexOf('=');
-									const i = o.substr(0, n);
-									const s = o.substr(n + 1);
-								e[i] = s;
-							}
-						}
-						return e;
-					},
-					xmlrequest: f,
-					getXmlFirstChild: function (e, t) {
-						const r = e.getElementsByTagName(t);
-						return r.length == 0 ? null : r[0];
-					},
-					wxRequest: function (e) {
-						const t = e.success || l;
-							const r = e.error || l;
-							const o = e.type || 'POST';
-							let n = e.data || null;
-							let i = '';
-						if (o.toLowerCase() === 'get' && n) {
-							for (const s in n) n.hasOwnProperty(s) && (i += s + '=' + n[s] + '&');
-							(i = i ? i.slice(0, -1) : i),
-								(e.url += (e.url.indexOf('?') > 0 ? '&' : '?') + (i ? i + '&' : i) + '_v=' + new Date().getTime()),
-								(n = null),
-								(i = null);
-						}
-						console.log('wx.request', e.url),
-							wx.request({
-								url: e.url,
-								data: e.data,
-								header: e.headers,
-								method: o,
-								success: function (e) {
-									console.log('wx.request.success', arguments), e.statusCode == '200' ? t(e.data) : r(e);
-								},
-								complete: function () {
-									console.log('wx.request.complete', arguments);
-								},
-								fail: function () {
-									console.log('wx.request.fail', arguments);
+														else
+															e.onFileUploadError({
+																type: p.WEBIM_UPLOADFILE_ERROR,
+																data: u.responseText,
+																id: e.id,
+																xhr: u
+															});
+													else u.abort(), e.onFileUploadCanceled();
+											  }),
+										u.open('POST', a),
+										u.setRequestHeader('restrict-access', 'true'),
+										u.setRequestHeader('Accept', '*/*'),
+										u.setRequestHeader('Authorization', 'Bearer ' + t);
+									const c = new FormData();
+									c.append('file', e.file.data), window.XDomainRequest && (u.readyState = 2), u.send(c);
 								}
-							});
-					},
-					ajax: function (e) {
-						const t = e.dataType || 'text';
-							const r = e.success || l;
-							const o = e.error || l;
-							const n = T.xmlrequest();
-						(n.onreadystatechange = function () {
-							if (n.readyState !== 4)
-								n.readyState === 0 && o({ type: p.WEBIM_CONNCTION_AJAX_ERROR, data: n.responseText });
-							else {
-								if ((n.status || 0) === 200) {
-									try {
-										switch (t) {
-											case 'text':
-												return void r(n.responseText);
-											case 'json':
-												var e = T.parseJSON(n.responseText);
-												return void r(e, n);
-											case 'xml':
-												return void (n.responseXML && n.responseXML.documentElement
-													? r(n.responseXML.documentElement, n)
-													: o({ type: p.WEBIM_CONNCTION_AJAX_ERROR, data: n.responseText }));
-										}
-										r(n.response || n.responseText, n);
-									} catch (e) {}
-									return;
-								}
-								o({ type: p.WEBIM_CONNCTION_AJAX_ERROR, data: n.responseText });
-							}
-						}),
-							e.responseType && n.responseType && (n.responseType = e.responseType),
-							e.mimeType && T.hasOverrideMimeType && n.overrideMimeType(e.mimeType);
-						const i = e.type || 'POST';
-							let s = e.data || null;
-							let a = '';
-						if (i.toLowerCase() === 'get' && s) {
-							for (const u in s) s.hasOwnProperty(u) && (a += u + '=' + s[u] + '&');
-							(a = a ? a.slice(0, -1) : a),
-								(e.url += (e.url.indexOf('?') > 0 ? '&' : '?') + (a ? a + '&' : a) + '_v=' + new Date().getTime()),
-								(s = null),
-								(a = null);
+							else
+								T.hasFlash && typeof e.flashUpload === 'function'
+									? e.flashUpload && e.flashUpload(a, e)
+									: e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_BROWSER_ERROR, id: e.id });
+						} else e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_ERROR, id: e.id });
+					} else e.onFileUploadError({ type: p.WEBIM_UPLOADFILE_NO_LOGIN, id: e.id });
+				},
+				download: function (e) {
+					(e.onFileDownloadComplete = e.onFileDownloadComplete || l),
+						(e.onFileDownloadError = e.onFileDownloadError || l);
+					const t = e.accessToken || this.context.accessToken;
+					if (t) {
+						if (T.isCanDownLoadFile) {
+							const r = T.xmlrequest();
+							'addEventListener' in r
+								? (r.addEventListener(
+										'load',
+										function (t) {
+											e.onFileDownloadComplete(r.response, r);
+										},
+										!1
+								  ),
+								  r.addEventListener(
+										'error',
+										function (t) {
+											e.onFileDownloadError({ type: p.WEBIM_DOWNLOADFILE_ERROR, id: e.id, xhr: r });
+										},
+										!1
+								  ))
+								: 'onreadystatechange' in r &&
+								  (r.onreadystatechange = function () {
+										r.readyState === 4
+											? ajax.status === 200
+												? e.onFileDownloadComplete(r.response, r)
+												: e.onFileDownloadError({ type: p.WEBIM_DOWNLOADFILE_ERROR, id: e.id, xhr: r })
+											: (r.abort(), e.onFileDownloadError({ type: p.WEBIM_DOWNLOADFILE_ERROR, id: e.id, xhr: r }));
+								  });
+							const o = e.method || 'GET';
+							const n = e.responseType || 'blob';
+							const i = e.mimeType || 'text/plain; charset=x-user-defined';
+							r.open(o, e.url), typeof Blob !== 'undefined' ? (r.responseType = n) : r.overrideMimeType(i);
+							const s = {
+								'X-Requested-With': 'XMLHttpRequest',
+								Accept: 'application/octet-stream',
+								'share-secret': e.secret,
+								Authorization: 'Bearer ' + t
+							};
+							const a = e.headers || {};
+							for (var u in a) s[u] = a[u];
+							for (var u in s) s[u] && r.setRequestHeader(u, s[u]);
+							window.XDomainRequest && (r.readyState = 2), r.send(null);
+						} else e.onFileDownloadComplete();
+					} else e.onFileDownloadError({ type: p.WEBIM_DOWNLOADFILE_NO_LOGIN, id: e.id });
+				},
+				parseTextMessage: function (e, t) {
+					if (typeof e === 'string') {
+						if (Object.prototype.toString.call(t) !== '[object Object]')
+							return { isemoji: !1, body: [{ type: 'txt', data: e }] };
+						let r = e;
+						const o = [];
+						const n = r.match(/\[[^[\]]{2,3}\]/gm);
+						if (!n || n.length < 1) return { isemoji: !1, body: [{ type: 'txt', data: e }] };
+						for (var i = !1, s = 0; s < n.length; s++) {
+							const a = r.substring(0, r.indexOf(n[s]));
+							const u = WebIM.Emoji.map[n[s]];
+							if ((a && o.push({ type: 'txt', data: a }), u)) {
+								const c = WebIM.Emoji.map ? WebIM.Emoji.path + u : null;
+								c ? ((i = !0), o.push({ type: 'emoji', data: c })) : o.push({ type: 'txt', data: n[s] });
+								const l = r.indexOf(n[s]) + n[s].length;
+								r = r.substring(l);
+							} else o.push({ type: 'txt', data: n[s] });
 						}
-						if ((n.open(i, e.url, T.isCanSetRequestHeader), T.isCanSetRequestHeader)) {
-							const c = e.headers || {};
-							for (const f in c) c.hasOwnProperty(f) && n.setRequestHeader(f, c[f]);
-						}
-						return window.XDomainRequest && (n.readyState = 2), n.send(s), n;
-					},
-					ts: function () {
-						const e = new Date();
-							const t = e.getHours();
-							const r = e.getMinutes();
-							const o = e.getSeconds();
 						return (
-							(t < 10 ? '0' + t : t) +
-							':' +
-							(r < 10 ? '0' + r : r) +
-							':' +
-							(o < 10 ? '0' + o : o) +
-							':' +
-							e.getMilliseconds() +
-							' '
+							r && o.push({ type: 'txt', data: r }),
+							i ? { isemoji: i, body: o } : { isemoji: !1, body: [{ type: 'txt', data: e }] }
 						);
-					},
-					getObjectKey: function (e, t) {
-						for (const r in e) if (e[r] == t) return r;
-						return '';
-					},
-					sprintf: function () {
-						let e;
-							let t;
-							const r = arguments;
-							let o = r[0] || '';
-						for (e = 1, t = r.length; e < t; e++) o = o.replace(/%s/, r[e]);
-						return o;
-					},
-					setCookie: function (e, t, r) {
-						let o = e + '=' + encodeURIComponent(t);
-						typeof r === 'number' && (o += '; max-age: ' + 60 * r * 60 * 24), (document.cookie = o);
-					},
-					getCookie: function () {
-						const e = {};
-							const t = document.cookie;
-						if (t === '') return e;
-						for (let r = t.split('; '), o = 0; o < r.length; o++) {
-							const n = r[o];
-								const i = n.indexOf('=');
-								const s = n.substring(0, i);
-								let a = n.substring(i + 1);
-							(a = decodeURIComponent(a)), (e[s] = a);
-						}
-						return e;
-					},
-					reverse: function (e) {
-						let t = [];
-						if (Array.prototype.reverse) t = e.reverse();
-						else for (let r = 0; r < e.length; r++) t.unshift(e[r]);
-						return t;
 					}
-				};
+				},
+				parseUri: function () {
+					const e = {};
+					if (window.location.search) {
+						const t = window.location.search.match(/([^\?|&])\w+=([^&]+)/g);
+						for (const r in t) {
+							const o = t[r];
+							const n = o.indexOf('=');
+							const i = o.substr(0, n);
+							const s = o.substr(n + 1);
+							e[i] = s;
+						}
+					}
+					return e;
+				},
+				parseHrefHash: function () {
+					const e = {};
+					if (window.location.hash) {
+						const t = window.location.hash.match(/([^\#|&])\w+=([^&]+)/g);
+						for (const r in t) {
+							const o = t[r];
+							const n = o.indexOf('=');
+							const i = o.substr(0, n);
+							const s = o.substr(n + 1);
+							e[i] = s;
+						}
+					}
+					return e;
+				},
+				xmlrequest: f,
+				getXmlFirstChild: function (e, t) {
+					const r = e.getElementsByTagName(t);
+					return r.length == 0 ? null : r[0];
+				},
+				wxRequest: function (e) {
+					const t = e.success || l;
+					const r = e.error || l;
+					const o = e.type || 'POST';
+					let n = e.data || null;
+					let i = '';
+					if (o.toLowerCase() === 'get' && n) {
+						for (const s in n) n.hasOwnProperty(s) && (i += s + '=' + n[s] + '&');
+						(i = i ? i.slice(0, -1) : i),
+							(e.url += (e.url.indexOf('?') > 0 ? '&' : '?') + (i ? i + '&' : i) + '_v=' + new Date().getTime()),
+							(n = null),
+							(i = null);
+					}
+					console.log('wx.request', e.url),
+						wx.request({
+							url: e.url,
+							data: e.data,
+							header: e.headers,
+							method: o,
+							success: function (e) {
+								console.log('wx.request.success', arguments), e.statusCode == '200' ? t(e.data) : r(e);
+							},
+							complete: function () {
+								console.log('wx.request.complete', arguments);
+							},
+							fail: function () {
+								console.log('wx.request.fail', arguments);
+							}
+						});
+				},
+				ajax: function (e) {
+					const t = e.dataType || 'text';
+					const r = e.success || l;
+					const o = e.error || l;
+					const n = T.xmlrequest();
+					(n.onreadystatechange = function () {
+						if (n.readyState !== 4)
+							n.readyState === 0 && o({ type: p.WEBIM_CONNCTION_AJAX_ERROR, data: n.responseText });
+						else {
+							if ((n.status || 0) === 200) {
+								try {
+									switch (t) {
+										case 'text':
+											return void r(n.responseText);
+										case 'json':
+											var e = T.parseJSON(n.responseText);
+											return void r(e, n);
+										case 'xml':
+											return void (n.responseXML && n.responseXML.documentElement
+												? r(n.responseXML.documentElement, n)
+												: o({ type: p.WEBIM_CONNCTION_AJAX_ERROR, data: n.responseText }));
+									}
+									r(n.response || n.responseText, n);
+								} catch (e) {}
+								return;
+							}
+							o({ type: p.WEBIM_CONNCTION_AJAX_ERROR, data: n.responseText });
+						}
+					}),
+						e.responseType && n.responseType && (n.responseType = e.responseType),
+						e.mimeType && T.hasOverrideMimeType && n.overrideMimeType(e.mimeType);
+					const i = e.type || 'POST';
+					let s = e.data || null;
+					let a = '';
+					if (i.toLowerCase() === 'get' && s) {
+						for (const u in s) s.hasOwnProperty(u) && (a += u + '=' + s[u] + '&');
+						(a = a ? a.slice(0, -1) : a),
+							(e.url += (e.url.indexOf('?') > 0 ? '&' : '?') + (a ? a + '&' : a) + '_v=' + new Date().getTime()),
+							(s = null),
+							(a = null);
+					}
+					if ((n.open(i, e.url, T.isCanSetRequestHeader), T.isCanSetRequestHeader)) {
+						const c = e.headers || {};
+						for (const f in c) c.hasOwnProperty(f) && n.setRequestHeader(f, c[f]);
+					}
+					return window.XDomainRequest && (n.readyState = 2), n.send(s), n;
+				},
+				ts: function () {
+					const e = new Date();
+					const t = e.getHours();
+					const r = e.getMinutes();
+					const o = e.getSeconds();
+					return (
+						(t < 10 ? '0' + t : t) +
+						':' +
+						(r < 10 ? '0' + r : r) +
+						':' +
+						(o < 10 ? '0' + o : o) +
+						':' +
+						e.getMilliseconds() +
+						' '
+					);
+				},
+				getObjectKey: function (e, t) {
+					for (const r in e) if (e[r] == t) return r;
+					return '';
+				},
+				sprintf: function () {
+					let e;
+					let t;
+					const r = arguments;
+					let o = r[0] || '';
+					for (e = 1, t = r.length; e < t; e++) o = o.replace(/%s/, r[e]);
+					return o;
+				},
+				setCookie: function (e, t, r) {
+					let o = e + '=' + encodeURIComponent(t);
+					typeof r === 'number' && (o += '; max-age: ' + 60 * r * 60 * 24), (document.cookie = o);
+				},
+				getCookie: function () {
+					const e = {};
+					const t = document.cookie;
+					if (t === '') return e;
+					for (let r = t.split('; '), o = 0; o < r.length; o++) {
+						const n = r[o];
+						const i = n.indexOf('=');
+						const s = n.substring(0, i);
+						let a = n.substring(i + 1);
+						(a = decodeURIComponent(a)), (e[s] = a);
+					}
+					return e;
+				},
+				reverse: function (e) {
+					let t = [];
+					if (Array.prototype.reverse) t = e.reverse();
+					else for (let r = 0; r < e.length; r++) t.unshift(e[r]);
+					return t;
+				}
+			};
 			(T.useWxProgram = function () {
 				T.ajax = T.wxRequest;
 			}),

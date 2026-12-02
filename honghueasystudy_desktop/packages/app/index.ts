@@ -161,13 +161,13 @@ function bootstrap() {
 					quitRequested = true;
 				});
 
-			app.on('quit', () => {
-				// quit 事件不可取消，不能在这里 preventDefault：
-				// 真到了这一步就必须让进程结束，否则安装器永远等不到文件解锁。
-				if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
-					window.webContents.send('close');
-				}
-			});
+				app.on('quit', () => {
+					// quit 事件不可取消，不能在这里 preventDefault：
+					// 真到了这一步就必须让进程结束，否则安装器永远等不到文件解锁。
+					if (!window.isDestroyed() && !window.webContents.isDestroyed()) {
+						window.webContents.send('close');
+					}
+				});
 
 				window.on('close', (e) => {
 					e.preventDefault();

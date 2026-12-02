@@ -6,7 +6,8 @@
 
 		<h3 class="hh-empty__title">还没有浏览器</h3>
 		<p class="hh-empty__desc">
-			脚本只在这个浏览器里运行：新建后请用它登录并打开网课，不要换成平时用的 Chrome / Edge。每个浏览器拥有独立缓存，可以同时登录不同账号。
+			脚本只在这个浏览器里运行：新建后请用它登录并打开网课，不要换成平时用的 Chrome /
+			Edge。每个浏览器拥有独立缓存，可以同时登录不同账号。
 		</p>
 
 		<div class="hh-empty__actions">

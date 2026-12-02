@@ -313,9 +313,12 @@ export interface ProgressWindowOptions {
  * 返回 false 表示环境不支持（找不到 powershell.exe 或启动失败），
  * 调用方必须回退到「静默安装 + 无窗口」的老路径，不能直接放弃更新。
  */
-export function spawnProgressWindow(
-	opts: ProgressWindowOptions
-): { ok: boolean; script?: string; logPath?: string; reason?: string } {
+export function spawnProgressWindow(opts: ProgressWindowOptions): {
+	ok: boolean;
+	script?: string;
+	logPath?: string;
+	reason?: string;
+} {
 	const ps = powershellPath();
 	if (!ps) {
 		opts.onLog?.('warn', '未找到 powershell.exe，安装阶段无法显示进度窗口，回退静默安装');

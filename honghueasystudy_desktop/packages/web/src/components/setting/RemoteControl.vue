@@ -68,9 +68,7 @@
 				<a-input-password
 					v-model="tunnelTokenDraft"
 					size="small"
-					:placeholder="
-						status.tunnelConfig?.hasToken ? 'Token 已保存（留空不修改）' : 'Cloudflare 隧道 Token'
-					"
+					:placeholder="status.tunnelConfig?.hasToken ? 'Token 已保存（留空不修改）' : 'Cloudflare 隧道 Token'"
 					allow-clear
 					@input="tunnelDirty = true"
 				/>
@@ -110,16 +108,16 @@
 		>
 			<div class="rc-guide">
 				<p class="rc-guide-lead">
-					只需要配一次，之后软件每次启动都用同一个域名。前提：你的域名已托管在
-					Cloudflare（域名的 DNS 服务器改成了 Cloudflare 分配的那两个）。
+					只需要配一次，之后软件每次启动都用同一个域名。前提：你的域名已托管在 Cloudflare（域名的 DNS 服务器改成了
+					Cloudflare 分配的那两个）。
 				</p>
 
 				<ol>
 					<li>
 						<b>创建隧道</b>：打开
 						<a @click.prevent="openExternal(CF_DASHBOARD)">Cloudflare 控制台 · Tunnels</a>
-						→ 左侧「Networking / 网络」→「Tunnels / 隧道」→「Create a tunnel / 创建隧道」→
-						输入一个名字 →「Create Tunnel / 创建隧道」。
+						→ 左侧「Networking / 网络」→「Tunnels / 隧道」→「Create a tunnel / 创建隧道」→ 输入一个名字 →「Create Tunnel
+						/ 创建隧道」。
 					</li>
 					<li>
 						<b>复制 Token</b>：下一步会显示安装命令（Windows 下形如
@@ -128,23 +126,26 @@
 						重复安装会多出一个开机自启的后台服务，和软件重复连接同一个隧道。
 					</li>
 					<li>
-						<b>添加公网地址</b>（新版控制台在「路由」里）：如果向导停在「等待连接器连接」不用等，
-						直接回「Tunnels / 隧道」列表选中刚建的隧道 →「Routes / 路由」标签 →
-						「Add route / 添加路由」→「Published application / 已发布应用」：
+						<b>添加公网地址</b>（新版控制台在「路由」里）：如果向导停在「等待连接器连接」不用等， 直接回「Tunnels /
+						隧道」列表选中刚建的隧道 →「Routes / 路由」标签 → 「Add route / 添加路由」→「Published application /
+						已发布应用」：
 						<ul>
-							<li>子域 + 域名：例如 <code>remote</code> + <code>example.com</code>，最终域名是 <code>https://remote.example.com</code></li>
-							<li>Service URL：<code>http://127.0.0.1:{{ status.port }}</code>（端口要和上面「服务端口」一致）</li>
+							<li>
+								子域 + 域名：例如 <code>remote</code> + <code>example.com</code>，最终域名是
+								<code>https://remote.example.com</code>
+							</li>
+							<li>
+								Service URL：<code>http://127.0.0.1:{{ status.port }}</code
+								>（端口要和上面「服务端口」一致）
+							</li>
 						</ul>
 						保存后 Cloudflare 会自动创建好 DNS 记录，不用手动加。
 					</li>
 					<li>
-						<b>回到本软件</b>：在「固定域名」里填
-						<code>https://remote.example.com</code>，Token 粘贴刚复制的那段，点「保存」。隧道状态变为
-						「固定域名」即成功。
+						<b>回到本软件</b>：在「固定域名」里填 <code>https://remote.example.com</code>，Token
+						粘贴刚复制的那段，点「保存」。隧道状态变为 「固定域名」即成功。
 					</li>
-					<li>
-						<b>手机访问</b>：打开这个固定域名，输入上方显示的配对码即可。之后地址一直不变，可以直接收藏。
-					</li>
+					<li><b>手机访问</b>：打开这个固定域名，输入上方显示的配对码即可。之后地址一直不变，可以直接收藏。</li>
 				</ol>
 
 				<a-alert

@@ -42,12 +42,7 @@ export function readAnswerConfig(render: any, scope: AnswerConfigScope, uid: str
  *
  * 合并而不是替换：扩展每次只推变化的那几个键，整体替换会把别的键抹掉。
  */
-export function applyAnswerConfig(
-	render: any,
-	scope: AnswerConfigScope,
-	uid: string,
-	patch: Record<string, any>
-): any {
+export function applyAnswerConfig(render: any, scope: AnswerConfigScope, uid: string, patch: Record<string, any>): any {
 	const target = isPlainObject(render) ? render : {};
 	target.setting = isPlainObject(target.setting) ? target.setting : {};
 	target.setting.hh = isPlainObject(target.setting.hh) ? target.setting.hh : {};

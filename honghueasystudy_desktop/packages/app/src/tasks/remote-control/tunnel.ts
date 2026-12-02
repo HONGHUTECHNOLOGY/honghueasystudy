@@ -38,7 +38,8 @@ export interface NamedTunnelConfig {
 }
 
 /** cloudflared 对无效 Token 的几种报错特征：这类错误重连多少次都没用，直接停下并提示 */
-const TOKEN_ERROR_PATTERN = /invalid tunnel secret|provided tunnel token is not valid|failed to (parse|decode|unmarshal) token/i;
+const TOKEN_ERROR_PATTERN =
+	/invalid tunnel secret|provided tunnel token is not valid|failed to (parse|decode|unmarshal) token/i;
 
 /** 规范化用户填写的固定域名：允许不带协议，统一 https */
 function normalizeHostname(raw: string): string {
@@ -308,7 +309,9 @@ export class CloudflaredTunnel {
 			}
 
 			this.proc = child;
-			logger.info(`cloudflared 已启动（${this.named ? '命名隧道·' + this.named.hostname : '快速隧道'}），pid=` + child.pid);
+			logger.info(
+				`cloudflared 已启动（${this.named ? '命名隧道·' + this.named.hostname : '快速隧道'}），pid=` + child.pid
+			);
 
 			/** 两种模式共用的「就绪」收尾 */
 			const markReady = (url: string) => {
