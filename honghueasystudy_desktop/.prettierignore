@@ -12,3 +12,5 @@ stats.html
 packages/app/resources/extension
 # 第三方打包产物（ocs / easy-us），不参与格式化
 packages/web/src/vendor
+# 第三方登录 SDK 打包产物（环信 websdk），不参与格式化
+packages/app/resources/signin
