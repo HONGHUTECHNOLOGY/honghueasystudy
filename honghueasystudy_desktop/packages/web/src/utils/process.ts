@@ -312,6 +312,19 @@ export class Process extends EventEmitter {
 				}
 			};
 
+			/**
+			 * 子进程中途没了就立刻失败，别等超时
+			 *
+			 * 浏览器被关掉 / 崩溃 / 被重新拉起时，`shell.send` 不会报错，回复也永远不会来，
+			 * 只能靠超时兜底。而这类调用超时普遍给到几分钟（读课程列表是 7 分钟），
+			 * 表现就是：界面一直停在「正在读取课程列表…」，自动刷课的锁也不释放，
+			 * 用户看到的是「已经进了课程列表，脚本却一直不动」。
+			 */
+			const onGone = (code?: number | null) => {
+				cleanup();
+				reject(new Error(typeof code === 'number' ? `浏览器进程已退出（code=${code}）` : '浏览器进程已退出'));
+			};
+
 			const timer = setTimeout(() => {
 				cleanup();
 				reject(new Error('操作超时，可能是浏览器页面无响应'));
@@ -320,9 +333,13 @@ export class Process extends EventEmitter {
 			cleanup = () => {
 				clearTimeout(timer);
 				shell.removeListener('message', handler);
+				shell.removeListener('exit', onGone);
+				shell.removeListener('disconnect', onGone);
 			};
 
 			shell.on('message', handler);
+			shell.once('exit', onGone);
+			shell.once('disconnect', onGone);
 			shell.send({ event, args, replyId });
 		});
 	}

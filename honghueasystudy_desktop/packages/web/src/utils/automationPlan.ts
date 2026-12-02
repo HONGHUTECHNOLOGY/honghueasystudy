@@ -17,13 +17,16 @@ import {
 	autoStopOverride,
 	canStartSession,
 	dateKey,
+	isCourseDone,
 	lastFinishedSession,
+	markCourseDone,
 	migrateSpanToDuration,
 	nextRunAt,
 	normalizeBrowserAutomation,
 	pickCourse,
 	SCHEDULE_GRACE_MINUTES,
 	scheduleSummary,
+	type AutomationCourseRef,
 	type AutomationSchedule,
 	type AutomationTarget,
 	type BrowserAutomation
@@ -226,6 +229,10 @@ export function writePlan(browser: Browser, plan: any): BrowserAutomation {
 	next.schedule.runStartedAt = current.schedule.runStartedAt;
 	next.schedule.studyStartedAt = current.schedule.studyStartedAt;
 
+	/** 课程名单指纹：多选时代光比第一门是不够的，勾上第二门也得算「改过」 */
+	const courseKey = (list: AutomationCourseRef[] | undefined) =>
+		(list || []).map((item) => String(item && item.name) + '|' + String(item && item.platform)).join('>');
+
 	/** 这一次保存有没有动到「自动刷课」 */
 	const studyChanged =
 		current.study.enabled !== next.study.enabled ||
@@ -233,7 +240,8 @@ export function writePlan(browser: Browser, plan: any): BrowserAutomation {
 		String((current.study.course && current.study.course.name) || '') !==
 			String((next.study.course && next.study.course.name) || '') ||
 		String((current.study.course && current.study.course.label) || '') !==
-			String((next.study.course && next.study.course.label) || '');
+			String((next.study.course && next.study.course.label) || '') ||
+		courseKey(current.study.courses) !== courseKey(next.study.courses);
 
 	const saved = applyPlan(browser, next);
 
@@ -274,15 +282,52 @@ export interface CourseLike {
 
 /** 记住课程（选课成功后调用） */
 export function rememberCourse(browser: Browser, course: CourseLike): BrowserAutomation {
+	return rememberCourses(browser, [course]);
+}
+
+/**
+ * 记住多门课程（批量刷课选课成功后调用）
+ *
+ * `study.course` 同步写成第一门：旧界面、远程台、`triggerStudy` 都还在读它。
+ * 已经从选择里删掉的课，它的「已刷完」记录也一并清掉 —— 用户把课删了，
+ * 留着那条记录只会在下次重新加回来时莫名其妙地跳过。
+ */
+export function rememberCourses(browser: Browser, courses: CourseLike[]): BrowserAutomation {
 	const plan = readPlan(browser);
-	plan.study.course = {
-		id: String(course.id || ''),
-		name: String(course.name || ''),
-		url: String(course.url || ''),
-		label: String(course.label || ''),
-		platform: String(course.platform || ''),
-		savedAt: Date.now()
-	};
+
+	const seen = new Set<string>();
+	const list: AutomationCourseRef[] = [];
+	for (const course of courses || []) {
+		const name = String((course && course.name) || '').trim();
+		if (!name) continue;
+		const platform = String((course && course.platform) || '');
+		const key = name + '|' + platform;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		list.push({
+			id: String((course && course.id) || ''),
+			name,
+			url: String((course && course.url) || ''),
+			label: String((course && course.label) || ''),
+			platform,
+			savedAt: Date.now()
+		});
+	}
+
+	plan.study.courses = list;
+	plan.study.course = list[0] || null;
+	plan.study.done = (plan.study.done || []).filter((item) =>
+		list.some((course) => course.name === item.name && (course.platform || '') === (item.platform || ''))
+	);
+
+	writePlan(browser, plan);
+	return plan;
+}
+
+/** 清除「已刷完」记录：清掉之后这些课会被重新排进队列 */
+export function clearDoneCourses(browser: Browser): BrowserAutomation {
+	const plan = readPlan(browser);
+	plan.study.done = [];
 	writePlan(browser, plan);
 	return plan;
 }
@@ -350,10 +395,17 @@ export function automationSummary(browser: Browser): AutomationSummary {
 	if (catalog === undefined && plan.study.course && plan.study.course.platform) {
 		catalog = plan.study.course.platform === 'chaoxing';
 	}
+	const selected = plan.study.courses || [];
 	return {
 		study: {
 			enabled: plan.study.enabled,
-			courseName: plan.study.course ? plan.study.course.name : '',
+			courseName: selected.length
+				? selected.length > 1
+					? `${selected[0].name} 等 ${selected.length} 门`
+					: selected[0].name
+				: plan.study.course
+				? plan.study.course.name
+				: '',
 			target: plan.study.target
 		},
 		catalog,
@@ -521,11 +573,512 @@ async function listCoursesWithRetry(
 // ---------------------------------------------------------------- 自动刷课
 
 /**
- * 执行一次「读取课程 → 进入课程」
+ * 轮询课程动静的节拍
+ *
+ * 5 秒一次：`studyState` 只是读 DOM，开销可以忽略；原来 60 秒太钝，
+ * 一门课刷完最多要空等整整一分钟才可能被看见。
+ * 配合扩展的实时同步通道（`hh-ext-sync`：`state` / `course-finished` 事件），
+ * 脚本一停、一门课刷完，最多 5 秒就能被感知到。
+ */
+const COURSE_TICK = 5 * 1000;
+/**
+ * 进课后多久还完全读不到目录、也没有播放，就判定这门课没有可刷内容
+ *
+ * 这是**结构判定**（这门课压根没有章节目录），不是「长时间没反应就关掉」：
+ * 完成 / 卡住的判断只看脚本信号和目录，不再看「安静了多久」。
+ */
+const COURSE_NO_CONTENT_MS = 60 * 1000;
+
+/** 选中的课程里还没刷完的那些（保持勾选顺序） */
+export function pendingCourses(study: BrowserAutomation['study']): AutomationCourseRef[] {
+	const courses = (study && study.courses) || [];
+	return courses.filter((course) => !isCourseDone(study, course));
+}
+
+/**
+ * 进一门课
+ *
+ * 点了卡片但页面没动不能算成功：智慧树这类站点的卡片只是容器，真正的入口在卡片里的
+ * 「继续学习」按钮；点错元素时页面一动不动，旧代码却照样回一句「已进入课程」。
+ * 统一在这里判，失败直接抛，交给调用方重读列表重试。
+ */
+async function enterCourseOnce(
+	uid: string,
+	proc: Process,
+	hit: { id: string; name: string }
+): Promise<{ url?: string; title?: string; moved?: boolean }> {
+	const result = await proc.callWorkerTimeout('enterCourse', [{ id: hit.id, name: hit.name }], 120 * 1000);
+	planLog(uid, `进入课程返回：${(result && result.url) || '（无地址）'}`);
+	if (result && result.moved === false) {
+		throw new Error(`点开了课程卡片，但页面没有跳转（当前仍是：${result.url || '课程列表页'}）。可能站点改了入口。`);
+	}
+	return result;
+}
+
+/**
+ * 检查一门课是否刷完
+ *
+ * 只用只读信息判断，**不切页、不点菜单、不自己推下一节**——刷课是脚本的事，
+ * 它按顺序往下刷、刷完自然停；这里一旦插手（比如跳回课程主页读目录），
+ * 反而把正在播的视频打断。
+ *
+ * 判据只有「脚本说了什么」+「目录还剩几节」，**既没有「安静多久就关掉」，
+ * 也没有「等满多少分钟就放弃」**：
+ *   1. 脚本上报完成事件 / 弹出完成提示        → done
+ *   2. 目录全绿且没有播放                     → done
+ *   3. 脚本明确报停 / 报卡住，而目录还有剩     → stuck（换一节没刷完的继续）
+ *   4. 进课一分钟完全读不到目录也没有播放     → idle（这门课没有可刷内容）
+ *   5. 被用户暂停 / 浏览器没了                 → stalled
+ *   6. 连续多次问不到进度（子进程无响应）      → lost（浏览器那边出问题了）
+ *
+ * 也就是说：刷不刷得完由脚本负责说清楚，桌面端只负责听、以及「脚本停了但没刷完」时
+ * 换一节继续；它不会因为「等太久」把这门课丢掉，一直挂到有结论为止。
+ */
+async function waitCourseFinished(
+	uid: string,
+	courseName: string
+): Promise<'done' | 'idle' | 'stalled' | 'stuck' | 'lost'> {
+	/** 进课时间：只用于「这门课到底有没有内容」的结构判定 */
+	const startedAt = Date.now();
+	/** 连续问不到进度的次数：子进程没响应时不能一直干等 */
+	let missing = 0;
+	/** 「事件说完成、目录说没完成」这条警告的时间戳：5 秒一问，不节流会刷屏 */
+	let lastConflictLog = 0;
+	/** 脚本报停 / 报卡住的连续命中次数：单次命中可能只是页面正在切换 */
+	let stoppedHits = 0;
+
+	/** 没有时间上限：一直等到脚本给出结论，或浏览器/暂停把循环打断 */
+	for (;;) {
+		await sleep(COURSE_TICK);
+		if (studyPaused[uid]) return 'stalled';
+
+		const proc = Process.from(uid);
+		if (!proc || proc.status !== 'launched') return 'stalled';
+
+		type StudySnapshot = {
+			playing: number;
+			chapterId: string;
+			activeTask: string;
+			chapters: { total: number; done: number; remaining: number };
+			finished: boolean;
+			/** 扩展通过实时同步通道上报「本门课任务点已全部完成」 */
+			courseFinished?: boolean;
+			blocked: string;
+		};
+		const state = await proc.callWorkerTimeout('studyState', [], 20 * 1000).catch(() => null as StudySnapshot | null);
+
+		if (!state) {
+			missing += 1;
+			if (missing >= 3) {
+				planLog(uid, `${courseName}：连续 ${missing} 次读不到刷课进度（浏览器那边无响应），跳过这门`);
+				return 'lost';
+			}
+			continue;
+		}
+		missing = 0;
+
+		/** 脚本自己弹了「全部任务点已完成！」：这是它对自己工作的结论，直接用 */
+		if (state.finished) {
+			planLog(uid, `${courseName}：脚本提示「全部任务点已完成」`);
+			return 'done';
+		}
+
+		const remain = state.chapters && state.chapters.remaining >= 0 ? state.chapters.remaining : -1;
+
+		/**
+		 * 扩展主动上报「本门课任务点已全部完成」（实时同步通道 course-finished）
+		 *
+		 * 这条比 `state.finished` 更可靠：后者是读页面弹窗文本猜的，弹窗在 closed
+		 * shadow root 里常常读不到；而这条是脚本确认过 `isFinishedAllChapters()` 之后
+		 * 主动推上来的，收到就能立刻收工关标签、换下一门，不必再等安静时长兜底。
+		 *
+		 * 但结论仍要和目录对一遍：`remain > 0` 说明目录明摆着还有没刷的节，
+		 * 这时宁可不信事件（可能来自上一门课、或页面结构错乱），继续按常规判据走，
+		 * 也不能把没刷完的课记成已完成。
+		 */
+		if (state.courseFinished) {
+			if (remain <= 0) {
+				planLog(
+					uid,
+					`${courseName}：扩展上报「课程已完成」（目录 ${state.chapters.done}/${state.chapters.total} 节），立即收工`
+				);
+				return 'done';
+			}
+			/** 5 秒一问，冲突说明最多每分钟记一次，否则日志面板会被刷屏 */
+			if (Date.now() - lastConflictLog > 60 * 1000) {
+				lastConflictLog = Date.now();
+				planLog(
+					uid,
+					`${courseName}：扩展上报已完成，但目录还剩 ${remain} 节未完成，先按常规判据继续观察`
+				);
+			}
+		}
+
+		/**
+		 * 目录全绿且没有播放：真的刷完了，直接收工
+		 *
+		 * 这里不看「安静了多久」：目录里每一条都带「已完成 / N个待完成任务点」，
+		 * 全部为已完成就是硬结论。
+		 *
+		 * 这里**不能**再加「没有活动任务点」：超星学习页顶部的任务点 tab
+		 * （`#prev_tab li.active`）几乎一直挂着当前这一节，`activeTask` 永远非空。
+		 */
+		if (remain === 0 && state.playing === 0) {
+			const by = state.scriptStopped ? '脚本已上报结束 + ' : '';
+			planLog(
+				uid,
+				`${courseName}：${by}目录 ${state.chapters.done}/${state.chapters.total} 节全部完成、无播放，收工`
+			);
+			return 'done';
+		}
+
+		/**
+		 * 脚本自己报停、或自己说卡住（「仍有任务点未完成 / 闯关没通过」），而目录还有剩
+		 *
+		 * 这才是「脚本不会再往后推」的可靠证据 —— 不是靠等几分钟猜的。
+		 * 判成 `stuck` 交给上层：重新挑一节未完成的进去接着刷，不直接放弃整门课。
+		 * 要求连续两次命中：页面正好在切章节时，脚本可能短暂报停一下。
+		 */
+		const scriptStuck = (state.scriptStopped || !!state.blocked) && remain > 0;
+		if (scriptStuck) {
+			stoppedHits += 1;
+			if (stoppedHits >= 2) {
+				const reason = state.blocked || '脚本已停止推进';
+				planLog(uid, `${courseName}：${reason}，目录还剩 ${remain} 节未完成`);
+				return 'stuck';
+			}
+		} else {
+			stoppedHits = 0;
+		}
+
+		/**
+		 * 结构判定：进课一分钟还完全读不到章节目录、也没有任何播放 → 这门课没有可刷内容
+		 *
+		 * 与「安静多久」无关：没有目录说明压根没有任务点，再等下去只是白占用批次时间。
+		 */
+		if (state.chapters.total === 0 && state.playing === 0 && Date.now() - startedAt >= COURSE_NO_CONTENT_MS) {
+			planLog(uid, `${courseName}：没有检测到可刷内容（无章节目录、无播放），跳过这门`);
+			return 'idle';
+		}
+	}
+}
+
+/**
+ * 执行一次自动刷课（批量）
+ *
+ * 勾了几门就按顺序刷几门：已刷完（`done`）的先跳过，一门课刷完就关掉它的标签页，
+ * 回个人主页点下一门。作业 / 考试没有可轮询的进度，仍旧走「进课打开一份就返回」。
  *
  * `silent` 为真时不弹桌面通知（定时任务里由定时器统一汇报，避免半夜弹窗）。
  */
 export async function runStudy(uid: string, opts?: { silent?: boolean }): Promise<StudyStatus> {
+	const browser = findBrowser(uid);
+	if (!browser) throw new Error('浏览器实例不存在');
+
+	const plan = readPlan(browser);
+	const selected = plan.study.courses || [];
+
+	if (studyLocks[uid]) return getStatus(uid);
+
+	/** 非「自动往下刷章节」的场景交给单门逻辑：没有可轮询的完成信号 */
+	if (plan.study.target !== 'chapter' || !selected.length) return runStudySingle(uid, opts);
+
+	const queue = pendingCourses(plan.study);
+	if (!queue.length) {
+		const message = '选中的课程都已刷完（可在批量刷课里清除记录后重刷）';
+		setStatus(uid, { state: 'done', message, courseName: '' });
+		planLog(uid, message);
+		return getStatus(uid);
+	}
+
+	studyLocks[uid] = true;
+	/** 新一轮真的开始了：解除暂停，之后 `triggerStudy` 才能正常重试 */
+	delete studyPaused[uid];
+
+	const first = queue[0];
+	setStatus(uid, {
+		state: 'waiting',
+		message: `等待浏览器就绪（共 ${queue.length} 门待刷）…`,
+		courseName: first.name
+	});
+	planLog(
+		uid,
+		`开始批量刷课：待刷 ${queue.length} 门（${queue.map((item) => item.name).join(' / ')}），进课后 ${
+			plan.study.target
+		}`
+	);
+
+	try {
+		const proc = await ensureLaunched(browser);
+
+		setStatus(uid, { state: 'waiting', message: '等待登录脚本执行完成…' });
+		await waitAutomationDone(uid, AUTOMATION_TIMEOUT);
+
+		/**
+		 * 拿最新的进程句柄再读列表
+		 *
+		 * 等登录脚本这几分钟里，浏览器可能已经被关掉并重新拉起（登录脚本自己跳转、
+		 * 用户手动关页面、崩溃重启都会）。还拿着启动时那个旧句柄去 RPC 的话，
+		 * 请求发不出去、回复也永远不来，界面就停在「正在读取课程列表…」。
+		 */
+		const live = Process.from(uid);
+		if (!live || live.status !== 'launched') throw new Error('浏览器已关闭，无法读取课程列表');
+
+		/**
+		 * 课程列表只读一次：每门课按名字重新定位，中途列表重排也能对上。
+		 * 列表页被关掉/被课程页顶掉时会重读，所以这里是 `let`。
+		 */
+		let list = await listCoursesWithRetry(uid, live);
+		const failures: string[] = [];
+		let finished = 0;
+
+		for (let index = 0; index < queue.length; index++) {
+			if (studyPaused[uid]) {
+				planLog(uid, '已被暂停，停止批量刷课');
+				break;
+			}
+
+			const course = queue[index];
+			setStatus(uid, {
+				state: 'running',
+				message: `正在进入课程：${course.name}（${index + 1}/${queue.length}）`,
+				courseName: course.name
+			});
+			planLog(uid, `第 ${index + 1}/${queue.length} 门：${course.name}`);
+
+			let hit = pickCourse(list.courses || [], course);
+			if (!hit) {
+				/** 列表页可能被关掉、或列表重排过：重读一次再判定 */
+				list = await listCoursesWithRetry(uid, proc, 2).catch(() => list);
+				hit = pickCourse(list.courses || [], course);
+			}
+			if (!hit) {
+				failures.push(`${course.name}（列表里没有这门课）`);
+				planLog(uid, `${course.name}：课程列表里没有找到，跳过`);
+				continue;
+			}
+
+			try {
+				let result: any;
+				try {
+					result = await enterCourseOnce(uid, proc, hit);
+				} catch (first: any) {
+					/**
+					 * 进课失败最常见的原因就是「课程列表页没了」：手动关掉了、或被课程页顶掉了。
+					 * 重读一次列表（worker 会自己找回 / 重开列表页）再试一次，别让整门课直接判死。
+					 */
+					planLog(uid, `${course.name}：进课失败 ${errorText(first)}，重读课程列表后重试`);
+					list = await listCoursesWithRetry(uid, proc, 2).catch(() => list);
+					const again = pickCourse(list.courses || [], course);
+					if (!again) throw first;
+					hit = again;
+					result = await enterCourseOnce(uid, proc, again);
+				}
+				planLog(uid, `进入课程返回：${(result && result.url) || '（无地址）'}`);
+
+				catalogSupport[uid] = isChaoxingCourseUrl((result && result.url) || hit.url || '');
+				markCourseReady(uid, true);
+				/** 学习时长只从第一门课开始算：每门都重置会让「单次时长」永远走不到头 */
+				if (index === 0) noteStudyStarted(browser);
+
+				/** 刷新记住的课程：编号 / 直链会随列表变化，下次直接用最新的 */
+				const entered = hit;
+				const refreshed = readPlan(browser);
+				refreshed.study.courses = (refreshed.study.courses || []).map((item) =>
+					item.name === course.name
+						? {
+								...item,
+								id: entered.id,
+								url: entered.url || (result && result.url) || '',
+								platform: list.platform || item.platform || '',
+								savedAt: Date.now()
+						  }
+						: item
+				);
+				writePlan(browser, refreshed);
+
+				/** 走到这里 target 必为 chapter：其它目标在函数开头就交给单门逻辑了 */
+				let nothingToStudy = false;
+				let chapterNote = '';
+				let opened: { entered: boolean; message: string; empty?: boolean } = { entered: false, message: '' };
+				if (catalogSupport[uid]) {
+					setStatus(uid, {
+						state: 'running',
+						message: `正在打开${TARGET_SHORT[plan.study.target]}：${course.name}`,
+						courseName: course.name
+					});
+					opened = await openStudyTarget(uid, plan.study.target).catch((e: any) => ({
+						entered: false,
+						message: errorText(e)
+					}));
+					chapterNote = opened && opened.message ? `（${opened.message}）` : '';
+					/**
+					 * 进不去任何章节就别等了
+					 *
+					 * 有的课压根没有任务点（纯资料 / 全部已完成 / 能被闯关锁着），
+					 * 这时 `enterNextChapter` 会明说原因。再走「等刷完」就是干等 5~10 分钟，
+					 * 用户看到的就是「进去之后卡死」。
+					 */
+					nothingToStudy =
+						!opened.entered &&
+						(!!opened.empty || /章节已经全部完成|都刷完了|只支持超星|目录里一节都没有/.test(opened.message || ''));
+					await refreshCourseReady(uid);
+				}
+
+				if (nothingToStudy) {
+					/**
+					 * 目录空的课不能记「已刷完」
+					 *
+					 * 一节都没有通常是内容还没发布；记成完成的话，老师之后补了章节，
+					 * 这门课也会被永久跳过。只跳过本轮，下次启动还会再试（成本就是几秒）。
+					 */
+					const emptyCourse = !!opened.empty || /目录里一节都没有/.test(opened.message || '');
+					if (emptyCourse) {
+						failures.push(`${course.name}（目录里没有章节）`);
+						planLog(uid, `${course.name}：目录里一节都没有，跳过（不记已完成）`);
+					} else {
+						const latest = readPlan(browser);
+						markCourseDone(latest.study, { name: hit.name, platform: list.platform || '' });
+						writePlan(browser, latest);
+						finished += 1;
+						planLog(uid, `${course.name}：没有可刷的章节${chapterNote}，直接记为完成`);
+					}
+					setStatus(uid, {
+						state: 'running',
+						message: emptyCourse
+							? `${course.name} 目录里没有章节，换下一门`
+							: `${course.name} 没有可刷的章节，换下一门`,
+						courseName: course.name
+					});
+					await proc.callWorkerTimeout('closeCoursePages', [], 30 * 1000).catch(() => undefined);
+					await sleep(2000);
+					continue;
+				}
+
+				setStatus(uid, { state: 'running', message: `正在刷课：${course.name}`, courseName: course.name });
+				let outcome = await waitCourseFinished(uid, course.name);
+
+				/**
+				 * 脚本停在后面章节，但目录里还有没刷完的
+				 *
+				 * 脚本只会往后推：到最后一节就停住，前面漏掉的任务点它不管，
+				 * 自己弹一句「已经抵达最后一个章节！但仍然有任务点未完成」。
+				 * 这时别整门课跳过 —— 重新挑一节未完成的进去，脚本会接着刷。
+				 * 最多补 2 次，避免和脚本来回拉扯。
+				 */
+				for (let retry = 0; retry < 2 && outcome === 'stuck'; retry++) {
+					planLog(uid, `${course.name}：重新进一节未完成的继续刷（第 ${retry + 1} 次）`);
+					setStatus(uid, {
+						state: 'running',
+						message: `重新进入未完成章节：${course.name}`,
+						courseName: course.name
+					});
+
+					const again = await openStudyTarget(uid, plan.study.target).catch((e: any) => ({
+						entered: false,
+						message: errorText(e)
+					}));
+					if (!again.entered) {
+						planLog(uid, `${course.name}：没有更多能进的章节（${again.message || '未知原因'}）`);
+						outcome = 'idle';
+						break;
+					}
+
+					await refreshCourseReady(uid);
+					setStatus(uid, { state: 'running', message: `正在刷课：${course.name}`, courseName: course.name });
+					outcome = await waitCourseFinished(uid, course.name);
+				}
+
+				if (outcome === 'done') {
+					const latest = readPlan(browser);
+					markCourseDone(latest.study, { name: hit.name, platform: list.platform || '' });
+					writePlan(browser, latest);
+					finished += 1;
+					planLog(uid, `${course.name}：任务点已全部完成，记录并关闭课程标签`);
+					await proc.callWorkerTimeout('closeCoursePages', [], 30 * 1000).catch(() => undefined);
+					await sleep(3000);
+					continue;
+				}
+
+				if (outcome === 'stalled') {
+					failures.push(`${course.name}（刷课被暂停）`);
+					planLog(uid, `${course.name}：刷课被暂停，停止批量`);
+					break;
+				}
+
+				if (outcome === 'idle') {
+					failures.push(`${course.name}（脚本已停，任务点可能没刷完）`);
+					planLog(uid, `${course.name}：脚本已停止推进，跳过这门`);
+					await proc.callWorkerTimeout('closeCoursePages', [], 30 * 1000).catch(() => undefined);
+					await sleep(2000);
+					continue;
+				}
+
+				if (outcome === 'stuck') {
+					failures.push(`${course.name}（还有章节没刷完，脚本不再往后推进）`);
+					planLog(uid, `${course.name}：补进未完成章节之后仍然卡住，先跳过（不记已完成）`);
+					await proc.callWorkerTimeout('closeCoursePages', [], 30 * 1000).catch(() => undefined);
+					await sleep(2000);
+					continue;
+				}
+
+				/** `lost`：连续多次读不到进度，浏览器/子进程那边出问题了 */
+				failures.push(`${course.name}（浏览器无响应，读不到刷课进度）`);
+				planLog(uid, `${course.name}：浏览器无响应，先跳过`);
+
+				/** 出问题也要把课程标签关掉，否则下一门会在它上面接着点 */
+				await proc.callWorkerTimeout('closeCoursePages', [], 30 * 1000).catch(() => undefined);
+				await sleep(2000);
+			} catch (e) {
+				const text = errorText(e);
+				failures.push(`${course.name}（${text}）`);
+				planLog(uid, `${course.name}：失败 ${text}`);
+			}
+		}
+
+		const total = queue.length;
+		const message = failures.length
+			? `批量刷课结束：完成 ${finished}/${total} 门，未完成 ${failures.length} 门（${failures.join('；')}）`
+			: `批量刷课结束：${finished}/${total} 门已刷完`;
+		setStatus(uid, { state: failures.length ? 'error' : 'done', message, courseName: '' });
+		planLog(uid, message);
+		if (!opts || !opts.silent) {
+			notify('自动刷课', message, `auto-study-${uid}`, {
+				type: failures.length ? 'error' : 'success',
+				duration: 8000
+			});
+		}
+		return getStatus(uid);
+	} catch (e) {
+		const message = errorText(e);
+		/** 跨进程传回来的错误只剩 message，顺带把栈的前几行记下来，出问题时才有得查 */
+		const stack =
+			e && (e as any).stack
+				? String((e as any).stack)
+						.split('\n')
+						.slice(0, 3)
+						.join(' <- ')
+				: '';
+		setStatus(uid, { state: 'error', message, courseName: '' });
+		planLog(uid, '失败：' + message + (stack ? ` @ ${stack}` : ''));
+		if (!opts || !opts.silent) {
+			notify('自动刷课失败', message, `auto-study-${uid}`, { type: 'error', duration: 8000 });
+		}
+		throw e;
+	} finally {
+		studyLocks[uid] = false;
+	}
+}
+
+/**
+ * 执行一次「读取课程 → 进入课程」（单门）
+ *
+ * 作业 / 考试以及只选了一门且不开批量时的兜底路径：进去把内容打开就返回，
+ * 后续推进交给页面里的脚本。
+ *
+ * `silent` 为真时不弹桌面通知（定时任务里由定时器统一汇报，避免半夜弹窗）。
+ */
+async function runStudySingle(uid: string, opts?: { silent?: boolean }): Promise<StudyStatus> {
 	const browser = findBrowser(uid);
 	if (!browser) throw new Error('浏览器实例不存在');
 
@@ -582,7 +1135,7 @@ export async function runStudy(uid: string, opts?: { silent?: boolean }): Promis
 
 		/** 刷新记住的课程：编号/直链会随列表变化，下次直接用最新的 */
 		const refreshed = readPlan(browser);
-		refreshed.study.course = {
+		const freshCourse = {
 			...(refreshed.study.course || course),
 			id: hit.id,
 			name: hit.name,
@@ -591,6 +1144,11 @@ export async function runStudy(uid: string, opts?: { silent?: boolean }): Promis
 			platform: list.platform || '',
 			savedAt: Date.now()
 		};
+		refreshed.study.course = freshCourse;
+		/** 多选时代真正生效的是 `courses`：`course` 只是它的镜像，不改这里等于白改 */
+		refreshed.study.courses = (refreshed.study.courses || []).map((item) =>
+			item.name === course.name ? { ...item, ...freshCourse } : item
+		);
 		writePlan(browser, refreshed);
 
 		/**
@@ -739,6 +1297,8 @@ export interface NextChapterResult {
 	no: string;
 	/** 还有多少节可进（含即将进入的这一节） */
 	remaining: number;
+	/** 目录里一节都没有（空课程 / 内容还没发布）：要跳过，但不能记成「已刷完」 */
+	empty?: boolean;
 	message: string;
 	url: string;
 }
@@ -775,12 +1335,16 @@ const TARGET_SHORT: Record<AutomationTarget, string> = {
  * 失败用返回值表达而不是抛异常：进课本身是成功的，不该因为「没有作业」
  * 就把整次自动刷课判成失败。
  */
-async function openStudyTarget(uid: string, target: AutomationTarget): Promise<{ entered: boolean; message: string }> {
+async function openStudyTarget(
+	uid: string,
+	target: AutomationTarget
+): Promise<{ entered: boolean; message: string; empty?: boolean }> {
 	if (target === 'none') return { entered: false, message: '' };
 
 	if (target === 'chapter') {
 		const result = await enterNextChapter(uid);
-		return { entered: !!result.entered, message: result.message || '' };
+		/** empty 要透传：上层靠它区分「目录为空（跳过本轮）」和「已完成（记为完成）」 */
+		return { entered: !!result.entered, message: result.message || '', empty: !!result.empty };
 	}
 
 	/** target 只剩 work / exam，正好就是目录类型 */
@@ -1016,11 +1580,7 @@ async function tick(): Promise<void> {
 }
 
 /** 单台实例的定时逻辑 */
-async function handleSchedule(
-	browser: Browser,
-	schedule: AutomationSchedule,
-	queue?: PlatformQueue
-): Promise<void> {
+async function handleSchedule(browser: Browser, schedule: AutomationSchedule, queue?: PlatformQueue): Promise<void> {
 	const uid = browser.uid;
 	const now = new Date();
 	const session = activeSession(schedule, now);
@@ -1099,7 +1659,8 @@ async function handleSchedule(
 				 * 否则课白开一上午，用户只看到「启动了却什么都没干」。
 				 */
 				const study = readPlan(browser).study;
-				if (!study.course) {
+				const chosen = study.courses || [];
+				if (!chosen.length) {
 					planLog(uid, '定时启动：方案里还没有课程，无法自动进课');
 					notify(
 						'定时任务已启动浏览器',
@@ -1111,7 +1672,9 @@ async function handleSchedule(
 					planLog(uid, '定时启动：已选课但「自动刷课」开关是关的');
 					notify(
 						'定时任务已启动浏览器',
-						`已选课程「${study.course.name}」，但「自动刷课」开关没打开，所以不会自动进课。`,
+						`已选 ${chosen.length} 门课程（${chosen[0].name}${
+							chosen.length > 1 ? ' 等' : ''
+						}），但「自动刷课」开关没打开，所以不会自动进课。`,
 						`auto-nostudy-${uid}`,
 						{ type: 'info', duration: 10000 }
 					);

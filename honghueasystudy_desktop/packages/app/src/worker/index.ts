@@ -7,6 +7,7 @@ import {
 	BrowserContext,
 	Page,
 	Frame,
+	Route,
 	ElementHandle,
 	LaunchOptions,
 	Response,
@@ -14,7 +15,12 @@ import {
 } from 'playwright-core';
 import { AppStore } from '../../types';
 import { AutomationScripts } from '../scripts/index';
-import { attachAutomationOverlay, getAutomationOverlay, isOperatingAction, type AutomationOverlay } from './automation-overlay';
+import {
+	attachAutomationOverlay,
+	getAutomationOverlay,
+	isOperatingAction,
+	type AutomationOverlay
+} from './automation-overlay';
 import { Config } from '../scripts/interface';
 import { isFieldVisible } from '../scripts/script-values';
 import _get from 'lodash/get';
@@ -456,6 +462,14 @@ export class ScriptWorker {
 	 * 读章节 / 作业 / 考试都要在**这一个**页面上点菜单，所以必须单独记住它。
 	 */
 	private coursePage?: Page;
+	/**
+	 * 当前这门课的课程主页地址（`…/mycourse/stu?courseid=…`）
+	 *
+	 * 课程主页一旦被关掉、或被学习页顶掉（同一个标签点了章节就变成 `studentstudy`），
+	 * 手上的 `coursePage` 引用就失效了。记住地址才能重开回来 —— 批量刷课要靠它
+	 * 判断「这门课还有没有没刷的章」，课程被用户手动关掉时也靠它恢复。
+	 */
+	private courseHomeUrl = '';
 	/**
 	 * 上一次识别到的平台 id
 	 *
@@ -1010,7 +1024,7 @@ export class ScriptWorker {
 		const mainFrame = page.mainFrame();
 		const frames = page.frames();
 		const frameItems: any[] = [];
-		let mainSummary: any = undefined;
+		let mainSummary: any;
 
 		for (let i = 0; i < frames.length; i++) {
 			const frame = frames[i];
@@ -1437,6 +1451,335 @@ export class ScriptWorker {
 		return { paused, leftPages, message };
 	}
 
+	/**
+	 * 当前刷课的进度快照（只读）
+	 *
+	 * 关键点：**学习页旁边那份章节目录本身就带完成状态**（`.posCatalog_level li`
+	 * 里的 `icon_yiwanc` / `icon_Completed` 图标，以及 `input.jobUnfinishCount`
+	 * 这类剩余任务点数），直接读它就能知道这门课还剩几节，
+	 * 不用切回课程主页去点菜单 —— 那一下会把正在播的视频打断，也不是脚本的推进方式。
+	 *
+	 * `playing`（有没有媒体在播）、`chapterId`（第几节）、`activeTask`（本节第几个任务点）
+	 * 三者任一变化都说明脚本还在动，用来区分「刷完了」和「卡住了」。
+	 */
+	async studyState(): Promise<{
+		playing: number;
+		url: string;
+		chapterId: string;
+		activeTask: string;
+		chapters: { total: number; done: number; remaining: number };
+		/**
+		 * 当前已经在目录最后一节
+		 *
+		 * 脚本只会往后推进，到这儿就退无可退；前面章节漏掉的任务点它不会回去补，
+		 * 只会弹「仍然有任务点未完成，请手动切换至未完成的章节」然后停住。
+		 */
+		atLastChapter: boolean;
+		/**
+		 * 扩展脚本自己报了「我停了」（实时同步通道的 `state` 事件，`active: false`）
+		 *
+		 * 比读页面可靠得多：刷完、手动停、脚本报错都会发这条，
+		 * 配合 `chapters.remaining === 0` 才是「真的刷完了」。
+		 */
+		scriptStopped: boolean;
+		/**
+		 * 扩展主动上报「本门课任务点已全部完成」（`course-finished` 事件）
+		 *
+		 * 和 `scriptStopped` 的区别：脚本停下不等于刷完（它可能停在最后一节、
+		 * 前面章节还有没做的任务点）。这条是脚本自己确认过 `isFinishedAllChapters()`
+		 * 才发的，可以直接判完成；`closeCoursePages` 会清掉，不会串到下一门课。
+		 */
+		courseFinished: boolean;
+		/** 脚本自己弹了「全部任务点已完成！」 */
+		finished: boolean;
+		/** 脚本自己说卡住了（仍有任务点 / 闯关未通过），空串表示没说 */
+		blocked: string;
+	}> {
+		/**
+		 * 同步通道的记录必须最先取，早退之前就要拿到
+		 *
+		 * 脚本报完「课程已完成」后页面可能被关掉或跳走，这时 DOM 什么也读不到；
+		 * 如果按「没有课程页 → 返回空快照」早退，最可靠的那条信号反而丢了。
+		 */
+		const syncRecord = this.browser ? extSyncRecords.get(this.browser) : undefined;
+		const now = Date.now();
+		/**
+		 * 只让「声称还在跑」的状态过期
+		 *
+		 * 心跳只给 active 的来源续租：脚本被强杀 / 浏览器崩溃时，那条 active 会一直挂着，
+		 * 永远等不到「全部 inactive」。所以 active 超过 60 秒没刷新就丢掉。
+		 * 而 inactive 是**结论**（脚本自己说停了），不能设保质期 —— 脚本停了就不再发心跳，
+		 * 一过期就等于把「已停」抹掉，白等几分钟安静时长。
+		 */
+		const syncStates = syncRecord
+			? [...syncRecord.states.values()].filter(
+					(item) => !item.active || now - item.at < EXT_SYNC_STATE_STALE_MS
+			  )
+			: [];
+		const lastStateAt = syncStates.reduce((max, item) => Math.max(max, item.at), 0);
+		/**
+		 * 「脚本已停」= 所有还在有效期内的来源都报过 inactive，且最后一条报过 2 秒
+		 *
+		 * 2 秒是给切章节留的：脚本切页时会短暂断一下心跳，卡在那一下判完成
+		 * 会把还没刷完的课记成已完成。
+		 */
+		const scriptStopped = syncStates.length > 0 && syncStates.every((item) => !item.active) && now - lastStateAt > 2000;
+		const courseFinished = !!syncRecord?.courseFinished;
+
+		const empty = {
+			playing: 0,
+			url: '',
+			chapterId: '',
+			activeTask: '',
+			/** remaining = -1 表示这份目录没读到（非超星 / 结构变了） */
+			chapters: { total: 0, done: -1, remaining: -1 },
+			atLastChapter: false,
+			scriptStopped,
+			courseFinished,
+			finished: false,
+			blocked: ''
+		};
+		if (!this.browser) return empty;
+
+		const pages = this.browser.pages().filter((item) => !item.isClosed());
+		const platformPages = pages.filter((item) => !!detectCoursePlatform(item.url()));
+		const page =
+			platformPages.find((item) => /\/mycourse\/studentstudy/i.test(item.url())) ||
+			(this.automationPage && !this.automationPage.isClosed() ? this.automationPage : undefined) ||
+			platformPages[0];
+		if (!page) return empty;
+
+		const frames = [page, ...pageFrames(page)].slice(0, 12);
+
+		/** 1) 章节目录：哪个 frame 有就读哪个（学习页顶层通常就带着） */
+		let chapters = { total: 0, done: -1, remaining: -1 };
+		let activeTask = '';
+		let chapterId = '';
+		/** 当前是不是已经站在目录最后一节：脚本只会往后推，到这儿就退无可退 */
+		let atLastChapter = false;
+		for (const frame of frames) {
+			const detail = await frame
+				.evaluate(() => {
+					const norm = (v: any) =>
+						String(v === null || v === undefined ? '' : v)
+							.replace(/\s+/g, ' ')
+							.trim();
+
+					/**
+					 * 首选：与脚本 `CXAnalyses.getChapterInfos()` 完全同一套判据
+					 *
+					 * 那句「全部任务点已完成！」就是它算出来的 —— 条目是
+					 * `[onclick^="getTeacherAjax"]`，每条剩余任务点在
+					 * `parentElement .jobUnfinishCount` 的 value 里，
+					 * `every(unFinishCount === 0)` 为真才算全部完成。
+					 * 跟它对齐，我们的结论才不会和弹窗打架。
+					 */
+					let total = 0;
+					let done = 0;
+					/** 目录最后一节的 chapterId */
+					let lastChapterId = '';
+					const nodes = Array.from(document.querySelectorAll('[onclick^="getTeacherAjax"]'));
+					for (const el of nodes) {
+						const box = (el.parentElement || el) as Element;
+						const jobEl = (box.querySelector('.jobUnfinishCount') ||
+							el.querySelector('.jobUnfinishCount') ||
+							box.querySelector('.knowledgeJobCount')) as HTMLInputElement | null;
+						const pending = jobEl ? Number(jobEl.value || 0) : 0;
+						total += 1;
+						if (pending <= 0) done += 1;
+
+						/** onclick 形如 getTeacherAjax('courseId','clazzId','chapterId')，第三个才是章节 */
+						const args = String(el.getAttribute('onclick') || '').match(
+							/\(\s*'([^']*)'\s*,\s*'([^']*)'\s*,\s*'([^']*)'/
+						);
+						if (args && args[3]) lastChapterId = args[3];
+					}
+
+					/** 兜底：非超星，或页面结构变了 —— 退回侧边目录的图标判定 */
+					if (!total) {
+						for (const el of Array.from(document.querySelectorAll('.posCatalog_level li'))) {
+							const name = norm(el.textContent);
+							if (!name) continue;
+							/** 章名分组（如「1 必修部分」）不是小节，算进分母会让 remaining 永远不为 0 */
+							if (!el.querySelector('a[onclick], a[href]') && !/^\d+(\.\d+)+/.test(name)) continue;
+							total += 1;
+							const icon = el.querySelector('[class*="icon_yiwanc"], [class*="icon_Completed"]');
+							const jobEl = el.querySelector(
+								'input.jobUnfinishCount, input.knowledgeJobCount'
+							) as HTMLInputElement | null;
+							const pending = jobEl ? Number(jobEl.value || 0) : 0;
+							const cls = String(el.className || '') + (icon ? ' ' + String(icon.className || '') : '');
+							if (pending <= 0 && (/icon_yiwanc|icon_Completed/.test(cls) || /已完成/.test(name))) done += 1;
+						}
+					}
+					if (!total) return null;
+
+					const active = document.querySelector('#prev_tab li.active, .prev_ul li.active');
+					let id = '';
+					try {
+						id = new URL(location.href).searchParams.get('chapterId') || '';
+					} catch (e) {
+						id = '';
+					}
+					return {
+						total,
+						done,
+						remaining: total - done,
+						activeTask: norm(active && active.textContent).slice(0, 20),
+						chapterId: id,
+						atLastChapter: !!lastChapterId && !!id && id === lastChapterId
+					};
+				})
+				.catch(() => null);
+			if (!detail) continue;
+			chapters = { total: detail.total, done: detail.done, remaining: detail.remaining };
+			activeTask = detail.activeTask;
+			chapterId = detail.chapterId;
+			atLastChapter = !!detail.atLastChapter;
+			break;
+		}
+
+		if (!chapterId) {
+			try {
+				chapterId = new URL(page.url()).searchParams.get('chapterId') || '';
+			} catch {
+				chapterId = '';
+			}
+		}
+
+		/**
+		 * 2) 有没有媒体在播 + 脚本自己有没有撂挑子
+		 *
+		 * 刷课脚本推到最后一个章节的最后一个任务点时，会自己弹一条
+		 * 「全部任务点已完成！」（`$modal.alert` + 系统通知）。
+		 *
+		 * **但这句文案基本读不到**：脚本的整套 UI 都挂在
+		 * `wrapper.attachShadow({ mode: 'closed' })` 里（见 vendor 的 honghu 入口），
+		 * shadow DOM 的文本不会出现在 `innerText` / `textContent` 中，closed 模式
+		 * 连 `element.shadowRoot` 都拿不到。所以 `finished` 只能当「万一哪天脚本
+		 * 改成普通弹层」的兼容信号，**不能作为完成判定的唯一依据** ——
+		 * 真正的完成判定靠上面的章节目录（图标 + 剩余任务点数）。
+		 */
+		let playing = 0;
+		let finished = false;
+		let blocked = '';
+		for (const frame of frames) {
+			const snap = await frame
+				.evaluate(() => {
+					let n = 0;
+					(Array.from(document.querySelectorAll('video,audio')) as HTMLMediaElement[]).forEach((media) => {
+						if (!media.paused && !media.ended) n += 1;
+					});
+					const text = (document.body && document.body.innerText) || '';
+					return {
+						playing: n,
+						finished: /全部任务点已完成/.test(text),
+						blocked: /仍然有任务点未完成|请手动切换至未完成的章节|闯关模式/.test(text)
+					};
+				})
+				.catch(() => null);
+			if (!snap) continue;
+			playing += snap.playing;
+			if (snap.finished) finished = true;
+			if (snap.blocked && !blocked) blocked = '仍有任务点未完成（脚本已停下）';
+		}
+
+		/**
+		 * `scriptStopped` / `courseFinished` 已在函数开头算好：
+		 *
+		 * 要求「明确 inactive」并且已经过去 2 秒 —— 切章节时脚本会短暂断一下心跳，
+		 * 卡在这 2 秒里判完成会把还没刷完的课记成已完成。
+		 */
+
+		return {
+			playing,
+			url: page.url(),
+			chapterId,
+			activeTask,
+			chapters,
+			/** 已经在目录最后一节：脚本只会往后推，到这儿就停住不动了 */
+			atLastChapter,
+			scriptStopped,
+			courseFinished,
+			finished,
+			blocked
+		};
+	}
+
+	/**
+	 * 关掉当前课程（课程主页 + 它的学习页标签）
+	 *
+	 * 批量刷课一门刷完就关掉再点下一门，不关的话十几门课会堆出十几个标签，越刷越卡。
+	 * **只关「某门课」的页**：`/mycourse/stu` 课程主页与 `studentstudy` / `knowledge/cards` 学习页；
+	 * 平台的课程列表（个人主页）和本地导航页都留着 —— 下一门课还得在上面点。
+	 */
+	async closeCoursePages(): Promise<{ closed: number; kept: number }> {
+		if (!this.browser) throw new Error('浏览器尚未启动');
+
+		const serverPort = this.store?.server?.port || 15319;
+		const pages = this.browser.pages().filter((item) => !item.isClosed());
+		/** 学习页：`studentstudy` 与 `knowledge/cards`，这两类关掉就等于退出这门课 */
+		const isStudyTab = (url: string) =>
+			!!detectCoursePlatform(url) &&
+			(/\/mycourse\/studentstudy/i.test(url) || /\/knowledge\/(cards|studentstudy)/i.test(url));
+		const isCourseHome = (url: string) => !!detectCoursePlatform(url) && isCoursePageUrl(url);
+
+		let closed = 0;
+		const closedUrls: string[] = [];
+		for (const page of pages) {
+			const url = page.url();
+			if (isBookmarksPageUrl(url, serverPort)) continue;
+			if (!isStudyTab(url) && !isCourseHome(url)) continue;
+			/** 至少留一张：全关掉浏览器就是空白页，下一门课没地方点 */
+			if (pages.length - closed <= 1) {
+				/**
+				 * 浏览器里只剩这一张了，不能关
+				 *
+				 * 但也不能就这么留着 —— 留着等于这门课没退出去，下一门会在
+				 * 学习页上找课程，必然点不动。这里把它导航回课程列表，
+				 * 效果等同于「离开这门课」，列表页还在，下一门点得动。
+				 */
+				const platform = detectCoursePlatform(url);
+				if (platform && platform.listUrl) {
+					await page.goto(platform.listUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => undefined);
+					closedUrls.push(`导航回列表：${url.slice(0, 60)}`);
+					closed += 1;
+				}
+				break;
+			}
+			await page.close().catch(() => {});
+			closedUrls.push(url.slice(0, 90));
+			closed += 1;
+		}
+
+		/**
+		 * 关完把「个人主页 / 课程列表」记回来
+		 *
+		 * 下一门课要在它上面找 `data-hh-course` 标记；不记的话 `acquireAutomationPage`
+		 * 可能挑到别的普通网页，进课就会报「列表里没有找到这门课」。
+		 */
+		const home = this.browser
+			.pages()
+			.filter((item) => !item.isClosed())
+			.find((item) => !!detectCoursePlatform(item.url()) && !isStudyTab(item.url()) && !isCourseHome(item.url()));
+		this.automationPage = home;
+		this.automationPlatformId = '';
+		/** 课程页已经关了，引用与地址都必须清掉：留着会让下一门课去重开上一门 */
+		this.coursePage = undefined;
+		this.courseHomeUrl = '';
+		/**
+		 * 脚本上报的状态与事件都要清掉
+		 *
+		 * 不清的话，上一门课刷完时留下的 `active: false` 和 `course-finished`
+		 * 会一直生效：下一门课刚进去看到「脚本已停 / 课程已完成」就立刻判完成，
+		 * 把没刷的课记成已完成。
+		 */
+		if (this.browser) extSyncRecords.delete(this.browser);
+		if (closed) this.info(`[自动化] 已关闭 ${closed} 个课程标签：${closedUrls.join(' | ')}`);
+
+		return { closed, kept: pages.length - closed };
+	}
+
 	// ------------------------------------------------------------ 远程自动化
 
 	/**
@@ -1458,9 +1801,7 @@ export class ScriptWorker {
 		const name = String((options && options.name) || '').trim();
 		if (!name) throw new Error('缺少脚本名称');
 
-		const script = AutomationScripts.find(
-			(item) => item.name === name || (item.aliases || []).includes(name)
-		);
+		const script = AutomationScripts.find((item) => item.name === name || (item.aliases || []).includes(name));
 		if (!script) throw new Error('未知的自动化脚本：' + name);
 
 		const configs = this.buildAutomationConfig(script, (options && options.configs) || {});
@@ -1650,7 +1991,8 @@ export class ScriptWorker {
 		 * Cookie 是按 context 持久化的，只要还留着一个平台域名的 Cookie，
 		 * 就知道该去哪个平台读课程。
 		 */
-		let platform = detectCoursePlatform(safePageUrl(page)) || this.rememberedPlatform() || (await this.platformFromCookies());
+		let platform =
+			detectCoursePlatform(safePageUrl(page)) || this.rememberedPlatform() || (await this.platformFromCookies());
 
 		/**
 		 * 超星把「我的课程」整个放在 iframe 里（`i.chaoxing.com/base` 主文档只有导航），
@@ -1664,6 +2006,17 @@ export class ScriptWorker {
 					break;
 				}
 			}
+		}
+
+		/**
+		 * 超星：**每次**读课程前先点一次「课程」菜单
+		 *
+		 * 不能等到「抽不到」再点 —— 首页的课表 / 推荐位偶尔也能抽出几门假课程，
+		 * 一旦抽到就跳过点击，表现就是一直停在首页、一门课都进不去。
+		 */
+		if (platform && platform.id === 'chaoxing') {
+			page = await this.openChaoxingCourseList(page);
+			platform = detectCoursePlatform(safePageUrl(page)) || platform;
 		}
 
 		const extract = async (target: Page | Frame) => {
@@ -1775,24 +2128,52 @@ export class ScriptWorker {
 			}
 
 			/** 导航后 frame 会重建，必须重新收集（超星「我的课程」就在 iframe 里） */
-			const afterNav: (Page | Frame)[] = [page];
-			for (const frame of pageFrames(page)) {
-				if (frame === page.mainFrame()) continue;
-				if (!detectCoursePlatform(safeFrameUrl(frame))) continue;
-				if (isLoginPageUrl(safeFrameUrl(frame))) continue;
-				afterNav.push(frame);
-			}
-
-			for (const target of afterNav) {
-				const result = await extract(target);
-				if (!result) continue;
-				if (result.items.length) {
-					items = result.items;
-					pageTitle = result.pageTitle || pageTitle;
-					used = target;
-					break;
+			const collectTargets = (): (Page | Frame)[] => {
+				const list: (Page | Frame)[] = [page];
+				for (const frame of pageFrames(page)) {
+					if (frame === page.mainFrame()) continue;
+					if (!detectCoursePlatform(safeFrameUrl(frame))) continue;
+					if (isLoginPageUrl(safeFrameUrl(frame))) continue;
+					list.push(frame);
 				}
-				if (!pageTitle) pageTitle = result.pageTitle || '';
+				return list;
+			};
+
+			const collectFrom = async (targets: (Page | Frame)[]) => {
+				for (const target of targets) {
+					const result = await extract(target);
+					if (!result) continue;
+					if (result.items.length) {
+						items = result.items;
+						pageTitle = result.pageTitle || pageTitle;
+						used = target;
+						return;
+					}
+					if (!pageTitle) pageTitle = result.pageTitle || '';
+				}
+			};
+
+			await collectFrom(collectTargets());
+
+			/**
+			 * 课程列表有可能是异步渲染出来的，再给两轮
+			 *
+			 * 「点课程菜单」已经在上面的 `openChaoxingCourseList` 里做过，
+			 * 这里只负责等渲染，不重复点击。
+			 */
+			for (let attempt = 0; attempt < 2 && !items.length; attempt++) {
+				await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+
+				/** 菜单偶尔会开新标签（个别版本），把新出现的平台页接过来 */
+				const extra = browser
+					.pages()
+					.filter((item) => !item.isClosed() && item !== page)
+					.filter((item) => !!detectCoursePlatform(safePageUrl(item)))
+					.filter((item) => !isLoginPageUrl(safePageUrl(item)))
+					.pop();
+				if (extra) page = extra;
+
+				await collectFrom(collectTargets());
 			}
 		}
 
@@ -1820,9 +2201,103 @@ export class ScriptWorker {
 		};
 	}
 
+	/**
+	 * 点开超星个人空间的「课程」菜单
+	 *
+	 * 侧边栏是异步渲染的：刚导航到 `/base` 时可能还没出来，所以分几轮找。
+	 * 命中后用 Playwright 的 locator 做一次真实点击 —— SPA 菜单绑的是
+	 * pointerdown / mouseup，脚本里的 `el.click()` 常常没反应。
+	 * 顶层找不到就进 iframe 找：个别版本把菜单嵌在 frame 里。
+	 */
+	private async clickCourseEntry(page: Page): Promise<boolean> {
+		/**
+		 * 目标是个人空间页（`*chaoxing.com/base`），**不一定是 `page`**：
+		 * 启动后手上那张自动化页可能是学习页、课程页或别的标签，
+		 * 左侧「课程」菜单在另一张页上，只认 `page` 会一直找不到。
+		 */
+		const homeRx = /^https?:\/\/([^/]*\.)?chaoxing\.com\/base/i;
+		const hosts = [page, ...(this.browser ? this.browser.pages() : [])]
+			.filter((item, index, arr) => !item.isClosed() && arr.indexOf(item) === index)
+			.filter((item) => homeRx.test(safePageUrl(item)));
+		if (!hosts.length) {
+			this.info('[远程] 没有超星个人空间页，跳过「课程」菜单');
+			return false;
+		}
+
+		/** 侧边栏可能还在渲染：最多试两轮，别把「读一次列表」拖成一分钟 */
+		for (let round = 0; round < 2; round++) {
+			if (round) await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+
+			for (const host of hosts) {
+				for (const target of [host, ...pageFrames(host)].slice(0, 8)) {
+					/** 异常也要落到日志里：被 catch 吞掉的话，外部只能看到「根本没点」 */
+					const result = String(
+						(await target.evaluate(markCourseMenuInPage).catch((e: any) => 'error:' + String((e && e.message) || e))) ||
+							''
+					);
+					if (!result.startsWith('ok:')) {
+						this.info(`[远程] 课程菜单没点到：${result || '（无返回）'}`);
+						continue;
+					}
+					this.info(`[远程] 课程菜单命中：${result}`);
+
+					const locator = target.locator('[data-hh-course-menu="1"]').first();
+					const clicked = await locator
+						.click({ timeout: 5000 })
+						.then(() => true)
+						.catch(() => false);
+					/** 真实点击被浮层挡住时，退回一次 DOM 事件 */
+					if (!clicked) await locator.dispatchEvent('click').catch(() => undefined);
+
+					/** 等 SPA 路由 / 内层 iframe 把课程列表渲染出来 */
+					await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+					this.info('[远程] 已点击「课程」菜单，等待课程列表渲染');
+					return true;
+				}
+			}
+		}
+		this.info('[远程] 没找到「课程」菜单入口，保持当前页面');
+		return false;
+	}
+
+	/**
+	 * 把超星浏览器带到「课程」列表上（每次读课程前都走一遍）
+	 *
+	 * 1. 已经在课程列表页（`mycourse/studentcourse`）：直接返回，不必再点；
+	 * 2. 正在学习页（`studentstudy`）：同样不动 —— 那是正在刷课，导航走会打断；
+	 * 3. 其余情况：先落到个人空间首页（`listUrl`），再点左侧「课程」菜单。
+	 *
+	 * 用户的原话是「每次读取课程时先点一次旁边的课程」：个人空间首页只有
+	 * 课表 / 推荐位，课程列在菜单后面，不点这一下永远是 0 门。
+	 */
+	private async openChaoxingCourseList(page: Page): Promise<Page> {
+		const url = safePageUrl(page);
+		if (/\/mycourse\/studentcourse/i.test(url)) return page;
+		if (/\/mycourse\/studentstudy/i.test(url)) return page;
+
+		if (!/\/base/i.test(url)) {
+			const base = 'https://i.chaoxing.com/base';
+			this.info(`[远程] 打开超星个人空间：${base}`);
+			await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => undefined);
+			await page.bringToFront().catch(() => undefined);
+			await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+		}
+
+		await this.clickCourseEntry(page);
+		return page;
+	}
+
 	/** 进入指定课程（列表项由 listCourses 打标记，这里按标记点击或直接跳转） */
 	async enterCourse(options: { id: string; name?: string }): Promise<{ url: string; title: string; moved: boolean }> {
 		if (!this.browser) throw new Error('浏览器尚未启动');
+		/**
+		 * 换课开始：先清掉上一门课残留的同步记录
+		 *
+		 * `course-finished` 是「这门课刷完了」的结论，一旦串到下一门，
+		 * 下一门刚进去就会被判完成、直接记成已完成。`closeCoursePages` 也会清，
+		 * 但远程/定时可以绕过它直接调进课，这里必须再兜一道。
+		 */
+		extSyncRecords.delete(this.browser);
 		/** 进课要点列表、等跳转，属于「正在自动操作」 */
 		getAutomationOverlay(this.browser)?.pulse();
 
@@ -2080,7 +2555,16 @@ export class ScriptWorker {
 		const title = rawTitle && rawTitle !== '智慧树' && rawTitle !== '超星' ? rawTitle : wantName || rawTitle;
 
 		/** 记住这个课程页：读章节 / 作业 / 考试都要在它上面点菜单 */
-		if (active && !active.isClosed() && isCoursePageUrl(active.url())) this.coursePage = active;
+		if (active && !active.isClosed()) {
+			if (isCoursePageUrl(active.url())) {
+				this.coursePage = active;
+				this.courseHomeUrl = active.url();
+			} else {
+				/** 有的平台直接落在学习页：课程主页地址靠 URL 反推，之后被关掉时用它重开 */
+				const guessed = this.courseHomeCandidates([active])[0];
+				if (guessed) this.courseHomeUrl = guessed;
+			}
+		}
 
 		return { url: active.url(), title, moved };
 	}
@@ -2114,16 +2598,48 @@ export class ScriptWorker {
 		if (!meta) throw new Error('未知的目录类型：' + String(kind));
 
 		const page = await this.requireCoursePage();
-		const frame = await this.openCatalog(page, kind);
+		let frame = await this.openCatalog(page, kind);
 
-		const result = await frame.evaluate(extractCatalogInPage, { kind }).catch((e: any) => {
-			throw new Error('读取「' + meta.title + '」失败：' + String(e && e.message ? e.message : e));
-		});
+		let result = await this.extractCatalog(frame, meta.title, kind);
+
+		/**
+		 * 读到 0 条要再等等，不能立刻下结论
+		 *
+		 * `waitCatalogFrame` 只能确认「iframe 里有文字了」，章节列表本身是异步渲染的：
+		 * 页面刚出标题、条目还没出来时抽一次就是 0 条，直接判成
+		 * 「目录里一节都没有」会让这门课被秒退，白跳过一门还有内容的课。
+		 */
+		for (let attempt = 0; attempt < 5 && !result.items.length; attempt++) {
+			await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+			/** iframe 可能在这一秒里被重建，重新找一次 */
+			frame = this.findCatalogFrame(page, kind) || frame;
+			const again = await this.extractCatalog(frame, meta.title, kind).catch(() => null);
+			if (again) result = again;
+		}
 
 		return {
 			kind,
 			title: meta.title,
 			url: result.url || frame.url(),
+			items: result.items || [],
+			summary: result.summary || '',
+			empty: !!result.empty,
+			message: result.message || ''
+		};
+	}
+
+	/** 抽一次目录：统一处理 evaluate 失败时的报错文案 */
+	private async extractCatalog(
+		frame: Frame,
+		title: string,
+		kind: CatalogKind
+	): Promise<{ url: string; items: CatalogItem[]; summary: string; empty: boolean; message: string }> {
+		const result = await frame.evaluate(extractCatalogInPage, { kind }).catch((e: any) => {
+			throw new Error('读取「' + title + '」失败：' + String(e && e.message ? e.message : e));
+		});
+
+		return {
+			url: result.url || '',
 			items: result.items || [],
 			summary: result.summary || '',
 			empty: !!result.empty,
@@ -2190,6 +2706,8 @@ export class ScriptWorker {
 		remaining: number;
 		message: string;
 		url: string;
+		/** 目录里一节都没有（空课程 / 内容还没发布）：要跳过，但不能记成「已刷完」 */
+		empty: boolean;
 	}> {
 		if (this.browser) getAutomationOverlay(this.browser)?.pulse();
 		const skip = (options && options.skipIds) || [];
@@ -2201,16 +2719,25 @@ export class ScriptWorker {
 
 		if (!next) {
 			const locked = catalog.items.filter((item) => item.status === 'locked').length;
+			/**
+			 * 目录空 ≠ 刷完了
+			 *
+			 * 有的课目录里一节都没有（未发布 / 只有资料），这种课以后可能补上内容，
+			 * 所以文案要跟「全部完成」分开，调用方据此决定「跳过」还是「记为已完成」。
+			 */
+			const empty = catalog.items.length === 0;
 			return {
 				entered: false,
 				chapterId: '',
 				title: '',
 				no: '',
 				remaining: 0,
-				message:
-					locked > 0
-						? '能进的章节都刷完了，剩下 ' + locked + ' 节要先完成前面的闯关任务点'
-						: '这门课的章节已经全部完成',
+				empty,
+				message: empty
+					? '这门课的目录里一节都没有（可能还没发布内容）'
+					: locked > 0
+					? '能进的章节都刷完了，剩下 ' + locked + ' 节要先完成前面的闯关任务点'
+					: '这门课的章节已经全部完成',
 				url: catalog.url
 			};
 		}
@@ -2222,6 +2749,7 @@ export class ScriptWorker {
 			title: next.title,
 			no: next.no,
 			remaining: todo.length,
+			empty: false,
 			message: '已进入 ' + (next.no ? next.no + ' ' : '') + next.title,
 			url: landed.url
 		};
@@ -2255,7 +2783,7 @@ export class ScriptWorker {
 		return { ready: false, url: '' };
 	}
 
-	/** 取课程页：缓存优先，其次按 URL 在现有标签里找 */
+	/** 取课程页：缓存优先，其次按 URL 在现有标签里找，最后按记下的地址重开 */
 	private async requireCoursePage(): Promise<Page> {
 		const cached = this.coursePage;
 		if (cached && !cached.isClosed() && isCoursePageUrl(cached.url())) return cached;
@@ -2264,7 +2792,20 @@ export class ScriptWorker {
 		const hit = pages.find((item) => isCoursePageUrl(item.url()));
 		if (hit) {
 			this.coursePage = hit;
+			this.courseHomeUrl = hit.url();
 			return hit;
+		}
+
+		/**
+		 * 课程主页没了：重开一张
+		 *
+		 * 批量刷课时，点进某一节之后同一个标签就变成学习页（`studentstudy`），
+		 * 手里那个 `coursePage` 引用当场失效。不重开的话 `fetchCatalog` 会一直报
+		 * 「还没有进入课程页」——判定不出「任务点已刷完」，也就永远不会切下一门。
+		 */
+		for (const home of this.courseHomeCandidates(pages)) {
+			const reopened = await this.openCourseHome(home, pages);
+			if (reopened) return reopened;
 		}
 
 		/** 停在平台页上但不带这套菜单（智慧树之类）：说清楚是「不支持」，别让用户以为漏点了什么 */
@@ -2274,6 +2815,66 @@ export class ScriptWorker {
 		}
 
 		throw new Error('还没有进入课程页。请先进入一门课程，再读它的章节 / 作业 / 考试。');
+	}
+
+	/** 课程主页的候选地址：记下的优先，其次从学习页 URL 反推 */
+	private courseHomeCandidates(pages: Page[]): string[] {
+		const out: string[] = [];
+		if (this.courseHomeUrl) out.push(this.courseHomeUrl);
+
+		for (const page of pages) {
+			const url = page.url();
+			if (!/chaoxing|xuexitong/i.test(url)) continue;
+			if (!/\/mycourse\/studentstudy/i.test(url)) continue;
+			try {
+				const parsed = new URL(url);
+				const courseId = parsed.searchParams.get('courseid') || parsed.searchParams.get('courseId');
+				const clazzId = parsed.searchParams.get('clazzid') || parsed.searchParams.get('clazzId');
+				if (!courseId || !clazzId) continue;
+				/** 超星两套入口都试：mooc2-ans 是常态，mooc1 是旧账号 */
+				out.push(`https://mooc2-ans.chaoxing.com/mooc2-ans/mycourse/stu?courseid=${courseId}&clazzid=${clazzId}`);
+				out.push(`https://${parsed.host}/mycourse/stu?courseid=${courseId}&clazzid=${clazzId}`);
+			} catch {
+				/* 地址解析不出来就跳过 */
+			}
+		}
+
+		return Array.from(new Set(out.filter(Boolean)));
+	}
+
+	/** 打开课程主页：优先复用现有平台标签，避免每读一次目录就多一个标签 */
+	private async openCourseHome(url: string, pages: Page[]): Promise<Page | undefined> {
+		if (!this.browser || !url) return undefined;
+
+		const serverPort = this.store?.server?.port || 15319;
+		let host = '';
+		try {
+			host = new URL(url).host;
+		} catch {
+			return undefined;
+		}
+
+		const reuse = pages.find(
+			(item) =>
+				!item.isClosed() &&
+				!isBookmarksPageUrl(item.url(), serverPort) &&
+				!!detectCoursePlatform(item.url()) &&
+				item.url().includes(host)
+		);
+
+		const page = reuse || (await this.browser.newPage());
+		try {
+			await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+		} catch (e: any) {
+			if (!reuse) await page.close().catch(() => {});
+			this.warn('[自动化] 重新打开课程主页失败：' + String((e && e.message) || e));
+			return undefined;
+		}
+
+		this.coursePage = page;
+		this.courseHomeUrl = page.url();
+		this.info('[自动化] 已重新打开课程主页：' + this.courseHomeUrl);
+		return page;
 	}
 
 	/** 点菜单切到指定目录，并等它的 iframe 渲染出内容 */
@@ -2634,7 +3235,12 @@ export class ScriptWorker {
 
 /** 支持「远程选课」的平台：识别域名与各自的课程列表页 */
 const COURSE_PLATFORMS = [
-	{ id: 'chaoxing', label: '超星学习通', match: /(^|\.)chaoxing\.com$/i, listUrl: 'http://i.chaoxing.com/base' },
+	/**
+	 * 超星的 `listUrl` 只是个人空间首页（课表 / 推荐位），课程要点左侧「课程」菜单
+	 * 才渲染出来 —— 读列表时由 `clickCourseEntry` 补上这一下。
+	 * 用 https 与浏览器实际落地的协议保持一致，免得每次都要为协议差异多跳一次。
+	 */
+	{ id: 'chaoxing', label: '超星学习通', match: /(^|\.)chaoxing\.com$/i, listUrl: 'https://i.chaoxing.com/base' },
 	{
 		id: 'zhihuishu',
 		label: '智慧树',
@@ -2878,12 +3484,19 @@ export async function autoScrollForCourses(target: Page | Frame, maxRounds = 10)
 			})
 			.catch(() => false);
 
-	let last = await snapshot();
+	/**
+	 * `snapshot` 内部已有 catch，但 frame 被导航/关闭时 `evaluate` 可能同步抛错、
+	 * 或者直接给回空值 —— 那会让下面 `last.cards` 直接炸掉整个读取流程
+	 * （表现为「登录完成后既没进课程，也没有任何后续动作」）。这里兜一层。
+	 */
+	const snap = async () => (await snapshot()) || { cards: 0, nodes: 0 };
+
+	let last = await snap();
 	/** 页面里一张课程卡片都没有：不是列表页（视频页/空白页），滚也没用 */
 	if (!last.cards) {
 		await scrollToEnd();
 		await sleep(700);
-		last = await snapshot();
+		last = await snap();
 		if (!last.cards) return;
 	}
 
@@ -2891,7 +3504,7 @@ export async function autoScrollForCourses(target: Page | Frame, maxRounds = 10)
 	for (let round = 0; round < maxRounds; round++) {
 		const hadScroller = await scrollToEnd();
 		await sleep(hadScroller ? 700 : 400);
-		const now = await snapshot();
+		const now = (await snap()) || last;
 		if (now.cards === last.cards && now.nodes === last.nodes) {
 			stable++;
 			/**
@@ -2995,6 +3608,82 @@ export function findCourseEntryInPage(card: HTMLElement): { href: string; text: 
 	return null;
 }
 
+/**
+ * 标出超星个人空间左侧的「课程」菜单（在浏览器里执行）
+ *
+ * `i.chaoxing.com/base` 只是个人空间首页（课表 / 推荐位），课程列表要点这一下
+ * 才会渲染出来 —— 用户看到的「登录完成却停在首页，还得自己点一次课程」就是这里。
+ *
+ * 这里只打标记，真正的点击交给 Playwright 的 locator（真实鼠标事件）：
+ * 直接 `el.click()` 对 SPA 菜单并不可靠，Vue 那套绑的是 pointerdown / mouseup。
+ */
+export function markCourseMenuInPage(): string {
+	const norm = (v: any) =>
+		String(v === null || v === undefined ? '' : v)
+			.replace(/\s+/g, '')
+			.trim();
+	const visible = (el: HTMLElement) => {
+		const rect = el.getBoundingClientRect();
+		return rect.width > 0 && rect.height > 0;
+	};
+	const mark = (el: HTMLElement, why: string) => {
+		el.setAttribute('data-hh-course-menu', '1');
+		const rect = el.getBoundingClientRect();
+		return 'ok:' + why + ':' + el.tagName + '@' + Math.round(rect.left) + ',' + Math.round(rect.top);
+	};
+
+	/**
+	 * 1) 指向课程列表的链接：精确选择器，成本几乎为零，先试它
+	 *
+	 * 超星个人空间首页的 DOM 有几万个节点，遍历整棵树取 `textContent`
+	 * 会让这次 evaluate 直接超时（表现就是「根本没点」），所以顺序很重要。
+	 */
+	for (const el of Array.from(
+		document.querySelectorAll('a[href*="studentcourse"], a[href*="courselist"]')
+	) as HTMLElement[]) {
+		if (visible(el)) return mark(el, 'href');
+	}
+
+	/**
+	 * 2) 文本「课程」：只扫**叶子**节点
+	 *
+	 * 叶子节点的 `textContent` 就是它自己那点文字，几乎零成本；
+	 * 容器节点要拼整棵子树的文本，几千个容器就会拖成几十秒。
+	 * 菜单项通常是 `<span>课程</span>` 或纯文本的 `<a>课程</a>`，都在叶子里。
+	 */
+	const all = document.querySelectorAll('a, span, li, dd, p, button, div');
+	const limit = Math.min(all.length, 8000);
+	const leaves: HTMLElement[] = [];
+	/** 文本直接挂在带图标的 `<li>` / `<a>` 上时，子元素只有空图标，也允许 */
+	const near: HTMLElement[] = [];
+	for (let i = 0; i < limit; i++) {
+		const el = all[i] as HTMLElement;
+		if (!el.children.length) {
+			leaves.push(el);
+			continue;
+		}
+		const tag = el.tagName.toLowerCase();
+		if ((tag === 'a' || tag === 'li') && el.children.length <= 3) near.push(el);
+	}
+
+	const pick = (list: HTMLElement[]): HTMLElement | null => {
+		const hits = list.filter((el) => /^课程\d*$/.test(norm(el.textContent)));
+		if (!hits.length) return null;
+		/** 取最靠左的：左侧导航栏的 x 最小，能把正文里同名卡片排掉 */
+		hits.sort((a, b) => {
+			const ra = a.getBoundingClientRect();
+			const rb = b.getBoundingClientRect();
+			return ra.left - rb.left || ra.top - rb.top;
+		});
+		return hits[0];
+	};
+
+	const hit = pick(leaves) || pick(near);
+	if (hit) return mark(hit, 'text');
+
+	return 'miss:scanned=' + limit + '/' + all.length;
+}
+
 export function extractCoursesInPage(arg: { platform: string }): {
 	items: { id: string; name: string; url: string; label?: string }[];
 	pageTitle: string;
@@ -3070,6 +3759,15 @@ export function extractCoursesInPage(arg: { platform: string }): {
 	};
 
 	const platformRx = COURSE_RX[platform];
+	/**
+	 * 单页最多认多少门课
+	 *
+	 * 原来写死 30，课程多的账号根本读不全：列表按时间倒序，往年老课排在最后，
+	 * 第 30 门之后直接被截掉 —— 表现就是「这门课明明在列表里，程序却说没有」。
+	 * 80 门足够覆盖常见账号，同时还能挡住页面上的杂项。
+	 */
+	const MAX_COURSE_ITEMS = 80;
+
 	const items: { id: string; name: string; url: string; label?: string }[] = [];
 	const seenUrl: { [key: string]: boolean } = {};
 	const seenName: { [key: string]: boolean } = {};
@@ -3147,7 +3845,7 @@ export function extractCoursesInPage(arg: { platform: string }): {
 	if (knownRule) {
 		const knownCards = Array.prototype.slice.call(document.querySelectorAll(knownRule.card)) as HTMLElement[];
 		for (const card of knownCards) {
-			if (items.length >= 30) break;
+			if (items.length >= MAX_COURSE_ITEMS) break;
 			const nameEl = card.querySelector(knownRule.name) as HTMLElement | null;
 			let name = clean((nameEl && nameEl.textContent) || '');
 			/** 标题被 ellipsis 截断时 textContent 仍是全名，但个别站点只把全名放在 title 属性里 */
@@ -3302,7 +4000,7 @@ export function extractCoursesInPage(arg: { platform: string }): {
 	/** 1) 卡片优先：一张卡片一门课，天然把作者名排除在外（已知站点上面已抽到就不再猜） */
 	const cards = items.length >= 2 ? [] : findCards();
 	for (const card of cards) {
-		if (items.length >= 30) break;
+		if (items.length >= MAX_COURSE_ITEMS) break;
 		if (card.getAttribute('data-hh-course')) continue;
 
 		const picked = pickTitle(card);
@@ -3316,7 +4014,7 @@ export function extractCoursesInPage(arg: { platform: string }): {
 	if (items.length < 2) {
 		const anchors = Array.prototype.slice.call(document.querySelectorAll('a[href]')) as HTMLAnchorElement[];
 		for (const anchor of anchors) {
-			if (items.length >= 30) break;
+			if (items.length >= MAX_COURSE_ITEMS) break;
 			const raw = anchor.getAttribute('href') || '';
 			if (!raw || raw.indexOf('javascript:') === 0 || raw === '#') continue;
 
@@ -3392,7 +4090,9 @@ export function pickNextChapter(items: CatalogItem[], skipIds?: string[]): Catal
 	const active = candidates.find((item) => item.active);
 	if (active) return active;
 
-	return candidates.slice().sort((a, b) => chapterGroupRank(a.group) - chapterGroupRank(b.group) || (a.order ?? 0) - (b.order ?? 0))[0];
+	return candidates
+		.slice()
+		.sort((a, b) => chapterGroupRank(a.group) - chapterGroupRank(b.group) || (a.order ?? 0) - (b.order ?? 0))[0];
 }
 
 /** 分组优先级：必修先刷完，再刷选修；没有分组信息的课一律同级，保持目录顺序 */
@@ -3757,7 +4457,9 @@ function watchDesktopConfigChanges(browser: BrowserContext, serverPort: number) 
 			}, patch);
 
 			const brief = Object.keys(patch)
-				.map((k) => `${k.split('.').pop()}=${Array.isArray(patch[k]) ? `[${patch[k].length}]` : patch[k] ? '有值' : '空'}`)
+				.map(
+					(k) => `${k.split('.').pop()}=${Array.isArray(patch[k]) ? `[${patch[k].length}]` : patch[k] ? '有值' : '空'}`
+				)
 				.join(', ');
 			console.log(`[配置] 桌面端改动已实时同步到扩展：${brief}`);
 		} catch (e) {
@@ -3866,7 +4568,9 @@ async function syncAnswerConfigToExtension(browser: BrowserContext, serverPort: 
 			return chrome.storage.local.set(data);
 		}, patch);
 		const brief = Object.keys(patch)
-			.map((k) => `${k.split('.').pop()}=${Array.isArray(patch[k]) ? `[${patch[k].length}]` : patch[k] ? '有值' : '空'}`)
+			.map(
+				(k) => `${k.split('.').pop()}=${Array.isArray(patch[k]) ? `[${patch[k].length}]` : patch[k] ? '有值' : '空'}`
+			)
 			.join(', ');
 		console.log(`[启动] 已注入 ${Object.keys(patch).length} 项答题配置到扩展：${brief}`);
 		return patch;
@@ -4085,7 +4789,9 @@ export async function launchBrowser({
 					 */
 					console.log(
 						`[启动] 自动化脚本：${automationScripts.length} 个${
-							automationScripts.length ? '（' + automationScripts.map((s) => s.name).join('、') + '）' : '（未配置，跳过）'
+							automationScripts.length
+								? '（' + automationScripts.map((s) => s.name).join('、') + '）'
+								: '（未配置，跳过）'
 						}`
 					);
 					if (automationScripts.length) {
@@ -4238,7 +4944,9 @@ export async function runAutomationScripts(opts: {
 
 		if (!matched) {
 			console.warn(
-				`[启动] 自动化：「${ps.name}」没有匹配到任何脚本（可用脚本：${AutomationScripts.map((s) => s.name).join('、')}）`
+				`[启动] 自动化：「${ps.name}」没有匹配到任何脚本（可用脚本：${AutomationScripts.map((s) => s.name).join(
+					'、'
+				)}）`
 			);
 		}
 	}
@@ -4275,6 +4983,49 @@ async function waitAndCloseExtensionHomepage(opts: { browser: BrowserContext; cl
 			}
 		}, 1000);
 	});
+}
+
+/**
+ * 扩展 ⇄ 桌面端 实时同步通道的落库（按浏览器实例分开存）
+ *
+ * 通道名 `hh-ext-sync`，报文按 `event` 区分：
+ *   state           运行状态（active/心跳，运行中每 20 秒续租），用于页面流光与「脚本已停」判断
+ *   course-finished 一门课的任务点全部完成，带课程名/地址
+ *
+ * 原来只有一条 `hh-automation-state` 报文，语义被写死成「流光开关」，
+ * 业务信息只能靠桌面端轮询 DOM 去猜：光效熄了、脚本明明弹了「全部任务点已完成」，
+ * 业务逻辑却还要再等几分钟安静时长。现在业务事件走自己的通道，收到就能立刻收工换课。
+ *
+ * 旧通道名继续应答（同一套处理逻辑），避免用户手上还是旧扩展时直接哑掉。
+ */
+interface ExtSyncRecord {
+	/**
+	 * 运行状态：一个来源（页面标签 + 任务名）一条
+	 *
+	 * 按来源分开记，是因为同一门课里可能同时跑「课程学习」和「章节测试」：
+	 * 只留最后一条的话，章节测试结束时那条 `active: false` 会把还在刷视频的
+	 * 课程学习也判成「脚本已停」。空表就表示这一轮还没收到过状态，
+	 * 不能拿「空对象 + at:0」代替 —— 否则「没收过状态」会被当成「很久以前就停了」。
+	 */
+	states: Map<string, { label: string; active: boolean; at: number }>;
+	/** 业务事件环形缓冲：只留最近 20 条，给排查用 */
+	events: { event: string; data: Record<string, unknown>; at: number }[];
+	/** 最近一次「课程任务点全部完成」事件（换课时会被清掉，不会串到下一门） */
+	courseFinished?: { at: number; course: string; url: string };
+}
+
+/** 状态报文多久没刷新就视为失效（心跳 20 秒，留 3 倍余量） */
+const EXT_SYNC_STATE_STALE_MS = 60 * 1000;
+
+const extSyncRecords = new WeakMap<BrowserContext, ExtSyncRecord>();
+
+function getExtSyncRecord(browser: BrowserContext): ExtSyncRecord {
+	let record = extSyncRecords.get(browser);
+	if (!record) {
+		record = { states: new Map(), events: [] };
+		extSyncRecords.set(browser, record);
+	}
+	return record;
 }
 
 function browserNetworkRoute(
@@ -4321,29 +5072,71 @@ function browserNetworkRoute(
 		});
 	});
 	/**
-	 * 扩展侧刷课任务的生命周期桥接。
+	 * 扩展 ⇄ 桌面端 实时同步通道。
 	 *
-	 * 这些任务直接在页面 DOM 上运行，不经过 hh-script-actions，必须主动上报。
-	 * 请求只改变视觉提示，不执行任何页面动作，因此无需动作密钥；路由不会把请求发往平台。
+	 * 脚本的自动任务直接在页面 DOM 上跑，不经过 hh-script-actions，只能自己上报。
+	 * 报文只有一个入口，按 `event` 分发，方便以后继续加类型：
+	 *   { event: 'state', source, label, active }              运行状态（流光 + 脚本是否已停）
+	 *   { event: 'course-finished', source, data: { course, url } }  本门课任务点全部完成
+	 * 请求不执行任何页面动作，因此不需要动作密钥；路由不会把请求发往平台。
 	 */
-	browser.route(/hh-automation-state/, async (route) => {
+	const onExtSync = async (route: Route) => {
 		const req = route.request();
 		let status = 200;
 		try {
 			if (req.method().toUpperCase() !== 'POST') {
 				status = 405;
 			} else {
-				const data = req.postDataJSON() as { source?: unknown; label?: unknown; active?: unknown };
+				const data = (req.postDataJSON() || {}) as {
+					event?: unknown;
+					source?: unknown;
+					label?: unknown;
+					active?: unknown;
+					data?: unknown;
+				};
 				const source = typeof data.source === 'string' ? data.source.slice(0, 160) : '';
-				const label = typeof data.label === 'string' ? data.label.trim().slice(0, 40) : '';
+				const event = typeof data.event === 'string' ? data.event.trim().slice(0, 40) : '';
+
 				if (!source) {
 					status = 400;
 				} else {
-					overlay?.setSourceActive(
-						`extension:${source}`,
-						`正在自动操作中 · ${label || '扩展自动任务'}`,
-						data.active === true
-					);
+					const record = getExtSyncRecord(browser);
+					/** 旧通道（hh-automation-state）的报文没有 event 字段，按运行状态处理 */
+					const isState = event === 'state' || (!event && 'active' in data);
+					if (isState) {
+						const label = typeof data.label === 'string' ? data.label.trim().slice(0, 40) : '';
+						const active = data.active === true;
+						/**
+						 * 顺手清掉「声称在跑但早就不发心跳」的来源，长会话里每次开页面
+						 * 都换一个 source，不清会一直堆；inactive 的结论不清（见 studyState 注释）。
+						 */
+						const now = Date.now();
+						for (const [key, item] of record.states) {
+							if (item.active && now - item.at > EXT_SYNC_STATE_STALE_MS) record.states.delete(key);
+						}
+						record.states.set(source, { label, active, at: now });
+						if (!active) console.log(`[自动化] 扩展脚本上报停止：${label || source}`);
+						overlay?.setSourceActive(`extension:${source}`, `正在自动操作中 · ${label || '扩展自动任务'}`, active);
+					} else if (!event) {
+						/** 既不是状态、也没带事件名：报文无效，别记成一条空事件 */
+						status = 400;
+					} else {
+						const payload = (data.data && typeof data.data === 'object' ? data.data : {}) as Record<string, unknown>;
+						const at = Date.now();
+						record.events.push({ event, data: payload, at });
+						if (record.events.length > 20) record.events.shift();
+
+						if (event === 'course-finished') {
+							record.courseFinished = {
+								at,
+								course: typeof payload.course === 'string' ? payload.course.slice(0, 120) : '',
+								url: typeof payload.url === 'string' ? payload.url.slice(0, 300) : ''
+							};
+							console.log(`[自动化] 扩展上报「课程已完成」：${record.courseFinished.course || '(未命名)'}`);
+						} else {
+							console.log(`[自动化] 扩展同步事件：${event}`);
+						}
+					}
 				}
 			}
 		} catch {
@@ -4355,7 +5148,10 @@ function browserNetworkRoute(
 			headers: { 'Cache-Control': 'no-store' },
 			body: JSON.stringify({ environment: 'playwright' })
 		});
-	});
+	};
+	browser.route(/hh-ext-sync/, onExtSync);
+	/** 兼容旧扩展：老通道名继续接（内部同一套逻辑），升级扩展后自然切到 hh-ext-sync */
+	browser.route(/hh-automation-state/, onExtSync);
 	browser.route(/hh-script-actions/, async (route) => {
 		const req = route.request();
 		if (req.method().toLocaleUpperCase() !== 'POST') {

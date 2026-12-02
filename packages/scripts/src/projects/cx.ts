@@ -37,6 +37,28 @@ import { CommonWorkOptions, playMedia } from '../utils';
 import { answerVideoQuiz, VideoQuizStrategy } from '../utils/video-quiz';
 import { waitForElement, waitForMedia } from '../utils/study';
 import { setExtensionAutomation } from '../utils/automation-state';
+import { emitExtensionEvent, EXT_SYNC_EVENTS } from '../utils/ext-sync';
+
+/**
+ * 上报「本门课任务点已全部完成」到桌面端的实时同步通道。
+ *
+ * 桌面端原来只能靠「目录全绿 + 安静 N 分钟」去猜脚本是不是刷完了，
+ * 明明脚本自己已经确认过（`isFinishedAllChapters()`），却还要多等好几分钟。
+ * 这条事件就是「脚本亲口说的」，桌面端收到即可关掉课程标签、换下一门。
+ *
+ * 只在这个页面真的确认全部完成时发；「停在最后一节但仍有任务点没完成」的分支不发。
+ * 同步失败不能影响收尾，所以整体吞掉异常。
+ */
+function reportCourseFinished() {
+	try {
+		emitExtensionEvent(EXT_SYNC_EVENTS.COURSE_FINISHED, {
+			course: (document.title || '').trim().slice(0, 120),
+			url: location.href
+		});
+	} catch (e) {
+		$console.warn('[自动刷课] 上报课程完成事件失败：' + ((e as Error)?.message || e));
+	}
+}
 
 // @ts-ignore
 let top: Window = globalThis.top;
@@ -3695,6 +3717,101 @@ export async function study(
 	}, Math.min(wait_timeout, 10) * 1000);
 
 	/**
+	 * 平台数据里「还没被脚本接手」的任务点数量
+	 *
+	 * `attachments` 是平台渲染任务点用的数据，`job: true` 表示该任务点尚未完成。
+	 * 拿它和 `searchedJobs` 一比，就知道本节还剩几个活没干 —— 比只会递减的
+	 * `attachmentCount` 计数器可靠。
+	 */
+	/** 读取平台的 `attachments`：可能在当前帧、父帧或子帧（cards 页）里 */
+	const readAttachments = (): any[] => {
+		const pick = (win: any): any[] | undefined => {
+			try {
+				if (win && Array.isArray(win.attachments)) return win.attachments as any[];
+			} catch (e) {
+				/* 跨域访问会抛，忽略 */
+			}
+			return undefined;
+		};
+
+		const own = pick($gm.unsafeWindow);
+		if (own) return own;
+
+		try {
+			let win: any = $gm.unsafeWindow;
+			for (let i = 0; i < 3 && win; i++) {
+				let parent: any;
+				try {
+					parent = win.parent;
+				} catch (e) {
+					parent = undefined;
+				}
+				if (!parent || parent === win) break;
+				const got = pick(parent);
+				if (got) return got;
+				win = parent;
+			}
+		} catch (e) {
+			/* 忽略 */
+		}
+
+		try {
+			let root: Document | undefined;
+			try {
+				root = ($gm.unsafeWindow as any).document;
+			} catch (e) {
+				root = undefined;
+			}
+			if (root) {
+				for (const frame of searchIFrame(root)) {
+					const got = pick(frame.contentWindow);
+					if (got) return got;
+				}
+			}
+		} catch (e) {
+			/* 忽略 */
+		}
+
+		return [];
+	};
+
+	const countPendingUnhandled = () => {
+		try {
+			const list = readAttachments();
+			if (!list.length) return 0;
+			let count = 0;
+			for (const item of list) {
+				if (!item || !item.job) continue;
+				const prop = item.property || {};
+				/**
+				 * 只等音视频任务点
+				 *
+				 * 只有它们会因为「上一段播完才初始化下一段」而一时搜不到；
+				 * 测验/文档类任务点不会这样，把它们的 `job=true` 也算进来只会平白拖 90 秒。
+				 */
+				if (!/^\.?(mp4|mp3|m4a|flv|avi|mov|wmv|mkv|wav|aac|m3u8|ts)$/i.test(String(prop.type || ''))) {
+					continue;
+				}
+				if (prop.mid && searchedJobs.some((job) => job.mid === prop.mid)) continue;
+				count++;
+			}
+			return count;
+		} catch (e) {
+			return 0;
+		}
+	};
+
+	/**
+	 * 等未加载出来的任务点的预算
+	 *
+	 * 同一页面里两个视频任务点时，第二个视频的 iframe 是**第一个播完之后**才开始初始化的：
+	 * 那一刻 `#video` 还没渲染，`searchJob` 什么都搜不到。
+	 */
+	const pendingWaitLimit = 90 * 1000;
+	let pendingWaitStart = 0;
+	let pendingWaitTicks = 0;
+
+	/**
 	 * 递归运行任务点，一旦有新的任务点被检测到直接开始
 	 * 如果10秒内既没有任务点，也暂停了搜索，则当前则没有任务点
 	 */
@@ -3702,6 +3819,8 @@ export async function study(
 		const job = searchJob(opts, searchedJobs);
 		// 如果存在任务点
 		if (job && job.func) {
+			pendingWaitStart = 0;
+			pendingWaitTicks = 0;
 			try {
 				await job.func();
 			} catch (e) {
@@ -3710,6 +3829,36 @@ export async function study(
 
 			await $.sleep(1000);
 			await runJobs();
+		}
+		/**
+		 * 还有未完成的任务点，却一个都搜不到 → 等它加载，别急着判定「本节完成」
+		 *
+		 * 旧逻辑这里走 `attachmentCount--`：一页两个视频任务点时，第一个播完时第二个的
+		 * `#video` 往往还没渲染，两次（2 秒）额度用尽就点「下一节」走人，
+		 * 第二个视频交给平台自己连播，脚本已经离场 —— 用户看到的就是「播完一个就卡住」。
+		 */
+		else if (countPendingUnhandled() > 0) {
+			if (pendingWaitStart === 0) pendingWaitStart = Date.now();
+			const waited = Date.now() - pendingWaitStart;
+			if (waited < pendingWaitLimit) {
+				pendingWaitTicks++;
+				// 每 10 秒提示一次，避免刷屏
+				if (pendingWaitTicks % 10 === 1) {
+					const msg = `本节还有 ${countPendingUnhandled()} 个任务点没加载出来，继续等待（已等 ${Math.round(
+						waited / 1000
+					)} 秒）`;
+					$console.info('[自动刷课] ' + msg);
+					traceRedo(msg);
+				}
+				await $.sleep(1000);
+				await runJobs();
+				return;
+			}
+			const msg = `本节 ${countPendingUnhandled()} 个任务点等了 ${Math.round(
+				pendingWaitLimit / 1000
+			)} 秒仍未出现，判定本节结束`;
+			$console.warn('[自动刷课] ' + msg);
+			traceRedo(msg);
 		}
 		// 每次 search 一次，就减少一次文件数量
 		// 如果不加这个判断，三个任务中，中间的任务不是任务点，则会导致下面的任务全部不执行。
@@ -3788,6 +3937,35 @@ export async function study(
 	// @ts-ignore
 	top._preChapterId = '';
 
+	/** 跳转后再确认的轮数上限，防止平台完成状态不刷新时空转 */
+	let jumpWatchRounds = 0;
+
+	/**
+	 * 跳转之后再确认一次
+	 *
+	 * 平台的「下一节」在还有未完成任务点时是**任务点级推进**：只把下一个任务点切上来，
+	 * 顶层页面并不重载，`study()` 一返回就没人管新切上来的视频了 —— 表现就是「播完一个卡住」。
+	 * 等页面切换完再看一眼：还有没处理的音视频任务点，就清空已搜索记录重新跑一轮。
+	 */
+	function watchAfterJump() {
+		if (jumpWatchRounds >= 3) return;
+		setTimeout(async () => {
+			const pending = countPendingUnhandled();
+			if (pending === 0) return;
+			jumpWatchRounds++;
+			const msg = `跳转后仍有 ${pending} 个音视频任务点未处理，重新开始识别（第 ${jumpWatchRounds} 轮）`;
+			$console.info('[自动刷课] ' + msg);
+			traceRedo(msg);
+			searchedJobs.length = 0;
+			pendingWaitStart = 0;
+			pendingWaitTicks = 0;
+			await runJobs();
+			await $.sleep(3000);
+			next();
+			watchAfterJump();
+		}, 8000);
+	}
+
 	// 下一章
 	const next = async () => {
 		/**
@@ -3826,6 +4004,8 @@ export async function study(
 			} else {
 				if (CXAnalyses.isFinishedAllChapters()) {
 					content = '全部任务点已完成！';
+					/** 脚本确认刷完 → 立刻告诉桌面端，别让它再等安静时长 */
+					reportCourseFinished();
 				} else {
 					content = '已经抵达最后一个章节！但仍然有任务点未完成，请手动切换至未完成的章节。';
 				}
@@ -3869,6 +4049,8 @@ export async function study(
 					.map((el) => el.element.parentElement as HTMLElement);
 				if (elements.length === 0) {
 					const content = '全部任务点已完成！';
+					/** 脚本确认刷完 → 立刻告诉桌面端，别让它再等安静时长 */
+					reportCourseFinished();
 					$modal.alert({ content: content });
 					CommonProject.scripts.settings.methods.notificationBySetting(content, {
 						duration: 0,
@@ -3925,6 +4107,7 @@ export async function study(
 		$console.info(msg);
 		await $.sleep(5000);
 		next();
+		watchAfterJump();
 	} else {
 		const msg = '页面任务点已完成，自动跳转已关闭，请手动跳转。';
 		$message.warn({ content: msg, duration: 0 });
@@ -3995,8 +4178,9 @@ function searchJob(
 				return;
 			}
 
-			// 获取任务点数据
-			const attachment: Attachment | undefined = (knowCardWin.attachments as any[]).find((attachment) => {
+			// 获取任务点数据（拿不到就当作没有，避免整个 study 被一个 TypeError 打断）
+			const attachmentList = (knowCardWin.attachments as any[]) || [];
+			const attachment: Attachment | undefined = attachmentList.find((attachment) => {
 				const attachment_jobid = attachment.jobid || attachment.property._jobid;
 				if (!attachment_jobid) {
 					return false;
@@ -4173,7 +4357,20 @@ const JobRunner = {
 	) {
 		const { playbackRate = 1, volume = 0 } = setting;
 
-		const media = await waitForMedia({ root: doc });
+		/**
+		 * 优先取「还没播完」的那个播放器
+		 *
+		 * 一个 document 里同时存在两个播放器时（同一任务点重复进入、平台预加载下一段），
+		 * `querySelector('video,audio')` 会拿到第一个 —— 如果它已经 ended，
+		 * 后面的 `ended` 监听就永远等不到，整个任务点卡死。
+		 * 先给 5 秒找未结束的，没有再不挑。
+		 */
+		const media =
+			(await waitForMedia({
+				root: doc,
+				timeout: 5000,
+				filter: (el) => !(el as HTMLMediaElement).ended
+			}).catch(() => undefined)) || (await waitForMedia({ root: doc }));
 
 		// @ts-ignore
 		const { videojs } = domSearch({ videojs: '#video,#audio' }, doc);

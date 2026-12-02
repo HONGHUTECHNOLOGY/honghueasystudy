@@ -8,6 +8,13 @@
 				/>
 				<span>自动刷课</span>
 				<a-tag
+					v-if="plan.study.courses.length > 1"
+					size="small"
+					color="green"
+				>
+					批量 · {{ plan.study.courses.length }} 门
+				</a-tag>
+				<a-tag
 					v-if="plan.schedule.enabled"
 					size="small"
 					color="arcoblue"
@@ -36,24 +43,36 @@
 				<a-switch
 					v-model="plan.study.enabled"
 					size="small"
-					:disabled="!plan.study.course"
+					:disabled="!plan.study.courses.length"
 				/>
 			</div>
 			<div class="row-body">
-				<template v-if="plan.study.course">
+				<template v-if="plan.study.courses.length">
 					<div class="course">
 						<a-tag
-							v-if="plan.study.course?.label"
+							v-if="plan.study.courses.length === 1 && plan.study.courses[0].label"
 							size="small"
 							color="arcoblue"
 						>
-							{{ plan.study.course?.label }}
+							{{ plan.study.courses[0].label }}
 						</a-tag>
 						<span
 							class="course-name"
-							:title="plan.study.course?.name"
-							>{{ plan.study.course?.name }}</span
+							:title="selectedNames"
 						>
+							{{
+								plan.study.courses.length > 1
+									? `${plan.study.courses[0].name} 等 ${plan.study.courses.length} 门`
+									: plan.study.courses[0].name
+							}}
+						</span>
+						<a-tag
+							v-if="plan.study.courses.length > 1"
+							size="small"
+							color="gray"
+						>
+							已刷完 {{ doneCount }} 门
+						</a-tag>
 						<a-button
 							size="mini"
 							type="text"
@@ -68,7 +87,7 @@
 					class="text-secondary"
 					style="font-size: 12px"
 				>
-					还没有选择课程。浏览器登录后点下面的按钮选一门，之后每次启动都会自动进入。
+					还没有选择课程。浏览器登录后点下面的按钮选课（可多选，默认全选），之后每次启动都会按顺序自动刷。
 				</div>
 
 				<a-space class="mt-2">
@@ -79,11 +98,11 @@
 						@click="openPicker"
 					>
 						<template #icon><icon-book /></template>
-						{{ plan.study.course ? '重新选择课程' : '选择要刷的课程' }}
+						{{ plan.study.courses.length ? '重新选择课程' : '选择要刷的课程（可多选）' }}
 					</a-button>
 					<a-button
 						size="mini"
-						:disabled="!plan.study.course || busy"
+						:disabled="!plan.study.courses.length || busy"
 						:loading="busy"
 						@click="runNow"
 					>
@@ -99,6 +118,15 @@
 						<template #icon><icon-pause /></template>
 						暂停
 					</a-button>
+					<a-button
+						v-if="plan.study.done.length"
+						size="mini"
+						type="text"
+						status="danger"
+						@click="clearDone"
+					>
+						清除刷课记录（{{ plan.study.done.length }}）
+					</a-button>
 				</a-space>
 
 				<!-- 进课后做什么：只有超星有章节/作业/考试三套目录 -->
@@ -111,7 +139,7 @@
 						v-model="plan.study.target"
 						size="small"
 						style="width: 210px"
-						:disabled="!plan.study.course"
+						:disabled="!plan.study.courses.length"
 					>
 						<a-option value="none">只进课程</a-option>
 						<a-option value="chapter">章节：自动往下刷</a-option>
@@ -362,7 +390,7 @@
 		:width="520"
 		unmount-on-close
 	>
-		<template #title> 选择要自动学习的课程 </template>
+		<template #title> 选择要自动学习的课程（可多选） </template>
 
 		<div style="max-height: 60vh; overflow: overlay">
 			<a-spin
@@ -378,21 +406,51 @@
 				>
 					{{ pickerError || '没有读到课程。请确认浏览器已登录，然后重试。' }}
 				</p>
-				<div
-					v-for="course in courses"
-					:key="course.id"
-					class="pick-item"
-					@click="choose(course)"
-				>
-					<a-tag
-						v-if="course.label"
-						size="small"
-						color="arcoblue"
+				<template v-else>
+					<div class="picker-head">
+						<a-checkbox
+							:model-value="allSelected"
+							:indeterminate="someSelected"
+							@change="toggleAll"
+						>
+							全选（{{ courses.length }} 门）
+						</a-checkbox>
+						<span
+							class="text-secondary"
+							style="font-size: 12px"
+						>
+							已选 {{ selectedKeys.length }} 门 · 已刷完 {{ pickerDoneCount }} 门
+						</span>
+					</div>
+					<div
+						v-for="course in courses"
+						:key="pickKey(course)"
+						class="pick-item"
+						:class="{ picked: selectedKeys.includes(pickKey(course)) }"
+						@click="togglePick(course)"
 					>
-						{{ course.label }}
-					</a-tag>
-					<span class="course-name">{{ course.name }}</span>
-				</div>
+						<a-checkbox
+							:model-value="selectedKeys.includes(pickKey(course))"
+							@click.stop
+							@change="togglePick(course)"
+						/>
+						<a-tag
+							v-if="course.label"
+							size="small"
+							color="arcoblue"
+						>
+							{{ course.label }}
+						</a-tag>
+						<span class="course-name">{{ course.name }}</span>
+						<a-tag
+							v-if="isPickedDone(course)"
+							size="small"
+							color="green"
+						>
+							已刷完
+						</a-tag>
+					</div>
+				</template>
 			</template>
 		</div>
 
@@ -410,6 +468,14 @@
 			>
 				取消
 			</a-button>
+			<a-button
+				size="small"
+				type="primary"
+				:disabled="!selectedKeys.length || picking"
+				@click="confirmPick"
+			>
+				确定（{{ selectedKeys.length }}）
+			</a-button>
 		</div>
 	</a-modal>
 </template>
@@ -422,6 +488,7 @@ import { Browser } from '../../fs/browser';
 import { Process } from '../../utils/process';
 import {
 	catalogSupport,
+	clearDoneCourses,
 	courseReady as courseReadyMap,
 	enterNextChapter,
 	fetchCatalog,
@@ -430,7 +497,7 @@ import {
 	pauseStudy,
 	readPlan,
 	refreshCourseReady,
-	rememberCourse,
+	rememberCourses,
 	runStudyNow,
 	studyStatus,
 	writePlan,
@@ -702,9 +769,51 @@ const nextText = computed(() => {
 	return sameDay ? `今天 ${time}` : `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${time}`;
 });
 
+/** 多选状态下「已还剩下的 / 待刷的」数量，直接读方案里的记录 */
+const doneCount = computed(() => {
+	const names = new Set((plan.study.courses || []).map((item) => item.name));
+	return (plan.study.done || []).filter((item) => names.has(item.name)).length;
+});
+
+const selectedNames = computed(() => (plan.study.courses || []).map((item) => item.name).join('、'));
+
+/** 选课弹窗里的已选项（用课程名当键：列表编号每轮都会重排） */
+const selectedKeys = ref<string[]>([]);
+const allSelected = computed(() => courses.length > 0 && selectedKeys.value.length === courses.length);
+const someSelected = computed(() => selectedKeys.value.length > 0 && selectedKeys.value.length < courses.length);
+const pickerDoneCount = computed(() => courses.filter((course) => isPickedDone(course)).length);
+
+function pickKey(course: { id: string; name: string }): string {
+	return course.name || course.id;
+}
+
+function isPickedDone(course: { name: string }): boolean {
+	return (plan.study.done || []).some((item) => item.name === course.name);
+}
+
+function togglePick(course: { id: string; name: string }): void {
+	const key = pickKey(course);
+	const index = selectedKeys.value.indexOf(key);
+	if (index === -1) selectedKeys.value.push(key);
+	else selectedKeys.value.splice(index, 1);
+}
+
+function toggleAll(): void {
+	selectedKeys.value = allSelected.value ? [] : courses.map((course) => pickKey(course));
+}
+
 function clearCourse(): void {
+	/** 连「已刷完」记录一起清：这门课都被移出列表了，记录留着只会在重新加回来时莫名跳过 */
+	plan.study.courses.splice(0, plan.study.courses.length);
 	plan.study.course = null;
+	plan.study.done.splice(0, plan.study.done.length);
 	plan.study.enabled = false;
+}
+
+function clearDone(): void {
+	clearDoneCourses(props.browser);
+	Object.assign(plan, readPlan(props.browser));
+	Message.success('已清除刷课记录，这些课会重新排队');
 }
 
 async function openPicker(): Promise<void> {
@@ -736,6 +845,16 @@ async function loadCourses(): Promise<void> {
 		if (!courses.length) {
 			pickerError.value = result.hint || '没有读到课程，请确认账号已登录。';
 		}
+
+		/**
+		 * 预选：已有选择就沿用，否则默认全选
+		 *
+		 * 点开弹窗通常就是想「按顺序全刷一遍」，默认全选能少点一次；
+		 * 已经有勾选时沿用，避免每次重开都把用户的手动选择冲掉。
+		 */
+		const chosen = new Set((plan.study.courses || []).map((item) => item.name));
+		const preset = courses.filter((course) => chosen.has(course.name)).map((course) => pickKey(course));
+		selectedKeys.value = preset.length ? preset : courses.map((course) => pickKey(course));
 	} catch (e) {
 		pickerError.value = e instanceof Error ? e.message : String(e);
 	} finally {
@@ -744,13 +863,30 @@ async function loadCourses(): Promise<void> {
 	}
 }
 
-function choose(course: { id: string; name: string; url: string; label?: string }): void {
+function confirmPick(): void {
+	const picked = courses.filter((course) => selectedKeys.value.includes(pickKey(course)));
+	if (!picked.length) {
+		Message.warning('至少选一门课');
+		return;
+	}
+
 	/** 带上平台：之后按平台决定「课程内容」这一块显示不显示 */
-	rememberCourse(props.browser, { ...course, platform: coursePlatform.value });
+	const ordered = picked.map((course) => ({
+		id: course.id,
+		name: course.name,
+		url: course.url,
+		label: course.label || '',
+		platform: coursePlatform.value
+	}));
+	rememberCourses(props.browser, ordered);
 	Object.assign(plan, readPlan(props.browser));
 	plan.study.enabled = true;
 	state.showPicker = false;
-	Message.success(`已记住课程：${course.name}，之后每次启动都会自动进入`);
+	Message.success(
+		ordered.length > 1
+			? `已记住 ${ordered.length} 门课程，将从第一门开始按顺序自动刷`
+			: `已记住课程：${ordered[0].name}，之后每次启动都会自动进入`
+	);
 }
 
 async function runNow(): Promise<void> {
@@ -843,6 +979,26 @@ async function waitLaunched(timeout: number): Promise<void> {
 		border-color: rgb(var(--primary-6));
 		background: var(--color-fill-2);
 	}
+
+	&.picked {
+		border-color: rgb(var(--primary-6));
+		background: var(--color-primary-light-1);
+	}
+
+	.course-name {
+		flex: 1 1 auto;
+	}
+}
+
+/* 全选 + 统计那一行 */
+.picker-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 2px 2px 8px;
+	border-bottom: 1px solid var(--color-border-2);
+	margin-bottom: 8px;
 }
 
 .status {
