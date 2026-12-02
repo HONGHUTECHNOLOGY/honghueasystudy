@@ -6,3 +6,10 @@ pnpm-lock.yaml
 public
 stats.html
 .md
+
+# 扩展构建产物：content/main.js 由 scripts/bundle-main.js 生成，lib/ 为 vite 打包输出
+extension/content/main.js
+# 内置扩展副本必须与仓库根 extension/ 逐字节一致，禁止重新格式化
+honghueasystudy_desktop/packages/app/resources/extension
+# 第三方登录 SDK 打包产物，不参与格式化
+honghueasystudy_desktop/packages/app/resources/signin
