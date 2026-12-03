@@ -1,7 +1,38 @@
 {
-  "generatedAt": "2026-12-01T06:20:06.129Z",
-  "latest": "5.10.0",
+  "generatedAt": "2026-12-03T08:25:29.484Z",
+  "latest": "5.11.1",
   "versions": [
+    {
+      "version": "5.11.1",
+      "date": "2026-12-03",
+      "sections": [
+        {
+          "title": "问题修复",
+          "items": [
+            "移除 NSIS 自定义提示页，修复 Windows 打包失败"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "5.11.0",
+      "date": "2026-12-03",
+      "sections": [
+        {
+          "title": "新功能",
+          "items": [
+            "扩展与桌面端拆出实时同步通道，课程刷完立即换课",
+            "自动更新改为 blockmap 块级差分"
+          ]
+        },
+        {
+          "title": "问题修复",
+          "items": [
+            "图片抓取按 content-type 拦截防盗链 HTML"
+          ]
+        }
+      ]
+    },
     {
       "version": "5.10.0",
       "date": "2026-12-01",
