@@ -1,6 +1,13 @@
 # Changelog
 
 
+## [5.11.1](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.11.0...v5.11.1) (2026-12-03)
+
+
+### 🐛 问题修复
+
+* **desktop:** 移除 NSIS 自定义提示页，修复 Windows 打包失败 ([ea036a8](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/ea036a8cb17c6b6a39404989a4cd879edb5914cb))
+
 ## [5.11.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.10.0...v5.11.0) (2026-12-03)
 
 
