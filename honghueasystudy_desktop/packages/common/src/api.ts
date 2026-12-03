@@ -48,10 +48,30 @@ export interface BannerResource {
 	type?: 'info' | 'warning' | 'success' | 'error';
 }
 
+/**
+ * 差分下载用的块清单：electron-builder 打包时随安装包一起产出的 `.blockmap`。
+ *
+ * 客户端拿新旧两份 blockmap 比对 checksum，命中的块从本地旧安装包复制，
+ * 缺失的块用 Range 请求补下来拼成完整安装包（实测复用率约 98%）。
+ * 这个文件不需要额外生成，发布时与安装包一起上传即可。
+ */
+export interface UpdateBlockmapInfo {
+	/** blockmap 的多源地址，与安装包同样走 GitCode → GitHub */
+	urls: string[];
+	/** blockmap 文件自身的 sha256 */
+	sha256?: string;
+	/** blockmap 文件字节数 */
+	size?: number;
+	/** 文件名，仅用于日志与本地临时文件名 */
+	name?: string;
+}
+
 /** 单个平台安装包的下载信息 */
 export interface UpdateInstaller {
 	/** 多源地址，按优先级排列（如 [GitCode, GitHub]）；各源必须是字节一致的同一个文件 */
 	urls: string[];
+	/** blockmap：有它且本地留着旧安装包（含旧 blockmap）时，客户端可只下载差异块 */
+	blockmap?: UpdateBlockmapInfo;
 	/** 安装包 SHA256（小写 hex），下载后校验，不匹配立即中止 */
 	sha256?: string;
 	/** 字节大小，用于完整性复核与进度兜底 */

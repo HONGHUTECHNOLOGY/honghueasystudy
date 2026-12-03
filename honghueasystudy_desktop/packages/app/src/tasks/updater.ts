@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rm, rmSync, statSync,
 import * as fsMod from 'fs';
 import { getCurrentWebContents, moveWindowToTop } from '../utils';
 import { downloadFromMirrors, hostOf, normalizeUrls } from '../utils/download-source';
+import { downloadDifferential } from '../utils/differential';
 import { killStaleInstaller, resolveInstallDir, spawnInstallerWizard } from '../utils/installer';
 import { progressLogPath } from '../utils/update-window';
 import { detectLinuxDistro, pickPlatformInstaller } from '../utils/platform-installer';
@@ -85,6 +86,14 @@ const INSTALL_JOB_NAME = 'install-job.json';
 const INSTALL_JOB_STALE_MS = 30 * 60 * 1000;
 
 let pendingInstaller: PendingInstaller | null = null;
+
+/**
+ * 是否正在写安装包（下载 / 差分拼装中）。
+ *
+ * cleanupUpdateResidue 在「没有待安装任务」时会整删临时目录 —— 下载进行中
+ * pendingInstaller 还是 null，若此时用户点「检查更新」就会把正在写的文件删掉。
+ */
+let downloading = false;
 
 /** 主程序名：注册表反推的目录里要确认确实是本程序，防止装进同名残留目录 */
 const APP_EXE_NAMES = ['鸿鹄易学.exe'];
@@ -225,8 +234,8 @@ export function cleanupUpdateResidue() {
 				}
 			}
 		}
-		// 安装包临时文件：没有待安装任务时清掉，避免长期占用 260MB+
-		if (!pendingInstaller) {
+		// 安装包临时文件：没有待安装任务、也不在下载中时才清，避免长期占用 260MB+
+		if (!pendingInstaller && !downloading) {
 			const tmp = pendingDir();
 			if (existsSync(tmp)) rm(tmp, { recursive: true, force: true }, () => {});
 		}
@@ -300,6 +309,136 @@ function savePendingMeta(pending: PendingInstaller) {
 	}
 }
 
+/** 差分复用的基准包目录：与待安装目录分开，安装时 pending 被整删也不影响它 */
+const DIFF_BASE_DIR_NAME = 'honghu-update-base';
+
+function diffBaseDir(): string {
+	return join(app.getPath('temp'), DIFF_BASE_DIR_NAME);
+}
+
+/**
+ * 找一份可用于差分的旧安装包。
+ *
+ * 机器上可能同时留着多个版本（点了更新又没装、随后又检测到新版本），
+ * 取 mtime 最新的一份：它最接近用户手上正在跑的版本，块命中率最高。
+ * 必须连配套的 blockmap 一起存在才算可用 —— 没有旧 blockmap 就不知道
+ * 旧包里每块的偏移，差分支路走不下去。
+ */
+function findDiffBase(): { exe: string; blockmap: string } | undefined {
+	try {
+		const dir = diffBaseDir();
+		const files = readdirSync(dir)
+			.filter((f) => /\.exe$/i.test(f))
+			.map((f) => join(dir, f));
+		if (!files.length) return undefined;
+		files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+		for (const exe of files) {
+			const blockmap = exe + '.blockmap';
+			if (existsSync(blockmap)) return { exe, blockmap };
+		}
+		return undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * 把刚校验通过的安装包留作下次差分的基准。
+ *
+ * 用硬链接而不是复制：同一个卷上零成本，也不额外占 325MB。
+ * 硬链接失败（跨卷、文件系统不支持）再退回复制。
+ * blockmap 只有 300KB 左右，直接复制。
+ * 只保留当前这一份，避免临时目录越滚越大。
+ *
+ * blockmap 缺了就不留基准：留一个没法差分的旧包只是白占空间
+ * （下次照样要下载新 blockmap，命中率还是 100% 全量）。
+ */
+function keepAsDiffBase(exePath: string, tag: string, blockmapPath?: string) {
+	if (!blockmapPath || !existsSync(blockmapPath)) {
+		logger.info('没有可用的 blockmap，本次不保留差分基准（下次更新走全量）');
+		return;
+	}
+	const target = join(diffBaseDir(), `base-${tag}.exe`);
+	const targetMap = target + '.blockmap';
+	try {
+		mkdirSync(diffBaseDir(), { recursive: true });
+		const sameExe = existsSync(target) && statSync(target).size === statSync(exePath).size;
+		const sameMap = existsSync(targetMap) && statSync(targetMap).size === statSync(blockmapPath).size;
+		if (sameExe && sameMap) return;
+		for (const f of readdirSync(diffBaseDir())) {
+			try {
+				rmSync(join(diffBaseDir(), f), { force: true });
+			} catch {}
+		}
+		try {
+			// 硬链接：同卷零拷贝；pending 里的文件被删掉后链接依然有效
+			fsMod.linkSync(exePath, target);
+		} catch {
+			fsMod.copyFileSync(exePath, target);
+		}
+		fsMod.copyFileSync(blockmapPath, targetMap);
+		logger.info('已保留差分基准：' + target);
+	} catch (e) {
+		logger.warn('保留差分基准失败（下次更新会走全量）', e);
+	}
+}
+
+/**
+ * 下载新版本的 blockmap（约 300KB）。
+ *
+ * electron-builder 打包时就会生成、随安装包一起发布，不需要额外产物。
+ * 走同一套多源下载 + sha256 校验；任何一步失败都当成「没有差分可用」，
+ * 由调用方回退全量，不影响更新本身。
+ */
+async function fetchBlockmap(
+	info: { urls?: string[]; sha256?: string; size?: number } | undefined,
+	tag: string
+): Promise<string | undefined> {
+	const sources = normalizeUrls(info?.urls);
+	if (!sources.length) return undefined;
+	const file = join(pendingDir(), `blockmap-${tag}.blockmap`);
+	try {
+		await downloadFromMirrors(sources, file, {
+			sha256: info?.sha256,
+			size: info?.size,
+			// 清单很小，不值得为它保留断点
+			resume: false,
+			attemptsPerSource: 1,
+			onLog: (level, msg) => (level === 'warn' ? logger.warn(msg) : logger.info(msg))
+		});
+		return file;
+	} catch (e: any) {
+		logger.warn('blockmap 获取失败，改用全量下载：' + (e?.message || e));
+		return undefined;
+	}
+}
+
+/**
+ * 清理 pending 目录里不属于本次更新的残留。
+ *
+ * 之前这里是整目录 rm -rf，等于每次点更新都把上次下到一半的 325MB 删掉。
+ * 现在只清「别的版本的安装包 / blockmap」和「旧日志」，当前版本的安装包保留给断点续传。
+ * pending.json / install-job.json 一律不动：它们的生命周期由 clearPendingInstaller 管。
+ */
+function prunePendingDir(dir: string, keepExe: string) {
+	let entries: string[] = [];
+	try {
+		entries = readdirSync(dir);
+	} catch {
+		return;
+	}
+	for (const name of entries) {
+		if (name === keepExe) continue;
+		const stale = /\.(exe|blockmap|log)$/i.test(name);
+		if (!stale) continue;
+		try {
+			rmSync(join(dir, name), { force: true });
+		} catch (e) {
+			logger.warn('清理旧安装包残留失败：' + name, e);
+		}
+	}
+}
+
 /** 清掉待安装任务（安装包 + 记录） */
 export function clearPendingInstaller() {
 	pendingInstaller = null;
@@ -364,7 +503,18 @@ export async function restorePendingInstaller(): Promise<boolean> {
 		 */
 		const job = readInstallJob();
 		const attempted = !!job && job.tag === meta.tag && Date.now() - job.startedAt < INSTALL_JOB_STALE_MS;
-		const logTail = attempted ? reportProgressLog(job!.logPath) : '';
+		/*
+		 * 现在走的是可见安装向导，它不会写 `update-window.log`（那是已废弃的静默安装
+		 * 方案留下的）。这里若照旧去读，只会打出一句「进程可能根本没起来」的误导日志。
+		 */
+		let logTail = '';
+		if (attempted) {
+			if (job!.mode === 'wizard') {
+				logger.warn('上次通过可见安装向导安装，未走静默方案，因此没有进度窗口日志');
+			} else {
+				logTail = reportProgressLog(job!.logPath);
+			}
+		}
 
 		getCurrentWebContents().send('update-downloaded', {
 			tag: meta.tag,
@@ -595,8 +745,10 @@ export async function updateApp(newVersion: UpdateInformationResource): Promise<
 	const logPath = join(dir, `update-${tag}.log`);
 
 	try {
-		rmSync(dir, { recursive: true, force: true });
+		downloading = true;
 		mkdirSync(dir, { recursive: true });
+		// 保留当前版本的安装包（可能是上次中断留下的半成品），只清别的版本
+		prunePendingDir(dir, installer.name || `honghu-setup-${tag}.exe`);
 		writeFileSync(
 			logPath,
 			JSON.stringify(
@@ -618,21 +770,90 @@ export async function updateApp(newVersion: UpdateInformationResource): Promise<
 
 		logger.info(`安装包来源（${sources.length} 个）：` + sources.map(hostOf).join(' → '));
 		logger.info('下载到 : ' + exePath);
-		const used = await downloadFromMirrors(sources, exePath, {
-			sha256: installer.sha256,
-			size: installer.size,
-			onLog: (level, msg) => (level === 'warn' ? logger.warn(msg) : logger.info(msg)),
-			onProgress: (percent, totalLength, received) => {
-				// 对象化：渲染端要同时显示百分比、已下载/总量、速度与剩余时间
-				getCurrentWebContents().send('update-download', {
-					percent: Math.max(0, Math.min(100, percent)),
-					received,
-					total: totalLength
-				});
+
+		/*
+		 * 对象化：渲染端要同时显示百分比、已下载/总量、速度与剩余时间。
+		 *
+		 * 差分时 total/received 只统计网络下载部分（几百 KB ~ 几 MB），
+		 * 复用字节单独用 reused/fullSize 带出去，界面才能说清「为什么进度条没从 0 爬到 100」。
+		 */
+		const sendProgress = (
+			percent: number,
+			totalLength: number,
+			received: number,
+			reused?: number,
+			fullSize?: number
+		) => {
+			getCurrentWebContents().send('update-download', {
+				percent: Math.max(0, Math.min(100, percent)),
+				received,
+				total: totalLength,
+				...(reused ? { reused, fullSize: fullSize || totalLength } : {})
+			});
+		};
+
+		/*
+		 * 先试差分：用新旧两份 blockmap 比对，只下载变化的块再拼装成完整安装包。
+		 * 条件是「清单里带了 blockmap」且「本地留着旧安装包 + 它的 blockmap」，
+		 * 任一不满足就静默回退全量。差分只是优化，绝不能因为它失败而让更新走不下去。
+		 */
+		let diffDone = false;
+		let blockmapFile: string | undefined;
+		if (installer.blockmap) {
+			const base = findDiffBase();
+			if (base) {
+				blockmapFile = await fetchBlockmap(installer.blockmap, tag);
+				if (blockmapFile) {
+					try {
+						const result = await downloadDifferential({
+							sources,
+							dest: exePath,
+							baseFile: base.exe,
+							baseBlockmap: base.blockmap,
+							blockmap: blockmapFile,
+							sha256: installer.sha256,
+							size: installer.size,
+							onProgress: sendProgress,
+							onLog: (level, msg) => (level === 'warn' ? logger.warn(msg) : logger.info(msg))
+						});
+						if (result) {
+							diffDone = true;
+							logger.info(
+								`差分下载完成：复用 ${(result.reused / 1024 / 1024).toFixed(1)}MB，` +
+									`实下 ${(result.downloaded / 1024 / 1024).toFixed(1)}MB`
+							);
+						}
+					} catch (e: any) {
+						logger.warn('差分拼装失败，回退全量下载：' + (e?.message || e));
+						try {
+							rmSync(exePath, { force: true });
+						} catch {}
+					}
+				}
+			} else {
+				logger.info('本地没有可用于差分的旧安装包（或缺少配套 blockmap），走全量下载');
 			}
-		});
+		}
+
+		let used = '';
+		if (!diffDone) {
+			used = await downloadFromMirrors(sources, exePath, {
+				sha256: installer.sha256,
+				size: installer.size,
+				onLog: (level, msg) => (level === 'warn' ? logger.warn(msg) : logger.info(msg)),
+				onProgress: sendProgress
+			});
+			// 这次走了全量，但把本版本的 blockmap 留下：下次更新才有差分的基础
+			if (installer.blockmap && !blockmapFile) {
+				blockmapFile = await fetchBlockmap(installer.blockmap, tag);
+			}
+		}
+
 		if (!installer.sha256) logger.warn('清单未提供安装包 sha256，跳过完整性校验');
-		else logger.info('安装包 SHA256 校验通过（' + hostOf(used) + '）');
+		else logger.info('安装包 SHA256 校验通过（' + (diffDone ? '差分拼装' : hostOf(used)) + '）');
+
+		// 留一份给下次差分用：安装时 pending 目录会被整个删掉，所以必须另存
+		keepAsDiffBase(exePath, tag, blockmapFile);
 
 		pendingInstaller = { tag, exePath, installDir, size: installer.size };
 		savePendingMeta(pendingInstaller);
@@ -671,6 +892,8 @@ export async function updateApp(newVersion: UpdateInformationResource): Promise<
 		}
 		rm(dir, { recursive: true, force: true }, () => {});
 		throw e;
+	} finally {
+		downloading = false;
 	}
 }
 
@@ -739,10 +962,12 @@ export async function installUpdate(): Promise<{ ok: boolean }> {
 		 * 不了无桌面会话里），整段过程就是黑盒，用户只知道软件退出了。现在安装器会显示
 		 * 自己的进度页，装没装完、装到哪一步都看得见。
 		 *
-		 * 目录不可改是刻意的：安装包已去掉 `allowToChangeInstallationDirectory`（无目录页），
-		 * 启动参数再带 `/updated`（更新场景）与 `/currentuser`（跳过安装模式页），
-		 * 目标目录只由 `/D=` 决定。这样既不会装出第二份，也不会触发 electron-builder
-		 * 「目标目录不含应用名就追加子目录」的兜底——那个兜底会把 D:\HH 装成 D:\HH\鸿鹄易学。
+		 * 更新时目录不可改：安装包**保留**目录页（`allowToChangeInstallationDirectory: true`，
+		 * 首次安装让用户自选），但启动参数带 `/updated` 时 electron-builder 模板里的
+		 * `skipPageIfUpdated` 会跳过目录页，目标目录只由 `/D=` 决定；`/currentuser` 再跳过
+		 * 「所有用户 / 当前用户」选择页。这样更新不会装出第二份。
+		 * 注意 `instFilesPre` 的「目标目录不含应用名就追加子目录」兜底仍在，
+		 * 所以 `/D=` 必须是真实安装目录（不能是它的父目录）。
 		 *
 		 * **5.5.0 起不再回退静默安装**：静默失败时用户完全无从判断，宁可明确报错并帮他把
 		 * 安装包定位出来，让他手动双击。

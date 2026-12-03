@@ -77,7 +77,7 @@ jobs:
         run: |
           TAG_NAME=${{ inputs.tag }}
           FILES=()
-          for f in artifacts/*.exe artifacts/*.dmg artifacts/*.AppImage artifacts/*.deb artifacts/*.rpm \
+          for f in artifacts/*.exe artifacts/*.exe.blockmap artifacts/*.dmg artifacts/*.AppImage artifacts/*.deb artifacts/*.rpm \
                    artifacts/app-*.zip artifacts/*.zip.sha256 artifacts/extension.zip; do
             if [ -f "$f" ]; then FILES+=(--file "$f"); fi
           done

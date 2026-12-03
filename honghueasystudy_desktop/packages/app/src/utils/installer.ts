@@ -142,10 +142,11 @@ export function spawnSilentInstaller(opts: SpawnInstallerOptions): Promise<void>
  * 三个参数各解决一件事：
  * - `/D=<dir>`：覆盖安装目标目录。**必须最后一个、且不加引号**（NSIS 规范，写了引号会装出
  *   一个名字带引号的目录；配合 `windowsVerbatimArguments` 防止 Node 替我们加引号）。
- *   构建配置里已去掉 `allowToChangeInstallationDirectory`，安装包**没有目录页**，
- *   所以这个目录不再可能被用户改掉，也不会触发 electron-builder 的
- *   「目标目录非空且不含应用名就追加一层子目录」兜底逻辑（那个逻辑会把 D:\HH 装成
- *   D:\HH\鸿鹄易学，导致旧目录残留、桌面快捷方式指向新目录）。
+ *   安装包保留了目录页（`allowToChangeInstallationDirectory: true`，首次安装让用户自选），
+ *   但 `/updated` 会让 electron-builder 模板里的 `skipPageIfUpdated` 直接跳过该页，
+ *   所以更新时目录只由 `/D=` 决定，用户改不了。
+ *   注意 `instFilesPre` 的「目标目录非空且不含应用名就追加一层子目录」兜底依然存在
+ *   （会把 D:\HH 装成 D:\HH\鸿鹄易学），所以 `/D=` 必须传真实的安装目录。
  * - `/updated`：声明这是更新。安装器的 `_CHECK_APP_RUNNING` 会走 isUpdated 分支——
  *   不再弹「应用正在运行，是否关闭」的确认框，直接等应用退出；完成页的启动按钮
  *   也会把 `--updated` 传给新进程。

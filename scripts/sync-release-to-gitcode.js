@@ -72,10 +72,12 @@ function runScript(relPath, args) {
 	return r.status;
 }
 
-/** 待同步附件：与 CI publish-gitcode.yml 同一套过滤（安装包/更新包/扩展） */
+/** 待同步附件：与 CI publish-gitcode.yml 同一套过滤（安装包/差分清单/更新包/扩展） */
 function pickDistributables(manifest, outDir) {
 	const isDist = (name) =>
 		/\.(exe|dmg|AppImage|deb|rpm)$/.test(name) ||
+		// electron-builder 的差分块清单：客户端拿它算「只下哪些块」，必须与安装包同源可下载
+		/\.blockmap$/.test(name) ||
 		/^app-.*\.zip(\.sha256)?$/.test(name) ||
 		name === 'extension.zip';
 	return manifest.files

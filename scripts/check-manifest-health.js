@@ -77,6 +77,11 @@ function checkSchema(json) {
 		return { errors, warnings };
 	}
 
+	// 只有最新版会被客户端用来升级，盯它就够；历史版本没有 blockmap 是正常的
+	const latestTag = versions
+		.map((v) => String((v && v.tag) || '').replace(/^v/, ''))
+		.sort(cmpVersionDesc)[0];
+
 	const seen = new Map();
 	for (const v of versions) {
 		const rawTag = v && typeof v.tag === 'string' ? v.tag : '';
@@ -101,6 +106,25 @@ function checkSchema(json) {
 			else if (!(win.size > 0)) errors.push(`${tag} installers.win32.size 不是正数`);
 			if (win.name && !win.name.toLowerCase().endsWith('.exe')) {
 				warnings.push(`${tag} installers.win32.name 不是 .exe：${win.name}`);
+			}
+			/*
+			 * 差分块清单只影响「能不能少下点」，缺了客户端会整包下载，
+			 * 所以这里只记 warning，不参与下面的「全源失效」判死。
+			 */
+			const map = win.blockmap;
+			if (map) {
+				if (!Array.isArray(map.urls) || !map.urls.length) {
+					errors.push(`${tag} installers.win32.blockmap.urls 为空：客户端会整包下载`);
+				}
+				if (!map.sha256) warnings.push(`${tag} installers.win32.blockmap 缺少 sha256：块清单不做完整性校验`);
+				else if (!/^[0-9a-f]{64}$/i.test(map.sha256)) {
+					errors.push(`${tag} installers.win32.blockmap.sha256 不是 64 位 hex`);
+				}
+				if (map.size !== undefined && !(map.size > 0)) {
+					errors.push(`${tag} installers.win32.blockmap.size 不是正数`);
+				}
+			} else if (tag === latestTag) {
+				warnings.push(`${tag} installers.win32 没有 blockmap：该版本只能整包下载（约 325MB）`);
 			}
 		}
 		for (const platform of ['darwin', 'linux']) {

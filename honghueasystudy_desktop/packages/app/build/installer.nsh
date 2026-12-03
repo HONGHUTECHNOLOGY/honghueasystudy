@@ -1,4 +1,4 @@
-; ==================================================================
+﻿; ==================================================================
 ; 自定义 NSIS 脚本
 ; electron-builder 默认从 build/installer.nsh 载入（见 scheme.json 的 nsis.include），
 ; 因此不需要在 electron.builder.json 里额外声明。
@@ -19,6 +19,47 @@
 ; 会走 MessageBox 的 /SD IDOK 自动 taskkill；重复实现反而可能误杀用户手动开着的实例。
 ; 也不在这里 SetSilent：手动双击安装包时仍应保留正常的安装向导与完成页。
 ; ==================================================================
+
+; ==================================================================
+; 安装前的提示页
+;
+; 插在「选择安装位置」之后、「正在安装」之前（assistedInstaller.nsh 的
+; customPageAfterChangeDir 钩子）。自动更新走的是可见安装向导，同样会经过这一页。
+;
+; 为什么需要：安装阶段是 app-64.7z 解压，进度条只按第一段 File 写入的字节推进，
+; 解压与复制阶段长时间不动，末尾再猛跳；用户看到的就是「卡住 / 乱跳」。
+; 提前说明一句，比让他们盯着一条不动的进度条猜要有用。
+; ==================================================================
+!include "MUI2.nsh"
+!include "nsDialogs.nsh"
+
+!macro customPageAfterChangeDir
+  Page custom hhNoticePageCreate hhNoticePageLeave
+!macroend
+
+Function hhNoticePageCreate
+  !insertmacro MUI_HEADER_TEXT "即将开始安装" "请保持此窗口打开"
+
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+
+  ${NSD_CreateLabel} 0 0 100% 40u "应用文件需要先解压、再写入安装目录，通常耗时 1 ~ 3 分钟。"
+  Pop $0
+
+  ${NSD_CreateLabel} 0 46u 100% 58u "安装途中的进度条可能长时间停在同一个位置，也可能出现小幅跳动，这属于正常现象，并不代表安装卡死。"
+  Pop $0
+
+  ${NSD_CreateLabel} 0 110u 100% 58u "请勿关闭窗口或断电。如果超过 10 分钟仍没有任何变化，请检查是否有安全软件正在扫描安装目录。"
+  Pop $0
+
+  nsDialogs::Show
+FunctionEnd
+
+Function hhNoticePageLeave
+FunctionEnd
 
 !macro customInstall
   ; ---------- 1. 安装结果日志 ----------
