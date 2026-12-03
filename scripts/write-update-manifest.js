@@ -396,6 +396,20 @@ function findWinInstaller(productName, version, extraDirs = []) {
 	return null;
 }
 
+/**
+ * 找安装包旁边的 blockmap（electron-builder 打包时自动产出，叫 `<安装包名>.blockmap`）。
+ *
+ * 它就是差分下载的块清单：客户端拿新旧两份比对 checksum，命中的块直接从本地旧安装包
+ * 复制（实测 325MB 的更新只需下载 6.4MB）。缺了不影响发版，客户端会整包下载。
+ */
+function findWinBlockmap(exeFile) {
+	const candidates = [exeFile + '.blockmap', exeFile.replace(/\.exe$/i, '') + '.blockmap'];
+	for (const file of candidates) {
+		if (fs.existsSync(file)) return { file, name: path.basename(file) };
+	}
+	return null;
+}
+
 
 /**
  * 扫出 mac / linux 安装包。
@@ -578,6 +592,32 @@ async function main() {
 	}
 
 	/*
+	 * 差分用的 blockmap：与安装包同一套多源地址规则（GitCode 在前）。
+	 * 清单里给了它，客户端才可能只下载变化的块；不给就只是整包下载，不影响更新。
+	 */
+	/** @type {{urls: string[], sha256?: string, size?: number, name: string} | null} */
+	let winBlockmap = null;
+	if (winInstaller) {
+		const found = findWinBlockmap(foundInstaller.file);
+		if (found) {
+			const urls = [];
+			if (gitcodeBase && !args.noMirror) urls.push(downloadUrl(gitcodeBase, found.name));
+			urls.push(downloadUrl(githubBase, found.name));
+			for (const m of args.mirrors) urls.push(m);
+			winBlockmap = {
+				urls: [...new Set(urls)],
+				sha256: await sha256File(found.file),
+				size: fs.statSync(found.file).size,
+				name: found.name
+			};
+		} else {
+			console.warn(
+				'[update-manifest] ⚠ 安装包旁边没有 .blockmap，客户端本次会整包下载（差分不可用）'
+			);
+		}
+	}
+
+	/*
 	 * mac / linux 安装包：本地有产物时算 sha256，没有的从 Release 附件列表补
 	 * （CI 在各自 runner 上构建，本地发版只有 Windows 安装包）。
 	 * 客户端对这两类只做「挑一个直链交给浏览器」，不校验也不自动安装，缺 sha256 可接受。
@@ -649,6 +689,11 @@ async function main() {
 		console.log(`[update-manifest] 安装包   ${winInstaller.name}  ${(winInstaller.size / 1024 / 1024).toFixed(1)}MB`);
 		console.log(`[update-manifest] 校验     ${winInstaller.sha256}`);
 	}
+	if (winBlockmap) {
+		console.log(
+			`[update-manifest] 差分清单 ${winBlockmap.name}  ${((winBlockmap.size || 0) / 1024).toFixed(0)}KB（客户端只下变化块）`
+		);
+	}
 	for (const i of [...darwinInstallers, ...linuxInstallers]) {
 		console.log(
 			`[update-manifest] 跨平台   ${i.name}  ${i.arch}/${i.ext}  ${(i.size / 1024 / 1024).toFixed(1)}MB`
@@ -662,7 +707,9 @@ async function main() {
 		...(hasAnyInstaller
 			? {
 					installers: {
-						...(winInstaller ? { win32: winInstaller } : {}),
+						...(winInstaller
+							? { win32: winBlockmap ? { ...winInstaller, blockmap: winBlockmap } : winInstaller }
+							: {}),
 						...(darwinInstallers.length ? { darwin: darwinInstallers } : {}),
 						...(linuxInstallers.length ? { linux: linuxInstallers } : {})
 					}
@@ -702,6 +749,20 @@ async function main() {
 			const r = await probeUrl(u);
 			console.log(`  ${r.ok ? '✓' : '✗'} ${u}  (${r.detail})`);
 			if (!r.ok) failed.push(u);
+		}
+		/*
+		 * blockmap 只影响「能不能少下点」，缺了客户端会自动整包下载。
+		 * 所以它不算在 fail-closed 的 failed 里：不能因为一个 344KB 的文件没镜像成功，
+		 * 就让整个版本发不出去。但要明确告警，否则差分静默失效、以后很难发现。
+		 */
+		if (winBlockmap) {
+			for (const u of winBlockmap.urls) {
+				const r = await probeUrl(u);
+				console.log(`  ${r.ok ? '✓' : '!'} ${u}  (blockmap, ${r.detail})`);
+				if (!r.ok) {
+					console.warn('[update-manifest] ⚠ 该 blockmap 源不可用，部分客户端会整包下载（不影响安装）');
+				}
+			}
 		}
 		if (failed.length) {
 			console.error(

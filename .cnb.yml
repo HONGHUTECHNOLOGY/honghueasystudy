@@ -111,7 +111,7 @@ main:
               echo "该 Release 没有 release-notes.md，GitCode 侧使用默认正文"
             fi
             COUNT=0
-            for f in artifacts/*.exe artifacts/*.dmg artifacts/*.AppImage artifacts/*.deb \
+            for f in artifacts/*.exe artifacts/*.exe.blockmap artifacts/*.dmg artifacts/*.AppImage artifacts/*.deb \
                      artifacts/*.rpm artifacts/app-*.zip artifacts/*.zip.sha256 artifacts/extension.zip; do
               if [ -f "$f" ]; then
                 set -- "$@" --file "$f"

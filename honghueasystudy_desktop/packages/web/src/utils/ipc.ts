@@ -20,7 +20,18 @@ const CLOSING_NOTIFY_KEY = 'updater-close-browsers';
  * 百分比 + 已下载/总量 + 速度 + 剩余时间，下载完成时自动关闭并进入「立即安装」确认。
  * ------------------------------------------------------------------ */
 
-const DOWNLOAD_RESET = { percent: 0, received: 0, total: 0, speed: 0, eta: 0, connecting: true };
+const DOWNLOAD_RESET = {
+	percent: 0,
+	received: 0,
+	total: 0,
+	speed: 0,
+	eta: 0,
+	connecting: true,
+	/** 差分下载时从本地旧安装包复用的字节数（0 表示整包下载） */
+	reused: 0,
+	/** 整包大小，用于说明「复用了多少 / 共多少」 */
+	fullSize: 0
+};
 
 const downloadState = reactive({ ...DOWNLOAD_RESET });
 
@@ -63,6 +74,9 @@ const DownloadProgressBody = defineComponent({
 						{ style: 'font-size:13px' },
 						downloadState.connecting
 							? '正在连接下载服务器…'
+							: downloadState.reused > 0
+							? // 差分包：进度条只算需要下载的那部分，这里也要说清楚
+							  `正在下载剩余文件：${fmtSize(downloadState.received)} / ${fmtSize(downloadState.total)}`
 							: `正在下载：${fmtSize(downloadState.received)} / ${fmtSize(downloadState.total)}`
 					),
 					h('div', { style: 'font-size:12px;color:var(--color-text-3)' }, fmtEta(downloadState.eta))
@@ -77,7 +91,17 @@ const DownloadProgressBody = defineComponent({
 					downloadState.speed > 0 ? h('span', `${fmtSize(downloadState.speed)}/s`) : null,
 					// 速度没出来之前先别显示 0 MB/s，避免看着像卡住
 					h('span', { style: 'margin-left:auto' }, '下载完成后会再确认一次才安装')
-				])
+				]),
+				// 差分下载时补一句：大头是从本地旧安装包复用的，不是「卡在 98%」
+				downloadState.reused > 0
+					? h(
+							'div',
+							{ style: `margin-top:6px;${labelStyle}` },
+							`已从本地安装包复用 ${fmtSize(downloadState.reused)}（整包 ${fmtSize(
+								downloadState.fullSize || downloadState.reused + downloadState.total
+							)}），无需重复下载`
+					  )
+					: null
 			]);
 	}
 });
@@ -155,34 +179,53 @@ export async function checkAppUpdate() {
 }
 
 export function activeIpcRenderListener() {
-	/** 下载安装包的进度（300MB+，按实际字节走） */
-	ipcRenderer.on('update-download', (e, payload: { percent: number; received: number; total: number }) => {
-		if (!payload) return;
-		// 远程台触发下载时没走过 onOk，这里兜底补上窗口
-		if (!downloadModal) showDownloadProgress();
+	/**
+	 * 下载安装包的进度（300MB+，按实际字节走）。
+	 *
+	 * 差分下载时 total/received 只统计需要下载的部分，reused 是本地复用的字节
+	 * （通常 98% 都在本地），界面要把两者都说明白，否则看着像「卡在 98%」。
+	 */
+	ipcRenderer.on(
+		'update-download',
+		(
+			e,
+			payload: {
+				percent: number;
+				received: number;
+				total: number;
+				reused?: number;
+				fullSize?: number;
+			}
+		) => {
+			if (!payload) return;
+			// 远程台触发下载时没走过 onOk，这里兜底补上窗口
+			if (!downloadModal) showDownloadProgress();
 
-		downloadState.connecting = false;
-		downloadState.percent = payload.percent;
-		downloadState.received = payload.received;
-		downloadState.total = payload.total;
+			downloadState.connecting = false;
+			downloadState.percent = payload.percent;
+			downloadState.received = payload.received;
+			downloadState.total = payload.total;
+			downloadState.reused = payload.reused || 0;
+			downloadState.fullSize = payload.fullSize || 0;
 
-		// 瞬时速度抖动大，做一次指数滑动平均；采样间隔太短会放大噪声
-		const now = Date.now();
-		const dt = (now - sample.at) / 1000;
-		if (!sample.at) {
-			sample = { at: now, received: payload.received, speed: 0 };
-		} else if (dt >= 0.4) {
-			const inst = (payload.received - sample.received) / dt;
-			sample.speed = sample.speed > 0 && Number.isFinite(inst) ? sample.speed * 0.55 + inst * 0.45 : inst;
-			sample.at = now;
-			sample.received = payload.received;
-			downloadState.speed = Math.max(0, sample.speed);
+			// 瞬时速度抖动大，做一次指数滑动平均；采样间隔太短会放大噪声
+			const now = Date.now();
+			const dt = (now - sample.at) / 1000;
+			if (!sample.at) {
+				sample = { at: now, received: payload.received, speed: 0 };
+			} else if (dt >= 0.4) {
+				const inst = (payload.received - sample.received) / dt;
+				sample.speed = sample.speed > 0 && Number.isFinite(inst) ? sample.speed * 0.55 + inst * 0.45 : inst;
+				sample.at = now;
+				sample.received = payload.received;
+				downloadState.speed = Math.max(0, sample.speed);
+			}
+			downloadState.eta =
+				downloadState.speed > 0 && downloadState.total > 0
+					? Math.max(0, (downloadState.total - payload.received) / downloadState.speed)
+					: 0;
 		}
-		downloadState.eta =
-			downloadState.speed > 0 && downloadState.total > 0
-				? Math.max(0, (downloadState.total - payload.received) / downloadState.speed)
-				: 0;
-	});
+	);
 
 	/**
 	 * 安装包下载并校验完成。

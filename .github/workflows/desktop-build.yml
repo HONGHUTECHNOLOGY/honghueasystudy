@@ -241,6 +241,7 @@ jobs:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
             honghueasystudy_desktop/packages/app/dist/*.exe
+            honghueasystudy_desktop/packages/app/dist/*.exe.blockmap
             honghueasystudy_desktop/packages/app/dist/*.dmg
             honghueasystudy_desktop/packages/app/dist/*.AppImage
             honghueasystudy_desktop/packages/app/dist/*.deb
