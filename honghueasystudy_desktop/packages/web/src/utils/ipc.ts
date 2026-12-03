@@ -300,6 +300,11 @@ export function activeIpcRenderListener() {
 							'div',
 							'点击「立即安装」会直接覆盖安装到上面的目录（不会询问安装位置），软件随即自动退出；装完后在最后一页点「完成」即可启动新版本。'
 						),
+						h(
+							'div',
+							{ style: 'margin-top:8px' },
+							'安装过程约 1 ~ 3 分钟：进度条可能长时间停在同一个位置，也可能小幅跳动，这属于正常现象，请勿关闭窗口或断电。'
+						),
 						info.failed && info.logTail
 							? h(
 									'div',
