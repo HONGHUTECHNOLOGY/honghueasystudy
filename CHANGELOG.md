@@ -1,6 +1,19 @@
 # Changelog
 
 
+## [5.11.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.10.0...v5.11.0) (2026-12-03)
+
+
+### ✨ 新功能
+
+* **automation:** 扩展与桌面端拆出实时同步通道，课程刷完立即换课 ([affb6ea](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/affb6ea2d94277b4aa8bc19b1a73554654057eb9))
+* **desktop:** 自动更新改为 blockmap 块级差分 ([5fa3bc8](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/5fa3bc8bd6dc793d0b5b4504c78c409d3c6d579d))
+
+
+### 🐛 问题修复
+
+* **extension:** 图片抓取按 content-type 拦截防盗链 HTML ([a8423a4](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/a8423a48f91c94556e15907bd812efc5c549f914))
+
 ## [5.10.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.9.1...v5.10.0) (2026-12-01)
 
 
