@@ -707,10 +707,7 @@ async function waitCourseFinished(
 			/** 5 秒一问，冲突说明最多每分钟记一次，否则日志面板会被刷屏 */
 			if (Date.now() - lastConflictLog > 60 * 1000) {
 				lastConflictLog = Date.now();
-				planLog(
-					uid,
-					`${courseName}：扩展上报已完成，但目录还剩 ${remain} 节未完成，先按常规判据继续观察`
-				);
+				planLog(uid, `${courseName}：扩展上报已完成，但目录还剩 ${remain} 节未完成，先按常规判据继续观察`);
 			}
 		}
 
@@ -725,10 +722,7 @@ async function waitCourseFinished(
 		 */
 		if (remain === 0 && state.playing === 0) {
 			const by = state.scriptStopped ? '脚本已上报结束 + ' : '';
-			planLog(
-				uid,
-				`${courseName}：${by}目录 ${state.chapters.done}/${state.chapters.total} 节全部完成、无播放，收工`
-			);
+			planLog(uid, `${courseName}：${by}目录 ${state.chapters.done}/${state.chapters.total} 节全部完成、无播放，收工`);
 			return 'done';
 		}
 
