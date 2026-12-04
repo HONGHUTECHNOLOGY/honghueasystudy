@@ -71,6 +71,16 @@
 						<span class="ac-extra">仅保存在本机 config.json（AES-GCM 加密），不会上传到任何服务器</span>
 					</template>
 				</a-form-item>
+
+				<a-form-item>
+					<a-checkbox v-model="form.webSearch">允许 AI 联网搜索</a-checkbox>
+					<template #extra>
+						<span class="ac-extra">
+							仅 DeepSeek 官方接口（api.deepseek.com）生效：模型判断题目需要查证时先联网检索再作答。
+							搜索由官方服务端完成、不计费，但每题会多等几秒。
+						</span>
+					</template>
+				</a-form-item>
 			</a-form>
 
 			<a-space>
@@ -103,7 +113,9 @@ const KEYS = {
 	wrappers: 'common.settings.answererWrappers',
 	endpoint: 'common.ai-settings.aiEndpoint',
 	model: 'common.ai-settings.aiModel',
-	apiKey: 'common.ai-settings.aiApiKey'
+	apiKey: 'common.ai-settings.aiApiKey',
+	/** 联网搜索：只在 DeepSeek 官方接口生效，扩展侧默认也是开 */
+	webSearch: 'common.ai-settings.aiWebSearch'
 } as const;
 
 /** 拿到 hh.answerStore，没有就建一个空对象 */
@@ -117,6 +129,8 @@ const form = reactive({
 	endpoint: '',
 	model: '',
 	apiKey: '',
+	/** 默认开：与扩展侧 aiWebSearch 的 defaultValue 保持一致 */
+	webSearch: true,
 	wrappersText: ''
 });
 
@@ -135,6 +149,8 @@ onMounted(() => {
 	form.endpoint = data[KEYS.endpoint] ?? '';
 	form.model = data[KEYS.model] ?? '';
 	form.apiKey = data[KEYS.apiKey] ?? '';
+	/** 老配置里没有这个键：按扩展侧默认值（开）显示，避免「看着没勾但实际在搜」 */
+	form.webSearch = data[KEYS.webSearch] !== false;
 
 	/**
 	 * 题库区只展示真正的题库
@@ -190,6 +206,7 @@ function saveAll(from: string) {
 	data[KEYS.endpoint] = form.endpoint.trim();
 	data[KEYS.model] = form.model.trim();
 	data[KEYS.apiKey] = form.apiKey.trim();
+	data[KEYS.webSearch] = form.webSearch === true;
 	/** AI wrapper 原样保留在最前面，题库区只负责真的题库 */
 	const ai = getAiWrapper();
 	data[KEYS.wrappers] = ai ? [ai, ...wrappers] : wrappers;

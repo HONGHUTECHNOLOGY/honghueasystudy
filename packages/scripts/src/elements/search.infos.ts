@@ -3,6 +3,48 @@ import { $ui, h } from 'easy-us';
 import { createQuestionTitleExtra } from '../utils';
 
 /**
+ * 联网搜索痕迹（`extra_data.webSearch`）
+ *
+ * 由核心层从响应的 `server_tool_calls` / `annotations` 里整理出来，
+ * 只有真正联网搜过才会出现：折叠起来显示「搜了几次、参考了几个来源」，
+ * 展开可以看到检索词和可点击的来源链接。
+ */
+function createWebSearchElement(webSearch: any): HTMLElement {
+	const count = Number(webSearch?.count) || 0;
+	const failed = Number(webSearch?.failed) || 0;
+	const errors: string[] = Array.isArray(webSearch?.errors) ? webSearch.errors : [];
+	const queries: string[] = Array.isArray(webSearch?.queries) ? webSearch.queries : [];
+	const sources: any[] = Array.isArray(webSearch?.sources) ? webSearch.sources : [];
+
+	const summary = `联网搜索 ${count} 次${failed > 0 ? `（${failed} 次失败）` : ''}，参考 ${sources.length} 个来源`;
+
+	return h('details', { className: 'search-web-info' }, [
+		h('summary', { title: errors.length > 0 ? '失败原因：' + errors.join('、') : '' }, summary),
+		...(queries.length > 0 ? [h('div', { className: 'search-web-queries' }, '检索词：' + queries.join('、'))] : []),
+		...(sources.length > 0
+			? [
+					h(
+						'div',
+						{ className: 'search-web-sources' },
+						sources.map((source) => {
+							const url = String(source?.url || '');
+							const title = String(source?.title || url);
+							const site = String(source?.site || '');
+							return h('a', {
+								href: url,
+								target: '_blank',
+								rel: 'noopener noreferrer',
+								innerText: site ? `${title} · ${site}` : title,
+								title: url
+							});
+						})
+					)
+			  ]
+			: [])
+	]);
+}
+
+/**
  * 判断是否有图片链接，如果有则使用 <img> 标签包裹，但如果已经被 <img> 包裹则不处理
  */
 const transformImgLinkOfQuestion = (question: string) => {
@@ -113,7 +155,9 @@ export class SearchInfosElement extends HTMLElement {
 										  )
 										: []),
 									...splitAnswer(answer).map((a) => h('code', { innerHTML: a }))
-								])
+								]),
+								/** 这条答案是不是先联网查过（只有 AI 答题的官方联网搜索才有） */
+								...(extra_data.webSearch ? [createWebSearchElement(extra_data.webSearch)] : [])
 							]);
 						})
 					])

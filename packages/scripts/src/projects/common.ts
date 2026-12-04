@@ -10,13 +10,14 @@ import {
 	setPayloadRetryHandler,
 	setQuestionImageResolver,
 	stripQuestionImages,
-	setAnswerProgressListener
+	setAnswerProgressListener,
+	setAnswerWebSearchListener
 } from '@honghu/core';
 import { $message, h, $gm, $store, Project, Script, $modal, StoreListenerType, $ui, cors } from 'easy-us';
 import type { AnswererWrapper, SearchInformation } from '@honghu/core';
 import { CXProject, ICourseProject, IcveMoocProject, YKTProject, ZHSProject, ZJYProject } from '../index';
 import { markdown } from '../utils/markdown';
-import { enableCopy } from '../utils';
+import { enableCopy, $console } from '../utils';
 import { SearchInfosElement } from '../elements/search.infos';
 import { RenderScript } from '../render';
 import { dropdownStyle } from '../utils/configs';
@@ -190,6 +191,34 @@ setAnswerProgressListener((event) => {
 
 /** 接收其它 frame 的进度广播（含自己写的那次，值相同，无副作用） */
 $store.addChangeListener(ANSWER_PROGRESS_KEY, (curr: any) => applyProgressState(curr));
+
+/**
+ * 联网搜索日志
+ *
+ * 搜索与抓网页都在 DeepSeek 服务端完成，页面里看不到任何中间过程：
+ * 结果面板只说明「搜了几次、参考了什么」，日志里再补一条完整记录（含检索词与来源域名），
+ * 排查「为什么这题答错了 / 到底有没有联网」时能直接对照。
+ */
+setAnswerWebSearchListener((event) => {
+	const { count, failed, errors, queries, sources } = event.webSearch;
+	/** 来源只记域名：完整 URL 又长又带跟踪参数，日志面板放不下 */
+	const hosts = Array.from(
+		new Set(
+			sources.map((source) => {
+				try {
+					return new URL(source.url).hostname || source.url;
+				} catch {
+					return source.url;
+				}
+			})
+		)
+	);
+	const parts = [`联网搜索 ${count} 次`];
+	if (failed > 0) parts.push(`失败 ${failed} 次${errors.length > 0 ? `（${errors.join('、')}）` : ''}`);
+	if (queries.length > 0) parts.push(`检索词：${queries.join('、')}`);
+	if (sources.length > 0) parts.push(`参考 ${sources.length} 个来源：${hosts.join('、')}`);
+	$console.log(`[${event.name}] ` + parts.join('；'));
+});
 
 /**
  * 顶部提示区用的紧凑 Issue 链接片段。
@@ -593,7 +622,8 @@ export const CommonProject = Project.create({
 																		}
 																	],
 																	temperature: 0,
-																	...aiThinkingPayload(aiConfig.endpoint)
+																	...aiThinkingPayload(aiConfig.endpoint),
+																	...aiWebSearchPayload(aiConfig.endpoint)
 																},
 																handler:
 																	'return (res)=>{ var c = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; return [undefined, c ? String(c).trim() : undefined] }'
@@ -1245,6 +1275,7 @@ export const CommonProject = Project.create({
 						'兼容 OpenAI 接口格式（OpenAI / DeepSeek / 智谱 GLM / Kimi / 硅基流动等）。',
 						'API 地址可只填域名（如 https://api.deepseek.com），将自动补全 /v1/chat/completions；若已含完整路径则保持不变。',
 						'思考模式默认开启（正确率更高）；关掉能让每题快十几秒，但多选题、判断题更容易出错。',
+						'「允许 AI 联网搜索」只在 DeepSeek 官方接口（api.deepseek.com）生效：模型判断需要时先联网检索再作答，搜索本身不计费，但每题会多等几秒。',
 						'API Key 仅保存在本地，不会上传到任何第三方服务器。'
 					]).outerHTML
 				},
@@ -1262,6 +1293,17 @@ export const CommonProject = Project.create({
 				},
 				/** 思考模式：默认开（DeepSeek 官方默认也是开），关掉能快十几秒但正确率下降 */
 				aiThinking: {
+					defaultValue: true,
+					extra: { appConfigSync: false }
+				},
+				/**
+				 * 联网搜索：只在 DeepSeek 官方接口生效
+				 *
+				 * 官方把「联网搜索」做成了服务端工具（`deepseek_web_search`），
+				 * 模型自己判断要不要搜，搜索和抓取都在服务端完成、不计费；
+				 * 代价是每题多等几秒（开思考时是深度思考搜索，更久）。
+				 */
+				aiWebSearch: {
 					defaultValue: true,
 					extra: { appConfigSync: false }
 				},
@@ -1312,7 +1354,7 @@ export const CommonProject = Project.create({
 					const ai = resolveAiConfig();
 					if (!ai) return;
 					const next = [...aws];
-					next[idx] = {
+					const wrapper: any = {
 						...next[idx],
 						url: normalizeAiEndpoint(ai.endpoint),
 						headers: {
@@ -1321,12 +1363,15 @@ export const CommonProject = Project.create({
 							Authorization: 'Bearer ' + ai.apiKey
 						},
 						data: {
-							...applyAiThinking(next[idx].data, ai.endpoint),
+							...applyAiExtras(next[idx].data, ai.endpoint),
 							model: ai.model,
 							messages: buildAiMessages(buildAiReferenceDocs())
 						},
 						inlineImages: true
 					};
+					/** 联网搜索开关/接口地址变了，超时预算和 tools 字段都要跟着变 */
+					applyAiTimeout(wrapper, ai.endpoint);
+					next[idx] = wrapper;
 					CommonProject.scripts.settings.cfg.answererWrappers = next;
 				};
 
@@ -1334,6 +1379,8 @@ export const CommonProject = Project.create({
 				this.onConfigChange('aiApiKey', syncWrapper);
 				this.onConfigChange('aiEndpoint', syncWrapper);
 				this.onConfigChange('aiModel', syncWrapper);
+				this.onConfigChange('aiThinking', syncWrapper);
+				this.onConfigChange('aiWebSearch', syncWrapper);
 				this.onConfigChange('referenceDocs', syncWrapper);
 			}
 		}),
@@ -2308,7 +2355,7 @@ function ensureAiAnswererWrapper(wrappers: any[]) {
 	const ai = resolveAiConfig();
 	if (!ai) return;
 
-	wrappers.push({
+	const wrapper: any = {
 		name: 'AI答题',
 		url: normalizeAiEndpoint(ai.endpoint),
 		homepage: 'AI 大模型答题',
@@ -2320,12 +2367,15 @@ function ensureAiAnswererWrapper(wrappers: any[]) {
 			model: ai.model,
 			messages: buildAiMessages(buildAiReferenceDocs()),
 			temperature: 0,
-			...aiThinkingPayload(ai.endpoint)
+			...aiThinkingPayload(ai.endpoint),
+			...aiWebSearchPayload(ai.endpoint)
 		},
 		handler:
 			'return (res)=>{ var c = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; return [undefined, c ? String(c).trim() : undefined] }',
 		inlineImages: true
-	} as any);
+	};
+	applyAiTimeout(wrapper, ai.endpoint);
+	wrappers.push(wrapper);
 }
 
 /**
@@ -2350,11 +2400,13 @@ function refreshAiAnswererWrapper(wrappers: AnswererWrapper[] | undefined) {
 		Authorization: 'Bearer ' + ai.apiKey
 	};
 	wrapper.data = {
-		...applyAiThinking((wrapper as any).data, ai.endpoint),
+		...applyAiExtras((wrapper as any).data, ai.endpoint),
 		model: ai.model,
 		messages: buildAiMessages(buildAiReferenceDocs()),
 		temperature: 0
 	};
+	/** 联网搜索启用时要放宽超时（深度思考搜索单题几十秒） */
+	applyAiTimeout(wrapper, ai.endpoint);
 	/** 题目里带图（公式/图表）时转成 base64 一起发给模型 */
 	wrapper.inlineImages = true;
 }
@@ -2502,7 +2554,7 @@ function warnVisionUnsupportedOnce() {
 }
 
 /**
- * 载荷重试：体积超限 / 模型不支持多模态时改写请求数据
+ * 载荷重试：体积超限 / 模型不支持多模态 / 不认联网搜索工具时改写请求数据
  *
  * 纯文本模型（默认的 DeepSeek）收到 `image_url` 段会直接 400，此时必须把图片段
  * 摘掉再发一次，否则「带公式的题」整道题都是空的 —— 这正是用户反馈的现象。
@@ -2524,6 +2576,19 @@ setPayloadRetryHandler(async (_error: any, data: any) => {
 	if (shrunk) {
 		data.messages = shrunk;
 		changed = true;
+	}
+
+	/**
+	 * 3) 接口不认联网搜索工具：去掉 tools 再发
+	 *
+	 * `deepseek_web_search` 只在官方接口存在，走中转/代理、或官方改了字段时
+	 * 整个请求会 400（`tools: ... is not supported`）。少联网总比整题答不了强。
+	 */
+	const errMsg = typeof _error === 'string' ? _error : (_error as any)?.message || String(_error || '');
+	if (Array.isArray(data.tools) && /deepseek_web_search|deepseek_read_url|server_tool|tools?:\s/i.test(errMsg)) {
+		delete data.tools;
+		changed = true;
+		console.log('接口不接受联网搜索工具，已去掉 tools 后重试');
 	}
 
 	return changed ? data : undefined;
@@ -2983,7 +3048,8 @@ function aiSendTestMessageRaw(endpoint: string, apiKey: string, model: string, m
 					model,
 					messages,
 					temperature: 0,
-					...aiThinkingPayload(endpoint)
+					...aiThinkingPayload(endpoint),
+					...aiWebSearchPayload(endpoint)
 				}),
 				responseType: 'json',
 				onload: (resp: any) => {
@@ -2995,6 +3061,12 @@ function aiSendTestMessageRaw(endpoint: string, apiKey: string, model: string, m
 							} catch (e) {
 								body = resp.responseText;
 							}
+						}
+						/** 联网搜索中途失败也是 HTTP 200，错误只在响应体 error 里 */
+						if (body && body.error && !body.choices) {
+							const detail = typeof body.error === 'string' ? body.error : body.error.message || body.error.msg;
+							reject(new Error('接口返回错误：' + String(detail || JSON.stringify(body.error)).slice(0, 300)));
+							return;
 						}
 						const content =
 							body && body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content;
@@ -3309,20 +3381,87 @@ function aiThinkingEnabled(): boolean {
  */
 function aiThinkingPayload(endpoint: string): Record<string, any> {
 	if (aiThinkingEnabled()) return {};
-	return /api\.deepseek\.com/i.test(String(endpoint || '')) ? { thinking: { type: 'disabled' } } : {};
+	return isDeepSeekOfficialEndpoint(endpoint) ? { thinking: { type: 'disabled' } } : {};
 }
 
 /**
- * 把思考模式写进**已存在**的 `wrapper.data`
+ * 是否走 DeepSeek 官方接口
  *
- * 不能只用 `...aiThinkingPayload()` 展开：开启时它返回空对象，
- * 上一版固化进去的 `thinking:{type:'disabled'}` 会原样留着 ——
- * 用户明明把开关打开了，实际请求还是关着的。所以先删再设。
+ * 判断依据只有域名：官方私有字段/工具（`thinking`、`deepseek_web_search`）
+ * 只能下发给官方接口，第三方 OpenAI 兼容网关收到会直接 400。
  */
-function applyAiThinking(data: any, endpoint: string): any {
+function isDeepSeekOfficialEndpoint(endpoint: string): boolean {
+	return /api\.deepseek\.com/i.test(String(endpoint || ''));
+}
+
+/**
+ * 「允许 AI 联网搜索」开关
+ *
+ * 读不到配置时按「开」处理（和思考模式一致）：官方联网搜索不计费、
+ * 只在模型判断题目需要查证时才触发，默认开着不会每题都去搜。
+ */
+function aiWebSearchEnabled(): boolean {
+	try {
+		return (CommonProject.scripts.aiSettings.cfg as any).aiWebSearch !== false;
+	} catch {
+		return true;
+	}
+}
+
+/** 联网搜索是否真的会生效：开关打开 + 走官方接口 */
+function aiWebSearchActive(endpoint: string): boolean {
+	return aiWebSearchEnabled() && isDeepSeekOfficialEndpoint(endpoint);
+}
+
+/**
+ * DeepSeek 官方「联网搜索」服务端工具的请求字段
+ *
+ * 官方把联网搜索做成了**服务端工具**：声明 `tools:[{type:'deepseek_web_search'}]`
+ * 后由模型判断是否联网，搜索与抓取都在服务端完成，客户端不需要执行任何工具调用，
+ * 响应仍是普通的 `choices[0].message.content`（引用放在 `annotations` 里，不影响取答案）。
+ *
+ * 几条硬约束（违反直接 400）：
+ * - 只能下发给官方接口（见 {@link isDeepSeekOfficialEndpoint}）；
+ * - 不能和其它工具混用、不能再传 `web_search_options`；
+ * - 不能用 `tool_choice` 强制，是否联网由模型决定。
+ */
+function aiWebSearchPayload(endpoint: string): Record<string, any> {
+	if (!aiWebSearchActive(endpoint)) return {};
+	return { tools: [{ type: 'deepseek_web_search' }] };
+}
+
+/**
+ * 联网搜索的单题超时预算（秒）
+ *
+ * 开启思考时官方走的是「深度思考搜索」（多步检索 + 抓网页，最多约 20 次调用），
+ * 单题几十秒很正常；沿用默认 60s 会把还在检索的请求掐掉，表现成「题库请求超时」。
+ */
+const AI_WEB_SEARCH_TIMEOUT = 180;
+
+/**
+ * 把思考模式 / 联网搜索写进**已存在**的 `wrapper.data`
+ *
+ * 不能只用 `...payload()` 展开：开关关闭时它返回空对象，
+ * 上一版固化进去的 `thinking:{type:'disabled'}`、`tools:[...]` 会原样留着 ——
+ * 用户明明关了联网搜索，请求里还挂着工具。所以先删再设。
+ */
+function applyAiExtras(data: any, endpoint: string): any {
 	const next = { ...(data || {}) };
 	delete next.thinking;
-	return Object.assign(next, aiThinkingPayload(endpoint));
+	delete next.tools;
+	return Object.assign(next, aiThinkingPayload(endpoint), aiWebSearchPayload(endpoint));
+}
+
+/**
+ * wrapper 级别的超时预算
+ *
+ * 联网搜索生效时要放宽，其余情况必须删掉残留值 —— 否则用户关掉联网搜索后
+ * 还挂着 180s，一次卡住的请求会让答题停三分钟。
+ */
+function applyAiTimeout(wrapper: any, endpoint: string) {
+	if (!wrapper) return;
+	delete wrapper.timeout_seconds;
+	if (aiWebSearchActive(endpoint)) wrapper.timeout_seconds = AI_WEB_SEARCH_TIMEOUT;
 }
 
 function aiTestConnection(endpoint: string, apiKey: string, model: string) {
@@ -3403,10 +3542,16 @@ function createDesktopConfigTip() {
 		const wrappers: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
 		const hasAiWrapper = wrappers.some((w) => w && w.name === 'AI答题');
 		const aiFilled = !!(aiCfg.aiEndpoint && aiCfg.aiApiKey && aiCfg.aiModel);
+		/** 联网搜索只有官方接口有，第三方网关配了也不生效，所以只在官方接口时标出来 */
+		const webTag = isDeepSeekOfficialEndpoint(aiCfg.aiEndpoint)
+			? aiWebSearchEnabled()
+				? '，联网搜索开'
+				: '，联网搜索关'
+			: '';
 		if (hasAiWrapper) {
-			statusText = `当前 AI：已启用（模型 ${aiCfg.aiModel || '?'}）`;
+			statusText = `当前 AI：已启用（模型 ${aiCfg.aiModel || '?'}${webTag}）`;
 		} else if (aiFilled) {
-			statusText = `当前 AI：配置已下发，答题时会自动启用（模型 ${aiCfg.aiModel || '?'}）`;
+			statusText = `当前 AI：配置已下发，答题时会自动启用（模型 ${aiCfg.aiModel || '?'}${webTag}）`;
 		} else {
 			statusText = '当前 AI：桌面端还没有填写 API 配置，答题会提示「未设置题库」';
 		}
@@ -3504,6 +3649,7 @@ function createAiConfigCard() {
 		aiCfg.aiModel = modelInput.value;
 	};
 	const thinkingInput = h('input', { type: 'checkbox', checked: aiCfg.aiThinking !== false });
+	const webSearchInput = h('input', { type: 'checkbox', checked: aiCfg.aiWebSearch !== false });
 	/** 多图题合并开关：只影响「这一题有几张图」的发送方式，单图题仍是原图 */
 	const questionCardInput = h('input', { type: 'checkbox', checked: aiCfg.aiQuestionCard !== false });
 	questionCardInput.onchange = () => {
@@ -3512,18 +3658,28 @@ function createAiConfigCard() {
 	/**
 	 * 开关一变就写进「已启用」的那份 wrapper
 	 *
-	 * thinking 字段是固化在 `answererWrappers[].data` 里的，只改配置项对正在用的
+	 * `thinking` / `tools` 都是固化在 `answererWrappers[].data` 里的，只改配置项对正在用的
 	 * 那一份没有任何影响 —— 用户会以为「勾了没反应」，非得重新点一次「启用」。
-	 * 这里立刻同步一份，且用 `applyAiThinking` 先删后设（关→开要删掉残留的 disabled）。
+	 * 这里立刻同步一份，且用 `applyAiExtras` / `applyAiTimeout` 先删后设
+	 * （关→开、开→关都不能留上一版的残留字段）。
 	 */
-	thinkingInput.onchange = () => {
-		aiCfg.aiThinking = thinkingInput.checked;
+	const syncExtrasToWrapper = () => {
 		const aws: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
 		const idx = aws.findIndex((w: any) => w && w.name === 'AI答题');
 		if (idx === -1) return;
 		const next = [...aws];
-		next[idx] = { ...next[idx], data: applyAiThinking(next[idx].data, aiCfg.aiEndpoint) };
+		const wrapper = { ...next[idx], data: applyAiExtras(next[idx].data, aiCfg.aiEndpoint) };
+		applyAiTimeout(wrapper, aiCfg.aiEndpoint);
+		next[idx] = wrapper;
 		CommonProject.scripts.settings.cfg.answererWrappers = next;
+	};
+	thinkingInput.onchange = () => {
+		aiCfg.aiThinking = thinkingInput.checked;
+		syncExtrasToWrapper();
+	};
+	webSearchInput.onchange = () => {
+		aiCfg.aiWebSearch = webSearchInput.checked;
+		syncExtrasToWrapper();
 	};
 	/**
 	 * 配置可能被外部改写（桌面端共享配置同步、其它标签页），
@@ -3586,12 +3742,14 @@ function createAiConfigCard() {
 				model: aiModel,
 				messages: buildAiMessages((aiCfg.referenceDocs as any) || []),
 				temperature: 0,
-				...aiThinkingPayload(aiEndpoint)
+				...applyAiExtras(undefined, aiEndpoint)
 			},
 			handler:
 				'return (res)=>{ var c = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; return [undefined, c ? String(c).trim() : undefined] }',
 			inlineImages: true
 		};
+		/** 联网搜索启用时放宽超时 */
+		applyAiTimeout(wrapper, aiEndpoint);
 		const aws: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
 		CommonProject.scripts.settings.cfg.answererWrappers = [...aws.filter((w) => w.name !== 'AI答题'), wrapper];
 		$message.success({ content: 'AI 答题已启用，刷新网页后生效' });
@@ -3665,6 +3823,13 @@ function createAiConfigCard() {
 			thinkingInput,
 			h('span', {}, '开启思考模式'),
 			h('span', { className: 'ai-cfg-check-hint' }, '（更准确，每题多等十几秒）')
+		]),
+		h('label', { className: 'ai-cfg-check' }, [
+			webSearchInput,
+			h('span', {}, '允许 AI 联网搜索'),
+			h('span', {
+				className: 'ai-cfg-check-hint'
+			}, '（仅 DeepSeek 官方接口生效；模型判断题目需要查证时才联网，搜索不计费但每题会多等几秒）')
 		]),
 		h('label', { className: 'ai-cfg-check' }, [
 			questionCardInput,

@@ -777,15 +777,37 @@ export class ScriptWorker {
 					 * 只发送轻量信号，具体数据由渲染进程按需调用 getPages() 拉取。
 					 */
 					const notifyPageChange = () => send('page-changed', this.uid);
-					this.browser?.on('page', (page) => {
+					/** 新开的页和启动时就存在的页都要挂同一套监听，抽成函数避免只挂一半 */
+					const watchPage = (page: Page) => {
 						page.on('framenavigated', notifyPageChange);
-						page.on('close', notifyPageChange);
+						/**
+						 * 标签被关掉必须留痕
+						 *
+						 * 用户只看到「课程标签自己没了」，日志里却什么都没有：关页的地方有
+						 * `page.close()`，平台自己也会关，人也会手动关，光看现象分不出是谁干的。
+						 * 关掉的是哪张页是唯一能回溯的线索，顺手标一下它是不是我们记着的那几张。
+						 */
+						page.on('close', () => {
+							try {
+								const url = page.url() || '(空)';
+								const tag =
+									page === this.coursePage ? '课程页' : page === this.automationPage ? '自动化落地页' : '普通页';
+								console.log(`[自动化] 标签已关闭（${tag}）：${url}`);
+							} catch {}
+							notifyPageChange();
+						});
 						/** 脚本日志：新开的标签也要接上，否则登录后新页里的学习日志全部丢失 */
 						watchScriptConsole(page);
 						notifyPageChange();
-					});
-					/** 启动时就存在的页面不会再触发 page 事件，必须补挂 */
-					this.browser?.pages().forEach((page) => watchScriptConsole(page));
+					};
+					this.browser?.on('page', watchPage);
+					/**
+					 * 启动时就存在的页面不会再触发 page 事件，必须补挂
+					 *
+					 * 补挂的不能只有脚本日志：`page.on('close')` 也一起挂上，否则启动前就开着的
+					 * 那张课程标签被关掉时同样一声不响，等于漏掉最该查的那种情况。
+					 */
+					this.browser?.pages().forEach(watchPage);
 
 					// 浏览器启动完成
 					send('launched');
@@ -1512,9 +1534,7 @@ export class ScriptWorker {
 		 * 一过期就等于把「已停」抹掉，白等几分钟安静时长。
 		 */
 		const syncStates = syncRecord
-			? [...syncRecord.states.values()].filter(
-					(item) => !item.active || now - item.at < EXT_SYNC_STATE_STALE_MS
-			  )
+			? [...syncRecord.states.values()].filter((item) => !item.active || now - item.at < EXT_SYNC_STATE_STALE_MS)
 			: [];
 		const lastStateAt = syncStates.reduce((max, item) => Math.max(max, item.at), 0);
 		/**
@@ -4406,6 +4426,8 @@ const ANSWER_CONFIG_KEYS = [
 	'common.ai-settings.aiEndpoint',
 	'common.ai-settings.aiApiKey',
 	'common.ai-settings.aiModel',
+	/** 联网搜索开关（只在 DeepSeek 官方接口生效） */
+	'common.ai-settings.aiWebSearch',
 	'common.ai-settings.referenceDocs'
 ];
 
