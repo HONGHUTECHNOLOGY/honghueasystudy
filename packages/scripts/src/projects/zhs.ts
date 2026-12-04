@@ -1512,6 +1512,73 @@ class WishdomH5 extends StudyVideoH5 implements ZHSProcessor {
 		return opts.restudy ? jobs[0] : jobs.find((el) => isFinished(el) === false);
 	}
 
+	/**
+	 * 新智慧课（wisdom-mooc）的播放器是 `window.ablePlayerX('container')`
+	 *
+	 * 旧页面的倍速、清晰度都是点 `.speedList [rate]` / `.definiLines .line1bq` 这些 DOM，
+	 * 新页面里没有对应节点：远程点击会一直等到超时，而 doWork 的 set() 是
+	 * `try/catch → reload()`，一次超时就把整页刷掉重来，表现出来就是「同一节反复重播」。
+	 */
+	private getAblePlayer(): any {
+		try {
+			const view = document.defaultView as any;
+			const player = view?.ablePlayerX?.('container');
+			return player?.obj?.player ? player : undefined;
+		} catch {
+			return undefined;
+		}
+	}
+
+	/**
+	 * 倍速：优先走播放器实例（和手动点菜单等价，平台会记录 changeRate），
+	 * 其次直接改媒体元素的 playbackRate，两者都拿不到才退回旧页面的 DOM 点击
+	 */
+	async switchPlaybackRate(rate: number) {
+		const value = parseFloat(String(rate)) || 1;
+		let applied = false;
+
+		const player = this.getAblePlayer();
+		if (player) {
+			try {
+				player.obj.player.playbackRate(value);
+				applied = true;
+			} catch (error: any) {
+				$console.warn('播放器设置倍速失败：' + ((error && error.message) || String(error)));
+			}
+		}
+
+		if (state.study.currentMedia) {
+			try {
+				state.study.currentMedia.playbackRate = value;
+				applied = true;
+			} catch (error: any) {
+				$console.warn('设置视频倍速失败：' + ((error && error.message) || String(error)));
+			}
+		}
+
+		if (applied) return;
+		try {
+			await super.switchPlaybackRate(value);
+		} catch (error: any) {
+			// 旧选择器点空会抛超时，异常冒到 doWork 的 set() 里会触发整页刷新
+			$console.warn('切换倍速失败，已跳过：' + ((error && error.message) || String(error)));
+		}
+	}
+
+	/**
+	 * 清晰度：新播放器的清晰度菜单要 hover `.definiBox` 才显示，旧选择器点不到
+	 *
+	 * 清晰度不影响学习进度，取不到就跳过 —— 这里绝不能让异常冒到 doWork，
+	 * 否则会触发 reloadWhenError 整页刷新。
+	 */
+	async switchLine(definition: 'line1bq' | 'line1gq') {
+		try {
+			await super.switchLine(definition);
+		} catch (error: any) {
+			$console.warn('切换清晰度失败，已跳过：' + ((error && error.message) || String(error)));
+		}
+	}
+
 	hideDialog() {
 		/** 隐藏通知弹窗 */
 		$$el('.el-overlay,.el-dialog').forEach((dialog) => {
@@ -1519,7 +1586,33 @@ class WishdomH5 extends StudyVideoH5 implements ZHSProcessor {
 		});
 	}
 
+	/** 弹窗测验轮询是否已在运行：重复进入会叠加成多条循环同时点同一道题 */
+	private wisdomQuizLoopRunning = false;
+
 	async handleTestDialog(remotePage?: RemotePage) {
+		if (this.wisdomQuizLoopRunning) return;
+		this.wisdomQuizLoopRunning = true;
+		try {
+			/**
+			 * 原来靠尾部递归实现「每 3 秒检测一次」：只要有一次点击超时抛异常，
+			 * 整条轮询链就无声无息地断了，后面的弹题再也没人管；调用栈也一直不回收。
+			 * 改成普通循环后，单次失败只影响这一轮。
+			 */
+			while (state.study.stop === false) {
+				try {
+					await this.answerWisdomQuizOnce(remotePage);
+				} catch (error: any) {
+					$console.warn('弹窗测验处理异常：' + ((error && error.message) || String(error)));
+				}
+				await $.sleep(3000);
+			}
+		} finally {
+			this.wisdomQuizLoopRunning = false;
+		}
+	}
+
+	/** 处理一次当前弹窗测验 */
+	private async answerWisdomQuizOnce(remotePage?: RemotePage) {
 		const question_box = $el('.ai-class-exercise-dialog');
 		if (question_box) {
 			$message.info('正在关闭弹窗测验...');
@@ -1568,22 +1661,32 @@ class WishdomH5 extends StudyVideoH5 implements ZHSProcessor {
 
 			const submit_btn = $el('.ai-class-exercise-dialog .el-dialog__footer .el-button.btn');
 			if (submit_btn) {
+				let submitted = false;
 				if (remotePage) {
-					await remotePage.hover('.ai-class-exercise-dialog .el-dialog__footer .el-button.btn');
-					await remotePage.click('.ai-class-exercise-dialog .el-dialog__footer .el-button.btn');
-				} else {
-					await safeClick(submit_btn);
+					try {
+						await remotePage.hover('.ai-class-exercise-dialog .el-dialog__footer .el-button.btn');
+						await remotePage.click('.ai-class-exercise-dialog .el-dialog__footer .el-button.btn');
+						submitted = true;
+					} catch (error: any) {
+						$console.warn('远程提交弹窗测验失败，改用本地点击：' + ((error && error.message) || String(error)));
+					}
 				}
+				if (!submitted) await safeClick(submit_btn);
 			}
 
 			const close_btn = $el('.ai-class-exercise-dialog .header-icon');
 			if (close_btn) {
+				let closed = false;
 				if (remotePage) {
-					await remotePage.hover('.ai-class-exercise-dialog .header-icon');
-					await remotePage.click('.ai-class-exercise-dialog .header-icon');
-				} else {
-					await safeClick(close_btn);
+					try {
+						await remotePage.hover('.ai-class-exercise-dialog .header-icon');
+						await remotePage.click('.ai-class-exercise-dialog .header-icon');
+						closed = true;
+					} catch (error: any) {
+						$console.warn('远程关闭弹窗测验失败，改用本地点击：' + ((error && error.message) || String(error)));
+					}
 				}
+				if (!closed) await safeClick(close_btn);
 			}
 
 			// 如果无法关闭弹窗，后续版本只能强制删除
@@ -1592,12 +1695,6 @@ class WishdomH5 extends StudyVideoH5 implements ZHSProcessor {
 			// document.querySelector('.transparent-mask')?.remove();
 			$message.info('弹窗测验已关闭');
 		}
-
-		/**
-		 * 每过三秒递归检测是否有弹窗
-		 */
-		await $.sleep(3000);
-		await this.handleTestDialog(remotePage);
 	}
 }
 
@@ -3261,6 +3358,58 @@ export const ZHSProject = Project.create({
 					processor.switchLine(curr);
 				});
 
+				/** 当前正在学的章节标识，用来判断「点完之后到底切没切」 */
+				const currentJobKey = () => {
+					const cur = document.querySelector<HTMLElement>(
+						'.chapter-content .chapter-item.current , .chapter-content .chapter-content-second.current'
+					);
+					return cur ? (cur.textContent || '').replace(/\s+/g, ' ').trim() : '';
+				};
+
+				/**
+				 * 点一个章节节点
+				 *
+				 * 新智慧课的章节点击处理会把非受信的 PointerEvent 直接丢掉
+				 * （`[...arguments].at(-1) instanceof PointerEvent && isTrusted === false` 就 return），
+				 * 所以 trustedPointerClick 那种合成 pointer 序列无效；
+				 * 而 `el.click()` 派发的是 MouseEvent，不在拦截范围内 —— 纯扩展模式靠它兜底。
+				 */
+				const clickChapter = async (target: HTMLElement) => {
+					if (processor.remotePage) {
+						try {
+							await processor.remotePage.click(target);
+							return;
+						} catch (error: any) {
+							$console.warn('远程点击章节失败，改用本地点击：' + ((error && error.message) || String(error)));
+						}
+					}
+					trustedClick(target);
+				};
+
+				/**
+				 * 切到指定章节并确认真的切过去了
+				 *
+				 * 旧实现只发一次远程点击就当成功（`remotePage?.click`，没有远程通道时更是什么都不做的空操作），
+				 * 然后照样 doWork 重播当前节 —— 表现就是「刷完不切、同一节反复播」。
+				 *
+				 * @returns 是否确认切换成功
+				 */
+				const switchToJob = async (job: HTMLElement) => {
+					const before = currentJobKey();
+					const inner = job.querySelector<HTMLElement>('.item-name');
+					const targets = [job, inner].filter(Boolean) as HTMLElement[];
+
+					for (const target of targets) {
+						await clickChapter(target);
+						await $.sleep(1500);
+						const after = currentJobKey();
+						// 页面没有 .current 标记时无从比对，按成功处理，交给 doWork 的媒体元素检测兜底
+						if (!before && !after) return true;
+						if (after !== before) return true;
+					}
+					return false;
+				};
+
 				const next = async () => {
 					const hidden = $el('.chapter-wrapper.hidden');
 					if (hidden) {
@@ -3289,7 +3438,13 @@ export const ZHSProject = Project.create({
 						}
 						await waitForMasteryLevelDialogClose();
 						// 展开章节
-						await processor.remotePage?.click(nextJob);
+						const switched = await switchToJob(nextJob);
+						if (!switched) {
+							const msg = '点击下一节后页面没有切换，脚本已停下避免原地重播。请手动点一下左侧的下一节，或连接桌面端后重试。';
+							$console.error(msg);
+							$message.error({ content: msg, duration: 0 });
+							return;
+						}
 						nextJob.scrollIntoView({ behavior: 'smooth', block: 'center' });
 						doWork();
 					} else {
