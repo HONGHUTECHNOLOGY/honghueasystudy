@@ -122,8 +122,14 @@ export function trustedPointerClick(el: HTMLElement | null | undefined): void {
 	}
 }
 
-/** 常见「已选中」类名 token（不带前缀的选择器语法，避免 contains('.xx') 恒 false） */
-const SELECTED_CLASS = /^(?:is-)?(?:active|selected|checked|choose|chosen)$/i;
+/**
+ * 常见「已选中」类名 token（不带前缀的选择器语法，避免 contains('.xx') 恒 false）
+ *
+ * 智慧树新智慧课（wisdom-mooc）把选项选中态挂在 `span.class-question-select.isSelect` 上，
+ * `isSelect` 既不是 selected 也没有连字符，漏掉它就会每道题都判定成「点了没生效」，
+ * 然后反复换目标重新点。注意 `isRight` / `isError` 是判对错的反馈，不能算选中态。
+ */
+const SELECTED_CLASS = /^(?:is-?)?(?:active|selected|select|checked|choose|chosen)$/i;
 
 function hasSelectedClass(el: Element): boolean {
 	if (el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-selected') === 'true') {
