@@ -54,6 +54,13 @@ export interface AnswererWrapper {
 	 */
 	inlineImages?: boolean;
 	/**
+	 * 单次请求的超时秒数，覆盖 {@link AnswerWrapperHandlerConfig.timeout_seconds}
+	 *
+	 * 默认 60s 对普通题库够用，但「服务端先联网检索再作答」的请求要几十秒，
+	 * 用默认值会把还在检索的请求掐掉，表现成「题库请求超时」。
+	 */
+	timeout_seconds?: number;
+	/**
 	 * 此选项是个字符串， 使用 [Function(string)](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Function) 构造方法进行解析生成方法
 	 *
 	 * 方法传入一个参数 : 请求获取到的文本 ，可以使用 contentType 定义文本类型

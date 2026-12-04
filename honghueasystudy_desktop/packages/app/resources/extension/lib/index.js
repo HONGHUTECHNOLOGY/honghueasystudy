@@ -4081,6 +4081,84 @@ ${options.note}`;
     }
     return removed;
   }
+  const MAX_QUERIES = 8;
+  const MAX_SOURCES = 8;
+  function extractWebSearchInfo(responseData) {
+    var _a, _b, _c, _d, _e;
+    const message2 = (_b = (_a = responseData == null ? void 0 : responseData.choices) == null ? void 0 : _a[0]) == null ? void 0 : _b.message;
+    if (!message2)
+      return void 0;
+    const steps = Array.isArray(message2.server_tool_calls) ? message2.server_tool_calls : [];
+    const annotations = Array.isArray(message2.annotations) ? message2.annotations : [];
+    const queries = [];
+    const sources = [];
+    const errors = [];
+    const seen = /* @__PURE__ */ new Set();
+    let count = 0;
+    let failed = 0;
+    const addSource = (url, title, site) => {
+      const href = String(url || "").trim();
+      if (!href || seen.has(href) || sources.length >= MAX_SOURCES)
+        return;
+      seen.add(href);
+      sources.push({
+        url: href,
+        title: String(title || "").trim() || href,
+        ...site ? { site: String(site).trim() } : {}
+      });
+    };
+    for (const step of steps) {
+      const calls = Array.isArray(step == null ? void 0 : step.calls) ? step.calls : [];
+      for (const call of calls) {
+        const type = String((call == null ? void 0 : call.type) || "");
+        if (type !== "deepseek_web_search" && type !== "deepseek_read_url")
+          continue;
+        count += 1;
+        if ((call == null ? void 0 : call.status) === "failed") {
+          failed += 1;
+          const code = String(((_c = call == null ? void 0 : call.error) == null ? void 0 : _c.code) || "").trim();
+          if (code && !errors.includes(code))
+            errors.push(code);
+        }
+        const action = (call == null ? void 0 : call.action) || {};
+        if (type === "deepseek_read_url") {
+          addSource(((_d = call == null ? void 0 : call.page) == null ? void 0 : _d.url) || action.url, (_e = call == null ? void 0 : call.page) == null ? void 0 : _e.title);
+          continue;
+        }
+        const list = Array.isArray(action.queries) ? action.queries : action.query ? [action.query] : [];
+        for (const item of list) {
+          const text = String(item || "").trim();
+          if (!text || queries.includes(text) || queries.length >= MAX_QUERIES)
+            continue;
+          queries.push(text);
+        }
+        for (const source of Array.isArray(call == null ? void 0 : call.sources) ? call.sources : []) {
+          addSource(source == null ? void 0 : source.url, source == null ? void 0 : source.title, source == null ? void 0 : source.site_name);
+        }
+        if (action.type === "open_page" || action.type === "find_in_page")
+          addSource(action.url);
+      }
+    }
+    for (const item of annotations) {
+      const citation = item == null ? void 0 : item.url_citation;
+      if (citation)
+        addSource(citation.url, citation.title);
+    }
+    if (count === 0 && sources.length === 0)
+      return void 0;
+    return { count, failed, errors, queries, sources };
+  }
+  let _webSearchListener;
+  function setAnswerWebSearchListener(fn) {
+    _webSearchListener = fn;
+  }
+  function emitAnswerWebSearch(event) {
+    try {
+      _webSearchListener == null ? void 0 : _webSearchListener(event);
+    } catch (err) {
+      console.log("联网搜索日志回调异常", err);
+    }
+  }
   const AnswerWrapperHandlerConfig = {
     timeout_seconds: 60
   };
@@ -4110,6 +4188,9 @@ ${options.note}`;
     if (/413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(msg2)) {
       return true;
     }
+    if (/deepseek_web_search|deepseek_read_url|server_tool|tools?:/i.test(msg2)) {
+      return true;
+    }
     return /image_url|image[\s_-]?url|not support.*image|image.*not.*support|vision|multimodal|invalid type: sequence|expected a string/i.test(
       msg2
     );
@@ -4122,6 +4203,11 @@ ${options.note}`;
     });
     if (answered)
       return;
+    const apiError = responseData == null ? void 0 : responseData.error;
+    if (apiError) {
+      const detail = typeof apiError === "string" ? apiError : apiError.message || apiError.msg || JSON.stringify(apiError);
+      throw new Error("接口返回错误：" + String(detail != null ? detail : "").slice(0, 300));
+    }
     const message2 = (_b = (_a = responseData == null ? void 0 : responseData.choices) == null ? void 0 : _a[0]) == null ? void 0 : _b.message;
     if (!message2)
       return;
@@ -4135,6 +4221,15 @@ ${options.note}`;
     if (!content) {
       throw new Error("模型返回了空内容（content 为空），请检查模型名是否正确、或稍后重试。");
     }
+  }
+  function attachWebSearchInfo(parsed, responseData, name) {
+    const webSearch = extractWebSearchInfo(responseData);
+    if (!webSearch)
+      return;
+    for (const item of parsed) {
+      item.extra_data = { ...item.extra_data || {}, webSearch };
+    }
+    emitAnswerWebSearch({ name, webSearch });
   }
   async function defaultAnswerWrapperHandler(answererWrappers, env) {
     const searchInfos = [];
@@ -4157,6 +4252,8 @@ ${options.note}`;
         } = wrapper;
         let requestData;
         let url;
+        const declaredTimeout = Number(wrapper.timeout_seconds);
+        const timeoutSeconds = Number.isFinite(declaredTimeout) && declaredTimeout > 0 ? declaredTimeout : (_a = AnswerWrapperHandlerConfig.timeout_seconds) != null ? _a : 60;
         emitAnswerProgress({ phase: "start", name });
         try {
           let results = [];
@@ -4207,19 +4304,16 @@ ${options.note}`;
           if (imagesAttached > 0) {
             console.log(`已把 ${imagesAttached} 张题目图片以多模态形式附在消息里`);
           }
-          const send = (data) => {
-            var _a2;
-            return Promise.race([
-              request(url.toString(), {
-                method,
-                responseType: contentType,
-                data,
-                type,
-                headers: JSON.parse(JSON.stringify(headers || {}))
-              }),
-              $.sleep(((_a2 = AnswerWrapperHandlerConfig.timeout_seconds) != null ? _a2 : 60) * 1e3)
-            ]);
-          };
+          const send = (data) => Promise.race([
+            request(url.toString(), {
+              method,
+              responseType: contentType,
+              data,
+              type,
+              headers: JSON.parse(JSON.stringify(headers || {}))
+            }),
+            $.sleep(timeoutSeconds * 1e3)
+          ]);
           const collect = (responseData2, sentData) => {
             const responseHandler = Function(handler)();
             if (typeof responseHandler !== "function") {
@@ -4242,6 +4336,7 @@ ${options.note}`;
                 });
               }
             }
+            attachWebSearchInfo(parsed, responseData2, name);
             assertFinalAnswerPresent(responseData2, parsed);
             results = results.concat(parsed);
             searchInfos.push({
@@ -4271,7 +4366,7 @@ ${options.note}`;
                     type,
                     headers: JSON.parse(JSON.stringify(headers || {}))
                   }),
-                  $.sleep(((_a = AnswerWrapperHandlerConfig.timeout_seconds) != null ? _a : 60) * 1e3)
+                  $.sleep(timeoutSeconds * 1e3)
                 ]);
                 if (retryResponse !== void 0) {
                   let retryResults = [];
@@ -4296,6 +4391,7 @@ ${options.note}`;
                       }
                     }
                   }
+                  attachWebSearchInfo(retryResults, retryResponse, name);
                   searchInfos.push({
                     url: wrapper.url,
                     name,
@@ -4858,7 +4954,7 @@ ${options.note}`;
       restore();
     }
   }
-  const SELECTED_CLASS = /^(?:is-)?(?:active|selected|checked|choose|chosen)$/i;
+  const SELECTED_CLASS = /^(?:is-?)?(?:active|selected|select|checked|choose|chosen)$/i;
   function hasSelectedClass(el) {
     if (el.getAttribute("aria-checked") === "true" || el.getAttribute("aria-selected") === "true") {
       return true;
@@ -5151,6 +5247,36 @@ ${options.note}`;
   const RenderScript = lib.createRenderScript({
     name: "窗口设置"
   });
+  function createWebSearchElement(webSearch) {
+    const count = Number(webSearch == null ? void 0 : webSearch.count) || 0;
+    const failed = Number(webSearch == null ? void 0 : webSearch.failed) || 0;
+    const errors = Array.isArray(webSearch == null ? void 0 : webSearch.errors) ? webSearch.errors : [];
+    const queries = Array.isArray(webSearch == null ? void 0 : webSearch.queries) ? webSearch.queries : [];
+    const sources = Array.isArray(webSearch == null ? void 0 : webSearch.sources) ? webSearch.sources : [];
+    const summary = `联网搜索 ${count} 次${failed > 0 ? `（${failed} 次失败）` : ""}，参考 ${sources.length} 个来源`;
+    return lib.h("details", { className: "search-web-info" }, [
+      lib.h("summary", { title: errors.length > 0 ? "失败原因：" + errors.join("、") : "" }, summary),
+      ...queries.length > 0 ? [lib.h("div", { className: "search-web-queries" }, "检索词：" + queries.join("、"))] : [],
+      ...sources.length > 0 ? [
+        lib.h(
+          "div",
+          { className: "search-web-sources" },
+          sources.map((source) => {
+            const url = String((source == null ? void 0 : source.url) || "");
+            const title = String((source == null ? void 0 : source.title) || url);
+            const site = String((source == null ? void 0 : source.site) || "");
+            return lib.h("a", {
+              href: url,
+              target: "_blank",
+              rel: "noopener noreferrer",
+              innerText: site ? `${title} · ${site}` : title,
+              title: url
+            });
+          })
+        )
+      ] : []
+    ]);
+  }
   const transformImgLinkOfQuestion = (question) => {
     const dom2 = new DOMParser().parseFromString(question, "text/html");
     for (const img of Array.from(dom2.querySelectorAll("img"))) {
@@ -5230,7 +5356,8 @@ ${options.note}`;
                       )
                     ) : [],
                     ...splitAnswer(answer).map((a) => lib.h("code", { innerHTML: a }))
-                  ])
+                  ]),
+                  ...extra_data.webSearch ? [createWebSearchElement(extra_data.webSearch)] : []
                 ]);
               })
             ])
@@ -7032,6 +7159,28 @@ ${options.note}`;
     }
   });
   lib.$store.addChangeListener(ANSWER_PROGRESS_KEY, (curr) => applyProgressState(curr));
+  setAnswerWebSearchListener((event) => {
+    const { count, failed, errors, queries, sources } = event.webSearch;
+    const hosts = Array.from(
+      new Set(
+        sources.map((source) => {
+          try {
+            return new URL(source.url).hostname || source.url;
+          } catch {
+            return source.url;
+          }
+        })
+      )
+    );
+    const parts = [`联网搜索 ${count} 次`];
+    if (failed > 0)
+      parts.push(`失败 ${failed} 次${errors.length > 0 ? `（${errors.join("、")}）` : ""}`);
+    if (queries.length > 0)
+      parts.push(`检索词：${queries.join("、")}`);
+    if (sources.length > 0)
+      parts.push(`参考 ${sources.length} 个来源：${hosts.join("、")}`);
+    $console.log(`[${event.name}] ` + parts.join("；"));
+  });
   function issueLinks(prefix) {
     const link = (label, href) => lib.h(
       "a",
@@ -7384,7 +7533,8 @@ ${options.note}`;
                                       }
                                     ],
                                     temperature: 0,
-                                    ...aiThinkingPayload(aiConfig.endpoint)
+                                    ...aiThinkingPayload(aiConfig.endpoint),
+                                    ...aiWebSearchPayload(aiConfig.endpoint)
                                   },
                                   handler: "return (res)=>{ var c = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; return [undefined, c ? String(c).trim() : undefined] }"
                                 });
@@ -7906,6 +8056,7 @@ ${options.note}`;
               "兼容 OpenAI 接口格式（OpenAI / DeepSeek / 智谱 GLM / Kimi / 硅基流动等）。",
               "API 地址可只填域名（如 https://api.deepseek.com），将自动补全 /v1/chat/completions；若已含完整路径则保持不变。",
               "思考模式默认开启（正确率更高）；关掉能让每题快十几秒，但多选题、判断题更容易出错。",
+              "「允许 AI 联网搜索」只在 DeepSeek 官方接口（api.deepseek.com）生效：模型判断需要时先联网检索再作答，搜索本身不计费，但每题会多等几秒。",
               "API Key 仅保存在本地，不会上传到任何第三方服务器。"
             ]).outerHTML
           },
@@ -7922,6 +8073,10 @@ ${options.note}`;
             extra: { appConfigSync: false }
           },
           aiThinking: {
+            defaultValue: true,
+            extra: { appConfigSync: false }
+          },
+          aiWebSearch: {
             defaultValue: true,
             extra: { appConfigSync: false }
           },
@@ -7947,7 +8102,7 @@ ${options.note}`;
             if (!ai)
               return;
             const next2 = [...aws];
-            next2[idx] = {
+            const wrapper = {
               ...next2[idx],
               url: normalizeAiEndpoint(ai.endpoint),
               headers: {
@@ -7956,18 +8111,22 @@ ${options.note}`;
                 Authorization: "Bearer " + ai.apiKey
               },
               data: {
-                ...applyAiThinking(next2[idx].data, ai.endpoint),
+                ...applyAiExtras(next2[idx].data, ai.endpoint),
                 model: ai.model,
                 messages: buildAiMessages(buildAiReferenceDocs())
               },
               inlineImages: true
             };
+            applyAiTimeout(wrapper, ai.endpoint);
+            next2[idx] = wrapper;
             CommonProject.scripts.settings.cfg.answererWrappers = next2;
           };
           syncWrapper();
           this.onConfigChange("aiApiKey", syncWrapper);
           this.onConfigChange("aiEndpoint", syncWrapper);
           this.onConfigChange("aiModel", syncWrapper);
+          this.onConfigChange("aiThinking", syncWrapper);
+          this.onConfigChange("aiWebSearch", syncWrapper);
           this.onConfigChange("referenceDocs", syncWrapper);
         }
       }),
@@ -8741,7 +8900,7 @@ ${options.note}`;
     const ai = resolveAiConfig();
     if (!ai)
       return;
-    wrappers.push({
+    const wrapper = {
       name: "AI答题",
       url: normalizeAiEndpoint(ai.endpoint),
       homepage: "AI 大模型答题",
@@ -8753,11 +8912,14 @@ ${options.note}`;
         model: ai.model,
         messages: buildAiMessages(buildAiReferenceDocs()),
         temperature: 0,
-        ...aiThinkingPayload(ai.endpoint)
+        ...aiThinkingPayload(ai.endpoint),
+        ...aiWebSearchPayload(ai.endpoint)
       },
       handler: "return (res)=>{ var c = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; return [undefined, c ? String(c).trim() : undefined] }",
       inlineImages: true
-    });
+    };
+    applyAiTimeout(wrapper, ai.endpoint);
+    wrappers.push(wrapper);
   }
   function refreshAiAnswererWrapper(wrappers) {
     if (!wrappers || wrappers.length === 0)
@@ -8775,11 +8937,12 @@ ${options.note}`;
       Authorization: "Bearer " + ai.apiKey
     };
     wrapper.data = {
-      ...applyAiThinking(wrapper.data, ai.endpoint),
+      ...applyAiExtras(wrapper.data, ai.endpoint),
       model: ai.model,
       messages: buildAiMessages(buildAiReferenceDocs()),
       temperature: 0
     };
+    applyAiTimeout(wrapper, ai.endpoint);
     wrapper.inlineImages = true;
   }
   function buildAiReferenceDocs() {
@@ -8920,6 +9083,12 @@ ${options.note}`;
     if (shrunk) {
       data.messages = shrunk;
       changed = true;
+    }
+    const errMsg = typeof _error === "string" ? _error : (_error == null ? void 0 : _error.message) || String(_error || "");
+    if (Array.isArray(data.tools) && /deepseek_web_search|deepseek_read_url|server_tool|tools?:\s/i.test(errMsg)) {
+      delete data.tools;
+      changed = true;
+      console.log("接口不接受联网搜索工具，已去掉 tools 后重试");
     }
     return changed ? data : void 0;
   });
@@ -9279,7 +9448,8 @@ ${options.note}`;
             model,
             messages,
             temperature: 0,
-            ...aiThinkingPayload(endpoint)
+            ...aiThinkingPayload(endpoint),
+            ...aiWebSearchPayload(endpoint)
           }),
           responseType: "json",
           onload: (resp) => {
@@ -9291,6 +9461,11 @@ ${options.note}`;
                 } catch (e) {
                   body = resp.responseText;
                 }
+              }
+              if (body && body.error && !body.choices) {
+                const detail = typeof body.error === "string" ? body.error : body.error.message || body.error.msg;
+                reject(new Error("接口返回错误：" + String(detail || JSON.stringify(body.error)).slice(0, 300)));
+                return;
               }
               const content = body && body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content;
               resolve(content ? String(content).trim() : "(AI 未返回内容)");
@@ -9564,12 +9739,39 @@ ${options.note}`;
   function aiThinkingPayload(endpoint) {
     if (aiThinkingEnabled())
       return {};
-    return /api\.deepseek\.com/i.test(String(endpoint || "")) ? { thinking: { type: "disabled" } } : {};
+    return isDeepSeekOfficialEndpoint(endpoint) ? { thinking: { type: "disabled" } } : {};
   }
-  function applyAiThinking(data, endpoint) {
+  function isDeepSeekOfficialEndpoint(endpoint) {
+    return /api\.deepseek\.com/i.test(String(endpoint || ""));
+  }
+  function aiWebSearchEnabled() {
+    try {
+      return CommonProject.scripts.aiSettings.cfg.aiWebSearch !== false;
+    } catch {
+      return true;
+    }
+  }
+  function aiWebSearchActive(endpoint) {
+    return aiWebSearchEnabled() && isDeepSeekOfficialEndpoint(endpoint);
+  }
+  function aiWebSearchPayload(endpoint) {
+    if (!aiWebSearchActive(endpoint))
+      return {};
+    return { tools: [{ type: "deepseek_web_search" }] };
+  }
+  const AI_WEB_SEARCH_TIMEOUT = 180;
+  function applyAiExtras(data, endpoint) {
     const next2 = { ...data || {} };
     delete next2.thinking;
-    return Object.assign(next2, aiThinkingPayload(endpoint));
+    delete next2.tools;
+    return Object.assign(next2, aiThinkingPayload(endpoint), aiWebSearchPayload(endpoint));
+  }
+  function applyAiTimeout(wrapper, endpoint) {
+    if (!wrapper)
+      return;
+    delete wrapper.timeout_seconds;
+    if (aiWebSearchActive(endpoint))
+      wrapper.timeout_seconds = AI_WEB_SEARCH_TIMEOUT;
   }
   function aiTestConnection(endpoint, apiKey, model) {
     return new Promise((resolve) => {
@@ -9620,10 +9822,11 @@ ${options.note}`;
       const wrappers = CommonProject.scripts.settings.cfg.answererWrappers || [];
       const hasAiWrapper = wrappers.some((w) => w && w.name === "AI答题");
       const aiFilled = !!(aiCfg.aiEndpoint && aiCfg.aiApiKey && aiCfg.aiModel);
+      const webTag = isDeepSeekOfficialEndpoint(aiCfg.aiEndpoint) ? aiWebSearchEnabled() ? "，联网搜索开" : "，联网搜索关" : "";
       if (hasAiWrapper) {
-        statusText = `当前 AI：已启用（模型 ${aiCfg.aiModel || "?"}）`;
+        statusText = `当前 AI：已启用（模型 ${aiCfg.aiModel || "?"}${webTag}）`;
       } else if (aiFilled) {
-        statusText = `当前 AI：配置已下发，答题时会自动启用（模型 ${aiCfg.aiModel || "?"}）`;
+        statusText = `当前 AI：配置已下发，答题时会自动启用（模型 ${aiCfg.aiModel || "?"}${webTag}）`;
       } else {
         statusText = "当前 AI：桌面端还没有填写 API 配置，答题会提示「未设置题库」";
       }
@@ -9710,19 +9913,29 @@ ${options.note}`;
       aiCfg.aiModel = modelInput.value;
     };
     const thinkingInput = lib.h("input", { type: "checkbox", checked: aiCfg.aiThinking !== false });
+    const webSearchInput = lib.h("input", { type: "checkbox", checked: aiCfg.aiWebSearch !== false });
     const questionCardInput = lib.h("input", { type: "checkbox", checked: aiCfg.aiQuestionCard !== false });
     questionCardInput.onchange = () => {
       aiCfg.aiQuestionCard = questionCardInput.checked;
     };
-    thinkingInput.onchange = () => {
-      aiCfg.aiThinking = thinkingInput.checked;
+    const syncExtrasToWrapper = () => {
       const aws = CommonProject.scripts.settings.cfg.answererWrappers || [];
       const idx = aws.findIndex((w) => w && w.name === "AI答题");
       if (idx === -1)
         return;
       const next2 = [...aws];
-      next2[idx] = { ...next2[idx], data: applyAiThinking(next2[idx].data, aiCfg.aiEndpoint) };
+      const wrapper = { ...next2[idx], data: applyAiExtras(next2[idx].data, aiCfg.aiEndpoint) };
+      applyAiTimeout(wrapper, aiCfg.aiEndpoint);
+      next2[idx] = wrapper;
       CommonProject.scripts.settings.cfg.answererWrappers = next2;
+    };
+    thinkingInput.onchange = () => {
+      aiCfg.aiThinking = thinkingInput.checked;
+      syncExtrasToWrapper();
+    };
+    webSearchInput.onchange = () => {
+      aiCfg.aiWebSearch = webSearchInput.checked;
+      syncExtrasToWrapper();
     };
     {
       const aiScript = CommonProject.scripts.aiSettings;
@@ -9778,11 +9991,12 @@ ${options.note}`;
           model: aiModel,
           messages: buildAiMessages(aiCfg.referenceDocs || []),
           temperature: 0,
-          ...aiThinkingPayload(aiEndpoint)
+          ...applyAiExtras(void 0, aiEndpoint)
         },
         handler: "return (res)=>{ var c = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; return [undefined, c ? String(c).trim() : undefined] }",
         inlineImages: true
       };
+      applyAiTimeout(wrapper, aiEndpoint);
       const aws = CommonProject.scripts.settings.cfg.answererWrappers || [];
       CommonProject.scripts.settings.cfg.answererWrappers = [...aws.filter((w) => w.name !== "AI答题"), wrapper];
       lib.$message.success({ content: "AI 答题已启用，刷新网页后生效" });
@@ -9848,6 +10062,13 @@ ${options.note}`;
         thinkingInput,
         lib.h("span", {}, "开启思考模式"),
         lib.h("span", { className: "ai-cfg-check-hint" }, "（更准确，每题多等十几秒）")
+      ]),
+      lib.h("label", { className: "ai-cfg-check" }, [
+        webSearchInput,
+        lib.h("span", {}, "允许 AI 联网搜索"),
+        lib.h("span", {
+          className: "ai-cfg-check-hint"
+        }, "（仅 DeepSeek 官方接口生效；模型判断题目需要查证时才联网，搜索不计费但每题会多等几秒）")
       ]),
       lib.h("label", { className: "ai-cfg-check" }, [
         questionCardInput,
@@ -11355,6 +11576,10 @@ ${options.note}`;
     }
   }
   class WishdomH5 extends StudyVideoH5 {
+    constructor() {
+      super(...arguments);
+      this.wisdomQuizLoopRunning = false;
+    }
     getCourseName() {
       var _a, _b, _c;
       return ((_c = (_b = (_a = lib.$el(".course-name")) == null ? void 0 : _a.textContent) == null ? void 0 : _b.match(/课程名称：(.+)/)) == null ? void 0 : _c[1]) || "无名称";
@@ -11388,12 +11613,74 @@ ${options.note}`;
       }
       return opts.restudy ? jobs[0] : jobs.find((el) => isFinished2(el) === false);
     }
+    getAblePlayer() {
+      var _a, _b;
+      try {
+        const view = document.defaultView;
+        const player = (_a = view == null ? void 0 : view.ablePlayerX) == null ? void 0 : _a.call(view, "container");
+        return ((_b = player == null ? void 0 : player.obj) == null ? void 0 : _b.player) ? player : void 0;
+      } catch {
+        return void 0;
+      }
+    }
+    async switchPlaybackRate(rate) {
+      const value = parseFloat(String(rate)) || 1;
+      let applied = false;
+      const player = this.getAblePlayer();
+      if (player) {
+        try {
+          player.obj.player.playbackRate(value);
+          applied = true;
+        } catch (error) {
+          $console.warn("播放器设置倍速失败：" + (error && error.message || String(error)));
+        }
+      }
+      if (state$8.study.currentMedia) {
+        try {
+          state$8.study.currentMedia.playbackRate = value;
+          applied = true;
+        } catch (error) {
+          $console.warn("设置视频倍速失败：" + (error && error.message || String(error)));
+        }
+      }
+      if (applied)
+        return;
+      try {
+        await super.switchPlaybackRate(value);
+      } catch (error) {
+        $console.warn("切换倍速失败，已跳过：" + (error && error.message || String(error)));
+      }
+    }
+    async switchLine(definition2) {
+      try {
+        await super.switchLine(definition2);
+      } catch (error) {
+        $console.warn("切换清晰度失败，已跳过：" + (error && error.message || String(error)));
+      }
+    }
     hideDialog() {
       lib.$$el(".el-overlay,.el-dialog").forEach((dialog) => {
         dialog.style.display = "none";
       });
     }
     async handleTestDialog(remotePage) {
+      if (this.wisdomQuizLoopRunning)
+        return;
+      this.wisdomQuizLoopRunning = true;
+      try {
+        while (state$8.study.stop === false) {
+          try {
+            await this.answerWisdomQuizOnce(remotePage);
+          } catch (error) {
+            $console.warn("弹窗测验处理异常：" + (error && error.message || String(error)));
+          }
+          await lib.$.sleep(3e3);
+        }
+      } finally {
+        this.wisdomQuizLoopRunning = false;
+      }
+    }
+    async answerWisdomQuizOnce(remotePage) {
       const question_box = lib.$el(".ai-class-exercise-dialog");
       if (question_box) {
         lib.$message.info("正在关闭弹窗测验...");
@@ -11432,26 +11719,36 @@ ${options.note}`;
         await lib.$.sleep(1e3);
         const submit_btn = lib.$el(".ai-class-exercise-dialog .el-dialog__footer .el-button.btn");
         if (submit_btn) {
+          let submitted = false;
           if (remotePage) {
-            await remotePage.hover(".ai-class-exercise-dialog .el-dialog__footer .el-button.btn");
-            await remotePage.click(".ai-class-exercise-dialog .el-dialog__footer .el-button.btn");
-          } else {
-            await safeClick(submit_btn);
+            try {
+              await remotePage.hover(".ai-class-exercise-dialog .el-dialog__footer .el-button.btn");
+              await remotePage.click(".ai-class-exercise-dialog .el-dialog__footer .el-button.btn");
+              submitted = true;
+            } catch (error) {
+              $console.warn("远程提交弹窗测验失败，改用本地点击：" + (error && error.message || String(error)));
+            }
           }
+          if (!submitted)
+            await safeClick(submit_btn);
         }
         const close_btn = lib.$el(".ai-class-exercise-dialog .header-icon");
         if (close_btn) {
+          let closed = false;
           if (remotePage) {
-            await remotePage.hover(".ai-class-exercise-dialog .header-icon");
-            await remotePage.click(".ai-class-exercise-dialog .header-icon");
-          } else {
-            await safeClick(close_btn);
+            try {
+              await remotePage.hover(".ai-class-exercise-dialog .header-icon");
+              await remotePage.click(".ai-class-exercise-dialog .header-icon");
+              closed = true;
+            } catch (error) {
+              $console.warn("远程关闭弹窗测验失败，改用本地点击：" + (error && error.message || String(error)));
+            }
           }
+          if (!closed)
+            await safeClick(close_btn);
         }
         lib.$message.info("弹窗测验已关闭");
       }
-      await lib.$.sleep(3e3);
-      await this.handleTestDialog(remotePage);
     }
   }
   class Hike extends StudyVideoH5 {
@@ -12764,8 +13061,39 @@ ${options.note}`;
             fixProcessBar();
             processor.switchLine(curr);
           });
+          const currentJobKey = () => {
+            const cur = document.querySelector(
+              ".chapter-content .chapter-item.current , .chapter-content .chapter-content-second.current"
+            );
+            return cur ? (cur.textContent || "").replace(/\s+/g, " ").trim() : "";
+          };
+          const clickChapter = async (target) => {
+            if (processor.remotePage) {
+              try {
+                await processor.remotePage.click(target);
+                return;
+              } catch (error) {
+                $console.warn("远程点击章节失败，改用本地点击：" + (error && error.message || String(error)));
+              }
+            }
+            trustedClick(target);
+          };
+          const switchToJob = async (job2) => {
+            const before = currentJobKey();
+            const inner = job2.querySelector(".item-name");
+            const targets = [job2, inner].filter(Boolean);
+            for (const target of targets) {
+              await clickChapter(target);
+              await lib.$.sleep(1500);
+              const after = currentJobKey();
+              if (!before && !after)
+                return true;
+              if (after !== before)
+                return true;
+            }
+            return false;
+          };
           const next2 = async () => {
-            var _a;
             const hidden = lib.$el(".chapter-wrapper.hidden");
             if (hidden) {
               if (processor.remotePage) {
@@ -12788,7 +13116,13 @@ ${options.note}`;
                 await closeStudyTimeWarnDialog();
               }
               await waitForMasteryLevelDialogClose();
-              await ((_a = processor.remotePage) == null ? void 0 : _a.click(nextJob));
+              const switched = await switchToJob(nextJob);
+              if (!switched) {
+                const msg2 = "点击下一节后页面没有切换，脚本已停下避免原地重播。请手动点一下左侧的下一节，或连接桌面端后重试。";
+                $console.error(msg2);
+                lib.$message.error({ content: msg2, duration: 0 });
+                return;
+              }
               nextJob.scrollIntoView({ behavior: "smooth", block: "center" });
               doWork();
             } else {
@@ -33766,6 +34100,8 @@ ${lines.join("\n")}`);
   exports2.definedProjects = definedProjects;
   exports2.domSearch = domSearch;
   exports2.domSearchAll = domSearchAll;
+  exports2.emitAnswerWebSearch = emitAnswerWebSearch;
+  exports2.extractWebSearchInfo = extractWebSearchInfo;
   exports2.isPlainAnswer = isPlainAnswer;
   exports2.isProgramAnswer = isProgramAnswer;
   exports2.normalizeString = normalizeString;
@@ -33775,6 +34111,7 @@ ${lines.join("\n")}`);
   exports2.request = request;
   exports2.resolvePlainAnswer = resolvePlainAnswer;
   exports2.setAnswerProgressListener = setAnswerProgressListener;
+  exports2.setAnswerWebSearchListener = setAnswerWebSearchListener;
   exports2.setPayloadRetryHandler = setPayloadRetryHandler;
   exports2.setQuestionImageResolver = setQuestionImageResolver;
   exports2.setSizeErrorRetryHandler = setSizeErrorRetryHandler;

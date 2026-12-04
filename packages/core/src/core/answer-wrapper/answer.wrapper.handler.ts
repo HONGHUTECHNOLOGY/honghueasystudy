@@ -1,5 +1,6 @@
 import { AnswererWrapper, SearchInformation, Result } from './interface';
 import { attachQuestionImages } from './question-images';
+import { emitAnswerWebSearch, extractWebSearchInfo } from './web-search';
 import { request } from '../utils/request';
 import { $ } from '../../utils';
 
@@ -71,6 +72,10 @@ function isRetryablePayloadError(error: any): boolean {
 	if (/413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(msg)) {
 		return true;
 	}
+	/** 服务端工具（联网搜索）不被接受时也要能降级：少联网总比整题答不了强 */
+	if (/deepseek_web_search|deepseek_read_url|server_tool|tools?:/i.test(msg)) {
+		return true;
+	}
 	return /image_url|image[\s_-]?url|not support.*image|image.*not.*support|vision|multimodal|invalid type: sequence|expected a string/i.test(
 		msg
 	);
@@ -86,6 +91,17 @@ function isRetryablePayloadError(error: any): boolean {
 function assertFinalAnswerPresent(responseData: any, results: Result[]): void {
 	const answered = results.some((item) => String(item.answer ?? '').trim().length > 0);
 	if (answered) return;
+	/**
+	 * 生成中途失败（联网搜索常见：某个网页抓不下来）时，服务端仍回 HTTP 200，
+	 * 错误只在响应体的 `error` 字段里，`choices` 是空的 ——
+	 * 不单独报出来的话，用户只能看到「模型返回了空内容」，完全无法排查。
+	 */
+	const apiError = responseData?.error;
+	if (apiError) {
+		const detail =
+			typeof apiError === 'string' ? apiError : apiError.message || apiError.msg || JSON.stringify(apiError);
+		throw new Error('接口返回错误：' + String(detail ?? '').slice(0, 300));
+	}
 	const message = responseData?.choices?.[0]?.message;
 	if (!message) return;
 	const content = String(message.content ?? '').trim();
@@ -98,6 +114,22 @@ function assertFinalAnswerPresent(responseData: any, results: Result[]): void {
 	if (!content) {
 		throw new Error('模型返回了空内容（content 为空），请检查模型名是否正确、或稍后重试。');
 	}
+}
+
+/**
+ * 把「联网搜索经过了哪些步骤」挂到答案的 `extra_data` 上
+ *
+ * 结果面板只拿得到 `results`（题目/答案/extra_data），响应原文在这一层之后就被丢掉了；
+ * 不在这里挂上去，用户永远看不出「这条答案是先联网查过再给的」。
+ * 同时发一个事件给宿主，把搜索次数、检索词、参考来源写进日志面板。
+ */
+function attachWebSearchInfo(parsed: Result[], responseData: any, name: string) {
+	const webSearch = extractWebSearchInfo(responseData);
+	if (!webSearch) return;
+	for (const item of parsed) {
+		item.extra_data = { ...(item.extra_data || {}), webSearch };
+	}
+	emitAnswerWebSearch({ name, webSearch });
 }
 
 /**
@@ -166,6 +198,15 @@ export async function defaultAnswerWrapperHandler(
 			let requestData: any;
 			// 请求地址
 			let url: URL | undefined;
+			/**
+			 * 超时预算：题库项自己声明（联网搜索的请求要几十秒）优先，
+			 * 否则用全局默认值。必须定义在 try 之外 —— 载荷重试也用它。
+			 */
+			const declaredTimeout = Number((wrapper as any).timeout_seconds);
+			const timeoutSeconds =
+				Number.isFinite(declaredTimeout) && declaredTimeout > 0
+					? declaredTimeout
+					: AnswerWrapperHandlerConfig.timeout_seconds ?? 60;
 			/** 通知宿主：开始请求（面板显示实时状态） */
 			emitAnswerProgress({ phase: 'start', name });
 			try {
@@ -266,7 +307,7 @@ export async function defaultAnswerWrapperHandler(
 							type,
 							headers: JSON.parse(JSON.stringify(headers || {}))
 						}),
-						$.sleep((AnswerWrapperHandlerConfig.timeout_seconds ?? 60) * 1000)
+						$.sleep(timeoutSeconds * 1000)
 					]);
 
 				/** 从 handler 获取搜索到的题目和回答 */
@@ -295,6 +336,12 @@ export async function defaultAnswerWrapperHandler(
 							});
 						}
 					}
+
+					/**
+					 * 先记联网搜索痕迹：搜索确实发生过了，即便这次没给出可用答案（审核拒答、
+					 * 只回思考）也该留下日志，否则「搜了却答空」在日志里完全看不到。
+					 */
+					attachWebSearchInfo(parsed, responseData, name);
 
 					// 只认最终结果：思考过程不能当答案
 					assertFinalAnswerPresent(responseData, parsed);
@@ -336,7 +383,7 @@ export async function defaultAnswerWrapperHandler(
 									type,
 									headers: JSON.parse(JSON.stringify(headers || {}))
 								}),
-								$.sleep((AnswerWrapperHandlerConfig.timeout_seconds ?? 60) * 1000)
+								$.sleep(timeoutSeconds * 1000)
 							]);
 							if (retryResponse !== undefined) {
 								let retryResults: Result[] = [];
@@ -362,6 +409,7 @@ export async function defaultAnswerWrapperHandler(
 										}
 									}
 								}
+								attachWebSearchInfo(retryResults, retryResponse, name);
 								searchInfos.push({
 									url: wrapper.url,
 									name,

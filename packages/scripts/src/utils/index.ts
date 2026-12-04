@@ -4,6 +4,14 @@ import { $console } from '../projects/background';
 import { answerWrapperEmptyWarning } from './work';
 import { MessageAttrs } from 'easy-us/lib/interfaces/custom-window';
 
+/**
+ * 转出日志对象，供「不直接依赖 background」的模块写日志面板
+ *
+ * 这里只是把已有的导入再导出一次，不新增依赖边：common 本来就从 utils 导入，
+ * 直接 `import from './background'` 反而会在 common ↔ background 之间多画一条边。
+ */
+export { $console };
+
 export interface CommonWorkOptions {
 	period: number;
 	thread: number;

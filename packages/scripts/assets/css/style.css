@@ -895,6 +895,40 @@ search-infos-element .search-result-question-type {
   padding: 0px 4px;
   border-radius: 4px;
 }
+/* 联网搜索痕迹：折叠摘要默认可见，展开是检索词与来源链接 */
+search-infos-element .search-result .search-web-info {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #7c7c7c;
+}
+search-infos-element .search-result .search-web-info > summary {
+  cursor: pointer;
+  color: #1890ff;
+  outline: none;
+  user-select: none;
+}
+search-infos-element .search-result .search-web-queries {
+  margin-top: 2px;
+  padding-left: 14px;
+}
+search-infos-element .search-result .search-web-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-left: 14px;
+  max-height: 160px;
+  overflow: auto;
+}
+search-infos-element .search-result .search-web-sources a {
+  color: #1890ff;
+  text-decoration: none;
+  word-break: break-all;
+}
+search-infos-element .search-result .search-web-sources a:hover {
+  text-decoration: underline;
+}
 search-infos-element .error {
   color: #ff6b6ded;
   display: inline-block;
