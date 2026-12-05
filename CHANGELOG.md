@@ -1,6 +1,20 @@
 # Changelog
 
 
+## [5.12.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.11.1...v5.12.0) (2026-12-05)
+
+
+### ✨ 新功能
+
+* **ai:** 接入 DeepSeek 官方联网搜索并展示搜索痕迹 ([d2fa5d6](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/d2fa5d6890c85ed7eb646d7c0670bb87bb42f553))
+
+
+### 🐛 问题修复
+
+* **cx:** 重做支持联网搜索并只重答错题，批改标记识别增强 ([ad709f7](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/ad709f7ddce19308accc2949f1c5c777267d4ef2))
+* **desktop:** 流光只在操作时运行并支持答题常亮，超星课程入口仅认侧边栏 ([f45d4e4](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/f45d4e4bd4a479c602f0501e9afcb628f90d4b2d))
+* **zhs:** 适配新智慧课播放器与弹窗测验 ([1b5d9bb](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/1b5d9bbe68d60ab5a4dce5c52dd257008ba92032))
+
 ## [5.11.1](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.11.0...v5.11.1) (2026-12-03)
 
 
