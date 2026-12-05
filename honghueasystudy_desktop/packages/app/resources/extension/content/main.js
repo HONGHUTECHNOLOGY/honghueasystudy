@@ -19368,6 +19368,7 @@ ${options.note}`;
 ${lines}`;
     const safePrompt = prompt.replace(/\$\{/g, "$ {");
     rememberAiPaper({ round, count: targets.length, images: imageUrls.length, text: prompt });
+    const webSearchPayload = aiWebSearchPayload(aiWrapper.url);
     const wrapper = {
       name: "AI整卷重做",
       url: aiWrapper.url,
@@ -19380,6 +19381,7 @@ ${lines}`;
         model: (_a = aiWrapper.data) == null ? void 0 : _a.model,
         temperature: 0,
         ...((_b = aiWrapper.data) == null ? void 0 : _b.thinking) ? { thinking: aiWrapper.data.thinking } : {},
+        ...webSearchPayload,
         messages: [
           {
             role: "system",
@@ -19388,11 +19390,12 @@ ${lines}`;
           { role: "user", content: safePrompt }
         ]
       },
-      handler: "return (res)=>{ var c = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; return [undefined, c ? String(c).trim() : undefined] }"
+      handler: "return (res)=>{ var m = res && res.choices && res.choices[0] && res.choices[0].message; var c = m && (m.content || m.reasoning_content); return [undefined, c ? String(c).trim() : undefined] }"
     };
     $console.info(`第 ${round} 轮重做：把整卷 ${targets.length} 题（含上次答案）发给 AI`);
     const previousTimeout = AnswerWrapperHandlerConfig.timeout_seconds;
-    AnswerWrapperHandlerConfig.timeout_seconds = 300;
+    const redoTimeoutSeconds = webSearchPayload.tools ? 420 : 300;
+    AnswerWrapperHandlerConfig.timeout_seconds = redoTimeoutSeconds;
     let infos;
     try {
       infos = await defaultAnswerWrapperHandler([wrapper], {
@@ -19430,6 +19433,7 @@ ${lines}`;
     }
     if (pairs.length === 0) {
       $console.warn("AI 整卷重做返回的不是可用 JSON，已忽略：" + text.slice(0, 160));
+      traceRedo(`AI 返回不是可解析 JSON（${text.slice(0, 100) || "空"}）`);
       return failRedo(`返回内容不是可解析的 JSON 数组（开头：${text.slice(0, 60) || "空"}）`);
     }
     if (useFocus && targets.length > 1) {
@@ -19501,10 +19505,17 @@ ${lines}`;
     }
     return "";
   }
-  function markWrongQuestions(paper, doc) {
-    const none = { wrong: 0, marked: 0 };
-    if (!doc || !paper.length)
-      return none;
+  function readMarkState(node) {
+    if (!node)
+      return void 0;
+    const classes = Array.from(node.querySelectorAll("[class]")).map((el) => String(el.className || "")).join(" ");
+    if (/marking_bandui/.test(classes) || /marking_cuo/.test(classes))
+      return "wrong";
+    if (/marking_dui/.test(classes))
+      return "right";
+    return void 0;
+  }
+  function collectMarkRoots(doc) {
     const roots = [];
     for (const root2 of Array.from(doc.querySelectorAll(".TiMu"))) {
       const items2 = Array.from(root2.querySelectorAll(".readCompreHensionItem"));
@@ -19513,28 +19524,93 @@ ${lines}`;
       else
         roots.push(root2);
     }
-    if (roots.length !== paper.length) {
-      traceRedo(`批改标记：题数对不上（卷面 ${roots.length} / 快照 ${paper.length}），只能整卷重做`);
+    return roots;
+  }
+  const normalizeTitle = (text) => String(text || "").replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, "").toLowerCase();
+  function safeDocument(win) {
+    try {
+      return (win == null ? void 0 : win.document) || null;
+    } catch {
+      return null;
+    }
+  }
+  function readRootTitle(node) {
+    const head = node.querySelector(".Zy_TItle, .mark_item, .questionTitle");
+    return normalizeTitle((head || node).textContent || "");
+  }
+  function sampleMarkClasses(doc) {
+    try {
+      const list = Array.from(
+        doc.querySelectorAll('[class*="marking"], [class*="icon-dui"], [class*="icon-cuo"]')
+      ).slice(0, 6).map((el) => String(el.className || "").replace(/\s+/g, " ").slice(0, 48));
+      return list.length ? list.join(" | ") : "无";
+    } catch {
+      return "读取失败";
+    }
+  }
+  function markWrongQuestions(paper, docs) {
+    const none = { wrong: 0, marked: 0 };
+    if (!paper.length)
+      return none;
+    let best;
+    for (const doc of docs) {
+      if (!doc)
+        continue;
+      try {
+        const roots = collectMarkRoots(doc);
+        if (!roots.length)
+          continue;
+        const hits = roots.reduce((sum, node) => sum + (readMarkState(node) ? 1 : 0), 0);
+        if (!best || hits > best.hits)
+          best = { roots, doc, hits };
+      } catch {
+      }
+    }
+    if (!best) {
+      traceRedo("批改标记：页面上没有题目单元（.TiMu），整卷重做");
       return none;
     }
+    if (best.hits === 0) {
+      traceRedo(`批改标记：页面没有正误标记，整卷重做（class 采样：${sampleMarkClasses(best.doc)}）`);
+      return none;
+    }
+    const picked = best;
     let wrong = 0;
     let marked = 0;
-    paper.forEach((question, index) => {
-      const node = roots[index];
-      const isHalfWrong = !!node.querySelector(".marking_bandui");
-      const isWrong = isHalfWrong || !!node.querySelector(".marking_cuo");
-      const isRight = !isWrong && !!node.querySelector(".marking_dui");
-      if (isWrong) {
+    const applyMark = (question, node) => {
+      const state2 = readMarkState(node);
+      if (state2 === "wrong") {
         question.wrong = true;
         wrong++;
         marked++;
-      } else if (isRight) {
+      } else if (state2 === "right") {
         question.wrong = false;
         marked++;
       } else {
         question.wrong = void 0;
       }
-    });
+    };
+    if (picked.roots.length === paper.length) {
+      paper.forEach((question, index) => applyMark(question, picked.roots[index]));
+    } else {
+      traceRedo(`批改标记：题数不一致（卷面 ${picked.roots.length} / 快照 ${paper.length}），按题干对齐`);
+      const used = /* @__PURE__ */ new Set();
+      paper.forEach((question) => {
+        const target = normalizeTitle(question.title);
+        let index = -1;
+        if (target.length >= 8) {
+          index = picked.roots.findIndex((node, i) => {
+            if (used.has(i))
+              return false;
+            const text = readRootTitle(node);
+            return !!text && (text.includes(target) || target.includes(text));
+          });
+        }
+        if (index >= 0)
+          used.add(index);
+        applyMark(question, index >= 0 ? picked.roots[index] : void 0);
+      });
+    }
     return { wrong, marked };
   }
   function isOptionPicked(option) {
@@ -20942,6 +21018,7 @@ ${lines}`;
     let pendingWaitStart = 0;
     let pendingWaitTicks = 0;
     const runJobs = async () => {
+      var _a2;
       const job2 = searchJob(opts, searchedJobs);
       if (job2 && job2.func) {
         pendingWaitStart = 0;
@@ -20972,9 +21049,40 @@ ${lines}`;
         }
         const msg2 = `本节 ${countPendingUnhandled()} 个任务点等了 ${Math.round(
           pendingWaitLimit / 1e3
-        )} 秒仍未出现，判定本节结束`;
+        )} 秒仍未出现`;
         $console.warn("[自动刷课] " + msg2);
         traceRedo(msg2);
+        const shellReloadKey = "hh-cx-shell-reload";
+        const chapterIdNow = ((_a2 = lib.$el("#curChapterId", top$1 == null ? void 0 : top$1.document)) == null ? void 0 : _a2.value) || "";
+        let savedChapter = "";
+        let reloadRounds = 0;
+        try {
+          const raw = sessionStorage.getItem(shellReloadKey) || "";
+          const parts = raw.split("|");
+          savedChapter = parts[0] || "";
+          reloadRounds = Number(parts[1] || 0) || 0;
+        } catch {
+          reloadRounds = 2;
+        }
+        if (savedChapter !== chapterIdNow)
+          reloadRounds = 0;
+        if (reloadRounds < 2) {
+          try {
+            sessionStorage.setItem(shellReloadKey, `${chapterIdNow}|${reloadRounds + 1}`);
+          } catch {
+            reloadRounds = 2;
+          }
+          if (reloadRounds < 2) {
+            const reloadMsg = `刷新本页重试任务点加载（第 ${reloadRounds + 1}/2 次）`;
+            $console.warn("[自动刷课] " + reloadMsg);
+            traceRedo(reloadMsg);
+            location.reload();
+            return;
+          }
+        }
+        const giveUpMsg = `本节任务点刷新两次仍未出现，判定本节结束`;
+        $console.warn("[自动刷课] " + giveUpMsg);
+        traceRedo(giveUpMsg);
       } else if (attachmentCount > 0) {
         attachmentCount--;
         await $.sleep(1e3);
@@ -21532,7 +21640,7 @@ ${lines}`;
       await $.sleep(5e3);
     },
     async chapter(frame, options) {
-      var _a, _b, _c, _d, _e, _f;
+      var _a, _b, _c, _d, _e;
       const { answererWrappers, period, upload, thread, stopSecondWhenFinish, redundanceWordsText, answerSeparators } = options;
       if (answererWrappers === void 0 || answererWrappers.length === 0) {
         answerWrapperEmptyWarning(0);
@@ -21567,7 +21675,7 @@ ${lines}`;
         } else {
           const paper = chapterRedoPlan.paper;
           const roundNo = chapterRedoPlan.round || 1;
-          const marks = markWrongQuestions(paper, ((_d = frame.contentWindow) == null ? void 0 : _d.document) || null);
+          const marks = markWrongQuestions(paper, [safeDocument(frame.contentWindow), safeDocument(top$1)]);
           if (marks.marked === 0) {
             chapterRedoPlan.onlyTitles = void 0;
             traceRedo("重做卷没有批改标记，整卷重做");
@@ -21592,7 +21700,7 @@ ${lines}`;
           traceRedo(`AI 用时 ${aiCost}ms`);
           aiTip == null ? void 0 : aiTip.remove();
           if (answers) {
-            const prevAnswers = ((_f = (_e = chapterRedoPlan.history) == null ? void 0 : _e[chapterRedoPlan.history.length - 1]) == null ? void 0 : _f.answers) || {};
+            const prevAnswers = ((_e = (_d = chapterRedoPlan.history) == null ? void 0 : _d[chapterRedoPlan.history.length - 1]) == null ? void 0 : _e.answers) || {};
             const identical = Object.keys(answers).length === Object.keys(prevAnswers).length && Object.keys(answers).every((key) => answers[key] === prevAnswers[key]);
             if (identical) {
               $console.warn("AI 这一轮的答案与上一轮完全相同（已把历次作答一并给它，仍未改动）");
@@ -21798,7 +21906,7 @@ ${lines}`;
           if (type && (type === "completion" || type === "multiple" || type === "judgement" || type === "single")) {
             const resolver = createDefaultQuestionResolver(ctx)[type];
             const handler = async (type2, answer, option, ctx2) => {
-              var _a3, _b3, _c3, _d2, _e2, _f2, _g, _h;
+              var _a3, _b3, _c3, _d2, _e2, _f, _g, _h;
               if (type2 === "judgement" || type2 === "single" || type2 === "multiple") {
                 const checked = !!((_a3 = option == null ? void 0 : option.parentElement) == null ? void 0 : _a3.querySelector('[class*="check_answer"]')) || ((_c3 = (_b3 = option == null ? void 0 : option.parentElement) == null ? void 0 : _b3.querySelector("label input")) == null ? void 0 : _c3.getAttribute("checked")) === "checked" || ((_d2 = option == null ? void 0 : option.parentElement) == null ? void 0 : _d2.getAttribute("aria-checked")) === "true";
                 if (checked)
@@ -21808,7 +21916,7 @@ ${lines}`;
                 }
               } else if (type2 === "completion" && answer.trim()) {
                 const text = (_e2 = option == null ? void 0 : option.parentElement) == null ? void 0 : _e2.querySelector("textarea");
-                const textareaFrame = (_f2 = option == null ? void 0 : option.parentElement) == null ? void 0 : _f2.querySelector("iframe");
+                const textareaFrame = (_f = option == null ? void 0 : option.parentElement) == null ? void 0 : _f.querySelector("iframe");
                 if (text) {
                   text.value = answer;
                 }
@@ -21857,7 +21965,7 @@ ${lines}`;
           return { finish: false };
         },
         async onResultsUpdate(curr, _, res) {
-          var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h, _i, _j;
+          var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j;
           CommonProject.scripts.workResults.methods.setResults(
             simplifyWorkResult(res, chapterTestTaskQuestionTitleTransform)
           );
@@ -21869,7 +21977,7 @@ ${lines}`;
           CommonProject.scripts.workResults.methods.updateWorkStateByResults(res);
           if (((_b2 = curr.result) == null ? void 0 : _b2.finish) === false && curr.resolved === true) {
             const options2 = ((_d2 = (_c2 = curr.ctx) == null ? void 0 : _c2.elements) == null ? void 0 : _d2.options) || [];
-            const typeInput = (_f2 = (_e2 = curr.ctx) == null ? void 0 : _e2.elements) == null ? void 0 : _f2.type[0];
+            const typeInput = (_f = (_e2 = curr.ctx) == null ? void 0 : _e2.elements) == null ? void 0 : _f.type[0];
             const type = typeInput ? getQuestionType$1(parseInt(typeInput.value)) : void 0;
             const commonSetting = CommonProject.scripts.settings.cfg;
             if (commonSetting["randomWork-choice"] && (type === "judgement" || type === "single" || type === "multiple")) {
@@ -21980,7 +22088,7 @@ ${lines}`;
           traceRedo("没有取到整卷快照，放弃重做");
           return false;
         }
-        const marks = markWrongQuestions(paper, (frameWindow == null ? void 0 : frameWindow.document) || null);
+        const marks = markWrongQuestions(paper, [safeDocument(frameWindow), safeDocument(top$1)]);
         const onlyTitles = marks.wrong > 0 && marks.wrong < paper.length ? paper.filter((q) => q.wrong).map((q) => q.title) : void 0;
         traceRedo(
           onlyTitles ? `平台批改：${marks.wrong}/${paper.length} 题错，只重做这 ${onlyTitles.length} 题` : marks.marked > 0 ? `平台批改：${marks.wrong}/${paper.length} 题错，整卷重做` : "没有读到批改标记（另一种练习），整卷重做"
@@ -22025,10 +22133,18 @@ ${lines}`;
         }
         frameWindow = frame.contentWindow || frameWindow;
         let focusTitles = onlyTitles;
+        let keepAnswers = {};
         const afterReset = countUnansweredQuestions(frameWindow == null ? void 0 : frameWindow.document);
         if (focusTitles && afterReset.total > 0 && afterReset.unanswered === afterReset.total) {
           focusTitles = void 0;
-          traceRedo("复位后是空白卷，改为整卷重做（否则对题会空着交）");
+          for (const question of paper) {
+            if (question.wrong === false && question.oldAnswer) {
+              keepAnswers[question.title] = question.oldAnswer;
+            }
+          }
+          traceRedo(
+            `复位后是空白卷，改为整卷重做（对题沿用上轮答案 ${Object.keys(keepAnswers).length} 题，不再查题库）`
+          );
         }
         const roundNo = round + 1;
         const aiTip = lib.$message.info({
@@ -22057,8 +22173,16 @@ ${lines}`;
           lib.$modal.alert({ content: `AI 没能给出可用的新答案，本轮停止重做。${redoFailDetail()}` });
           return false;
         }
-        traceRedo(`AI 返回 ${Object.keys(answers).length} 题答案，原地重答`);
-        chapterOverride = answers;
+        const keepCount = Object.keys(keepAnswers).length;
+        const overrideAnswers = keepCount ? { ...keepAnswers, ...answers } : answers;
+        if (keepCount) {
+          chapterRedoPlan.answers = overrideAnswers;
+          writeRedoPlan(chapterRedoPlan);
+        }
+        traceRedo(
+          `AI 返回 ${Object.keys(answers).length} 题答案${keepCount ? `，另沿用上轮对题答案 ${keepCount} 题（不查题库）` : ""}，原地重答`
+        );
+        chapterOverride = overrideAnswers;
         hasChapterOverride = true;
         const roots = collectQuestionRoots((_d2 = frame.contentWindow) == null ? void 0 : _d2.document);
         if (!roots.length) {

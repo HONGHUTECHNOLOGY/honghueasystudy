@@ -19,7 +19,7 @@ import { $modal, h, $store, MessageElement, Project, Script, $el, $gm, $$el, $ui
 // 超星繁体字库随脚本打包，不再从 CDN 拉取
 import cxFontTableRaw from '../resources/font/table.json?raw';
 
-import { aiQuestionCardEnabled, buildQuestionCardImage, CommonProject } from './common';
+import { aiQuestionCardEnabled, aiWebSearchPayload, buildQuestionCardImage, CommonProject } from './common';
 import { workNotes, volume, playbackRate, dropdownStyle } from '../utils/configs';
 import {
 	answerWrapperEmptyWarning,
@@ -1445,6 +1445,12 @@ async function requestPaperRedoByAI(
 	 */
 	rememberAiPaper({ round, count: targets.length, images: imageUrls.length, text: prompt });
 
+	/**
+	 * 联网搜索字段（只在 DeepSeek 官方接口 + 开关打开时非空）
+	 *
+	 * 重做和单题走同一套边界：第三方网关拿不到 `tools`，否则会直接 400。
+	 */
+	const webSearchPayload = aiWebSearchPayload(aiWrapper.url);
 	const wrapper: any = {
 		name: 'AI整卷重做',
 		url: aiWrapper.url,
@@ -1466,6 +1472,14 @@ async function requestPaperRedoByAI(
 			 * 表现就是「AI 没有给出可用的新答案」。这里原样继承用户的开关。
 			 */
 			...((aiWrapper.data as any)?.thinking ? { thinking: (aiWrapper.data as any).thinking } : {}),
+			/**
+			 * 联网搜索：和单题提问用同一套开关与边界
+			 *
+			 * `aiWebSearchPayload` 只在 DeepSeek 官方接口 + 用户开着「允许 AI 联网搜索」时
+			 * 才返回字段，第三方网关不会收到这个工具。整卷题量大、又常是课程里现编的题，
+			 * 需要查证的题不少，所以重做同样要能联网。
+			 */
+			...webSearchPayload,
 			/** 输出预算不设限：整卷的 JSON 比单题长得多，交给服务端按模型上限处理 */
 			messages: [
 				{
@@ -1479,8 +1493,15 @@ async function requestPaperRedoByAI(
 				{ role: 'user', content: safePrompt }
 			]
 		},
+		/**
+		 * 取正文；正文为空时退回 `reasoning_content`
+		 *
+		 * 开了思考 / 联网的模型偶尔把结果整段写在 reasoning 里，`content` 是空的，
+		 * 旧 handler 直接当「没有返回内容」，用户看到的就是「AI 未返回有效答案」。
+		 * 退回 reasoning 至少能让逐条抠取有机会救回来。
+		 */
 		handler:
-			'return (res)=>{ var c = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; return [undefined, c ? String(c).trim() : undefined] }'
+			'return (res)=>{ var m = res && res.choices && res.choices[0] && res.choices[0].message; var c = m && (m.content || m.reasoning_content); return [undefined, c ? String(c).trim() : undefined] }'
 	};
 
 	$console.info(`第 ${round} 轮重做：把整卷 ${targets.length} 题（含上次答案）发给 AI`);
@@ -1490,12 +1511,13 @@ async function requestPaperRedoByAI(
 	 *
 	 * `defaultAnswerWrapperHandler` 内部是 `Promise.race([request, sleep(60s)])`，
 	 * 60 秒一到就返回 undefined、判「题库请求超时」—— 实测整卷 5 题配推理模型经常跑过 60 秒，
-	 * 表现就是「AI 一直失败、轮次反复从头来」。这里临时放宽到 300 秒（5 分钟），请求结束再还原。
+	 * 表现就是「AI 一直失败、轮次反复从头来」。这里临时放宽，请求结束再还原。
 	 * 给「开了思考 + 卷子里有图 + 十来道题」留足余量：这类请求经常 2~4 分钟才吐完 JSON，
-	 * 宁可多等也不要在快写满时被掐断。
+	 * 宁可多等也不要在快写满时被掐断。联网搜索生效时再放宽一档（服务端检索本身要几十秒）。
 	 */
 	const previousTimeout = AnswerWrapperHandlerConfig.timeout_seconds;
-	AnswerWrapperHandlerConfig.timeout_seconds = 300;
+	const redoTimeoutSeconds = webSearchPayload.tools ? 420 : 300;
+	AnswerWrapperHandlerConfig.timeout_seconds = redoTimeoutSeconds;
 	let infos: Awaited<ReturnType<typeof defaultAnswerWrapperHandler>>;
 	try {
 		infos = await defaultAnswerWrapperHandler([wrapper], {
@@ -1537,6 +1559,8 @@ async function requestPaperRedoByAI(
 	}
 	if (pairs.length === 0) {
 		$console.warn('AI 整卷重做返回的不是可用 JSON，已忽略：' + text.slice(0, 160));
+		/** 轨迹里留一份开头原文：排查「未返回有效答案」时不用再翻控制台 */
+		traceRedo(`AI 返回不是可解析 JSON（${text.slice(0, 100) || '空'}）`);
 		return failRedo(`返回内容不是可解析的 JSON 数组（开头：${text.slice(0, 60) || '空'}）`);
 	}
 
@@ -1649,59 +1673,150 @@ function lookupOverrideAnswer(answers: Record<string, string>, title: string): s
  * 注意 `.answerCon` 是「**我的答案**」的值（`.answerFont` 才是"我的答案："标签），
  * 不是标准答案 —— 别拿它当正确答案用。
  */
-function markWrongQuestions(
-	paper: PaperQuestion[],
-	doc: Document | null | undefined
-): { wrong: number; marked: number } {
-	const none = { wrong: 0, marked: 0 };
-	if (!doc || !paper.length) return none;
-
+/** 一道题上的批改标记：错（含半对）/ 对 / 没标记 */
+function readMarkState(node: HTMLElement | undefined): 'wrong' | 'right' | undefined {
+	if (!node) return undefined;
 	/**
-	 * 题目单元必须和答题器保持一致：共用案例题按子问题拆
-	 *
-	 * 共用案例题是「一个 `.TiMu` 里塞多个 `readCompreHensionItem`」，
-	 * 而 `paper` 是按子问题存的（4 条）。这里如果只按 `.TiMu` 数（1 个）去对，
-	 * 题数永远不等，函数直接返回 `{wrong:0, marked:0}` —— 上层看到「没有批改标记」
-	 * 就把**整卷**重做，用户看到的就是「明明只错一题，却重做整卷」。
+	 * 把题目内部所有 class 拼起来看，兼容 `marking_cuo`、`marking_cuo_new`
+	 * 这类同前缀变体（平台改版时常只加后缀，旧的选择器会整卷读不到）。
 	 */
+	const classes = Array.from(node.querySelectorAll('[class]'))
+		.map((el) => String((el as Element).className || ''))
+		.join(' ');
+	if (/marking_bandui/.test(classes) || /marking_cuo/.test(classes)) return 'wrong';
+	if (/marking_dui/.test(classes)) return 'right';
+	return undefined;
+}
+
+/**
+ * 题目单元必须和答题器一致：共用案例题按子问题拆
+ *
+ * 共用案例题是「一个 `.TiMu` 里塞多个 `readCompreHensionItem`」，
+ * 而 `paper` 是按子问题存的（4 条）。只按 `.TiMu` 数去对的话永远对不上。
+ */
+function collectMarkRoots(doc: Document): HTMLElement[] {
 	const roots: HTMLElement[] = [];
 	for (const root of Array.from(doc.querySelectorAll<HTMLElement>('.TiMu'))) {
 		const items = Array.from(root.querySelectorAll<HTMLElement>('.readCompreHensionItem'));
 		if (items.length > 0) roots.push(...items);
 		else roots.push(root);
 	}
-	if (roots.length !== paper.length) {
-		traceRedo(`批改标记：题数对不上（卷面 ${roots.length} / 快照 ${paper.length}），只能整卷重做`);
+	return roots;
+}
+
+const normalizeTitle = (text: string) =>
+	String(text || '')
+		.replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '')
+		.toLowerCase();
+
+/** 安全取文档：跨域窗口读 `document` 会抛 SecurityError，不能让整个识别坏掉 */
+function safeDocument(win: Window | null | undefined): Document | null {
+	try {
+		return win?.document || null;
+	} catch {
+		return null;
+	}
+}
+
+/** 题干文本：优先取标题区，避免把选项和「我的答案」也拼进来 */
+function readRootTitle(node: HTMLElement): string {
+	const head = node.querySelector<HTMLElement>('.Zy_TItle, .mark_item, .questionTitle');
+	return normalizeTitle((head || node).textContent || '');
+}
+
+/** 没读到标记时留一份 class 采样，下一轮照着它加识别规则就行 */
+function sampleMarkClasses(doc: Document): string {
+	try {
+		const list = Array.from(
+			doc.querySelectorAll<HTMLElement>('[class*="marking"], [class*="icon-dui"], [class*="icon-cuo"]')
+		)
+			.slice(0, 6)
+			.map((el) => String(el.className || '').replace(/\s+/g, ' ').slice(0, 48));
+		return list.length ? list.join(' | ') : '无';
+	} catch {
+		return '读取失败';
+	}
+}
+
+function markWrongQuestions(
+	paper: PaperQuestion[],
+	docs: (Document | null | undefined)[]
+): { wrong: number; marked: number } {
+	const none = { wrong: 0, marked: 0 };
+	if (!paper.length) return none;
+
+	/**
+	 * 逐个候选文档试，取「标记命中最多」的那份
+	 *
+	 * 结果页可能在测验 iframe 里，也可能渲染在 top 文档的弹层（`#workpop`）里。
+	 * 只认 `frameWindow.document` 时，一旦结果页在另一份文档上就一条标记都读不到，
+	 * 上层只好整卷重做 —— 用户看到的就是「平台明明给了正误，AI 还是整卷重做」。
+	 */
+	let best: { roots: HTMLElement[]; doc: Document; hits: number } | undefined;
+	for (const doc of docs) {
+		if (!doc) continue;
+		try {
+			const roots = collectMarkRoots(doc);
+			if (!roots.length) continue;
+			const hits = roots.reduce((sum, node) => sum + (readMarkState(node) ? 1 : 0), 0);
+			if (!best || hits > best.hits) best = { roots, doc, hits };
+		} catch {
+			/** 跨域 / 文档已销毁：换下一个候选 */
+		}
+	}
+	if (!best) {
+		traceRedo('批改标记：页面上没有题目单元（.TiMu），整卷重做');
+		return none;
+	}
+	if (best.hits === 0) {
+		traceRedo(`批改标记：页面没有正误标记，整卷重做（class 采样：${sampleMarkClasses(best.doc)}）`);
 		return none;
 	}
 
+	const picked = best;
 	let wrong = 0;
 	let marked = 0;
-	paper.forEach((question, index) => {
-		const node = roots[index];
-		/**
-		 * 半对（`marking_bandui`）也必须算错
-		 *
-		 * 多选题少选时平台给的是「半对」而不是红叉：界面上只有一个红叉，
-		 * 用户以为「就一题错了」，但这门课要求全对才及格，半对的题一样要重做。
-		 * 只认 `marking_cuo` 的话，半对的题会被当成「没标记」保留原答案，
-		 * 重做一轮下来分数还是不够。
-		 */
-		const isHalfWrong = !!node.querySelector('.marking_bandui');
-		const isWrong = isHalfWrong || !!node.querySelector('.marking_cuo');
-		const isRight = !isWrong && !!node.querySelector('.marking_dui');
-		if (isWrong) {
+	/** 半对（`marking_bandui`）也算错：这门课要求全对才及格，半对的题一样要重做 */
+	const applyMark = (question: PaperQuestion, node: HTMLElement | undefined) => {
+		const state = readMarkState(node);
+		if (state === 'wrong') {
 			question.wrong = true;
 			wrong++;
 			marked++;
-		} else if (isRight) {
+		} else if (state === 'right') {
 			question.wrong = false;
 			marked++;
 		} else {
 			/** 没标记的题（另一种练习形态）：保持 undefined，不能当成「对」 */
 			question.wrong = undefined;
 		}
-	});
+	};
+
+	if (picked.roots.length === paper.length) {
+		paper.forEach((question, index) => applyMark(question, picked.roots[index]));
+	} else {
+		/**
+		 * 题数对不上：按题干对齐，而不是整体放弃
+		 *
+		 * 结果页可能多出统计行、也可能把共享案例题并成一条。旧逻辑一发现数量不等
+		 * 就返回「没有批改标记」，整卷重做 —— 这才是「有正误却整卷重做」的常见来源。
+		 */
+		traceRedo(`批改标记：题数不一致（卷面 ${picked.roots.length} / 快照 ${paper.length}），按题干对齐`);
+		const used = new Set<number>();
+		paper.forEach((question) => {
+			const target = normalizeTitle(question.title);
+			let index = -1;
+			if (target.length >= 8) {
+				index = picked.roots.findIndex((node, i) => {
+					if (used.has(i)) return false;
+					const text = readRootTitle(node);
+					return !!text && (text.includes(target) || target.includes(text));
+				});
+			}
+			if (index >= 0) used.add(index);
+			applyMark(question, index >= 0 ? picked.roots[index] : undefined);
+		});
+	}
 	return { wrong, marked };
 }
 
@@ -4827,7 +4942,7 @@ const JobRunner = {
 				 * 提交那一刻的结果页可能还没渲染出 `marking_dui/marking_cuo`，
 				 * 而刷新后的重做卷上一定有 —— 所以以这一次为准，只重做错题。
 				 */
-				const marks = markWrongQuestions(paper, frame.contentWindow?.document || null);
+				const marks = markWrongQuestions(paper, [safeDocument(frame.contentWindow), safeDocument(top)]);
 				if (marks.marked === 0) {
 					/** 另一种练习形态：不给正误 → 整卷重做（必须把旧答案全换掉） */
 					chapterRedoPlan.onlyTitles = undefined;
@@ -5502,7 +5617,7 @@ const JobRunner = {
 			 * `.answerCon` 是「我的答案」的值，不是标准答案；判断对错只看
 			 * `marking_dui` / `marking_cuo`。
 			 */
-			const marks = markWrongQuestions(paper, frameWindow?.document || null);
+			const marks = markWrongQuestions(paper, [safeDocument(frameWindow), safeDocument(top)]);
 			const onlyTitles =
 				marks.wrong > 0 && marks.wrong < paper.length
 					? paper.filter((q) => q.wrong).map((q) => q.title)
@@ -5579,10 +5694,26 @@ const JobRunner = {
 			 * 结果对题全空着交，分数反而更低。只有卷面还留着上一轮答案时才只补错题。
 			 */
 			let focusTitles = onlyTitles;
+			/**
+			 * 空白卷整卷重答时，对题直接沿用上一轮的答案
+			 *
+			 * 上一轮判对、卷面却已被平台清空的题，重答时若没有 override 命中，
+			 * 答题器会按普通流程去查题库 —— 只有一两道错题，却把整卷重新问一遍 AI。
+			 * 把旧答案塞进 override，答题器命中就直接点回原选项；
+			 * 万一选项文本变了、映射不上，仍会退回题库兜底，不会更差。
+			 */
+			let keepAnswers: Record<string, string> = {};
 			const afterReset = countUnansweredQuestions(frameWindow?.document);
 			if (focusTitles && afterReset.total > 0 && afterReset.unanswered === afterReset.total) {
 				focusTitles = undefined;
-				traceRedo('复位后是空白卷，改为整卷重做（否则对题会空着交）');
+				for (const question of paper) {
+					if (question.wrong === false && question.oldAnswer) {
+						keepAnswers[question.title] = question.oldAnswer;
+					}
+				}
+				traceRedo(
+					`复位后是空白卷，改为整卷重做（对题沿用上轮答案 ${Object.keys(keepAnswers).length} 题，不再查题库）`
+				);
 			}
 
 			const roundNo = round + 1;
@@ -5616,8 +5747,24 @@ const JobRunner = {
 				return false;
 			}
 
-			traceRedo(`AI 返回 ${Object.keys(answers).length} 题答案，原地重答`);
-			chapterOverride = answers;
+			/**
+			 * 对题的旧答案 + AI 给错题的新答案 = 这一轮实际要点的答案
+			 *
+			 * 对题也必须留在 override 里：空白卷上没有旧答案可留，缺了它们，
+			 * 答题器会把每题都当成「题库里没答案」重新问一遍。
+			 */
+			const keepCount = Object.keys(keepAnswers).length;
+			const overrideAnswers = keepCount ? { ...keepAnswers, ...answers } : answers;
+			if (keepCount) {
+				/** 落盘合并后的结果：刷新恢复时对题同样直接回填，不用再查题库 */
+				chapterRedoPlan.answers = overrideAnswers;
+				writeRedoPlan(chapterRedoPlan);
+			}
+
+			traceRedo(
+				`AI 返回 ${Object.keys(answers).length} 题答案${keepCount ? `，另沿用上轮对题答案 ${keepCount} 题（不查题库）` : ''}，原地重答`
+			);
+			chapterOverride = overrideAnswers;
 			hasChapterOverride = true;
 
 			/** 卷子重建过，题目 DOM 全是新的，答题器必须跟着重建 */

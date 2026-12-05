@@ -3449,7 +3449,7 @@ function aiWebSearchActive(endpoint: string): boolean {
  * - 不能和其它工具混用、不能再传 `web_search_options`；
  * - 不能用 `tool_choice` 强制，是否联网由模型决定。
  */
-function aiWebSearchPayload(endpoint: string): Record<string, any> {
+export function aiWebSearchPayload(endpoint: string): Record<string, any> {
 	if (!aiWebSearchActive(endpoint)) return {};
 	return { tools: [{ type: 'deepseek_web_search' }] };
 }
