@@ -10,15 +10,22 @@
 ; 于是软件退出后屏幕上什么都没有，用户以为升级失败（其实可能已经装好了）。
 ;
 ; customInstall 在「应用文件复制 + 卸载项 + 快捷方式」全部完成之后被调用，
-; 这里补两件事（都不弹窗、不需要用户交互）：
+; 这里补三件事（都不弹窗、不需要用户交互）：
 ;   1. 静默安装时自动拉起新版本，带 --updated 便于客户端识别更新后的首次启动
 ;   2. 写安装结果日志到 %TEMP%\honghu-update\nsis-install.log
 ;      —— 与客户端 pendingDir() 同一目录，方便重启后排查「/D= 是否指错目录」
+;   3. 留一份安装包本体到 userData\update-base\base-<版本>.exe，
+;      —— 首次安装 / 手动下载安装的用户本地没有基准包，靠这一份补上，
+;         下次更新才能走差分而不是全量下载 325MB
 ;
 ; 刻意不在这里 kill 旧进程：electron-builder 的 CHECK_APP_RUNNING 在静默模式下
 ; 会走 MessageBox 的 /SD IDOK 自动 taskkill；重复实现反而可能误杀用户手动开着的实例。
 ; 也不在这里 SetSilent：手动双击安装包时仍应保留正常的安装向导与完成页。
 ; ==================================================================
+
+; ${GetFileName}（FileFunc）用来取安装包自身的文件名：用户下载的安装包可能被浏览器
+; 改名（“xxx (1).exe”），不能按 artifactName 写死再 Rename
+!include "FileFunc.nsh"
 
 !macro customInstall
   ; ---------- 1. 安装结果日志 ----------
@@ -50,5 +57,27 @@
   ${If} ${Silent}
     HideWindow
     ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "--updated"
+  ${EndIf}
+
+  ; ---------- 3. 留一份安装包本体，供下次差分更新复用 ----------
+  ; 目标目录 / 文件名必须与客户端保持一致：
+  ;   app.getPath('userData') = %APPDATA%\鸿鹄易学, 见 electron.builder.json 的 productName
+  ;   fileName = base-<版本>.exe，见 tasks/updater.ts 的 keepAsDiffBase()
+  ; 只有目标不存在时才复制：
+  ;   自动更新时客户端已经把 pending 里的包硬链接到同一路径了，而 $EXEPATH 此刻
+  ;   正是那个文件本身 —— 覆盖等于截断正在运行的安装程序，会直接把安装搞坏。
+  ; 没有 blockmap 时客户端不会拿它做差分（拼装结果无法校验），但能作为候选基准，
+  ; 且客户端启动时会按数量清理，不会无限堆积。
+  ; 注意 $APPDATA 指向运行安装程序的用户；若以管理员身份安装，会落到管理员配置目录，
+  ; 客户端读不到（不影响安装本身）。
+  ${IfNot} ${FileExists} "$APPDATA\鸿鹄易学\update-base\base-${VERSION}.exe"
+    CreateDirectory "$APPDATA\鸿鹄易学\update-base"
+    ClearErrors
+    ; CopyFiles 的第二个参数只能是目录，且会保留源文件名（用户下载后可能改名，
+    ; 不能写死 artifactName），所以先落到目录再重命名成客户端约定的名字。
+    ${GetFileName} "$EXEPATH" $0
+    CopyFiles /SILENT "$EXEPATH" "$APPDATA\鸿鹄易学\update-base"
+    Rename "$APPDATA\鸿鹄易学\update-base\$0" "$APPDATA\鸿鹄易学\update-base\base-${VERSION}.exe"
+    ClearErrors
   ${EndIf}
 !macroend

@@ -1,5 +1,5 @@
 import { app, dialog, clipboard, shell } from 'electron';
-import { gt, rcompare } from 'semver';
+import { eq, gt, rcompare } from 'semver';
 import { Logger } from '../logger';
 import { join, dirname } from 'path';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rm, rmSync, statSync, writeFileSync } from 'fs';
@@ -16,6 +16,8 @@ const logger = Logger('updater');
 
 /** 安装包临时目录名（放在系统 temp 下，不污染安装目录） */
 const PENDING_DIR_NAME = 'honghu-update';
+/** 旧版差分基准目录名（曾放在 temp 下，5.12+ 已迁到 userData，这里只用于清理残留） */
+const LEGACY_DIFF_BASE_DIR_NAME = 'honghu-update-base';
 
 export interface UpdateCheckResult {
 	/** 是否成功完成检测（false 表示网络/解析失败，不能据此判断版本高低） */
@@ -239,6 +241,16 @@ export function cleanupUpdateResidue() {
 			const tmp = pendingDir();
 			if (existsSync(tmp)) rm(tmp, { recursive: true, force: true }, () => {});
 		}
+		// 旧版把差分基准放在 temp 下（300MB+），迁到 userData 后顺手回收
+		const legacyBase = join(app.getPath('temp'), LEGACY_DIFF_BASE_DIR_NAME);
+		if (existsSync(legacyBase)) {
+			rm(legacyBase, { recursive: true, force: true }, (err) => {
+				if (err) logger.warn('清理旧版差分基准目录失败', err);
+				else logger.info('已回收旧版留在临时目录的差分基准');
+			});
+		}
+		// 基准目录按数量收敛：首次/手动安装由安装器直接写进来，没有这一步会一直滚大
+		pruneDiffBases();
 	} catch (e) {
 		logger.warn('清理更新残留失败', e);
 	}
@@ -309,77 +321,224 @@ function savePendingMeta(pending: PendingInstaller) {
 	}
 }
 
-/** 差分复用的基准包目录：与待安装目录分开，安装时 pending 被整删也不影响它 */
-const DIFF_BASE_DIR_NAME = 'honghu-update-base';
+/**
+ * 差分复用的基准包目录：放在 userData 下，不放系统 temp。
+ *
+ * temp 随时会被系统、磁盘清理工具或用户自己清空，基准包一丢就退化成全量下载（260MB+）；
+ * userData 在卸载前不会被系统清理动到，装一次就能撑过整个版本周期。
+ * 仍然与 pendingDir 分开：安装时 pending 会被整删，基准包必须活下来。
+ */
+const DIFF_BASE_DIR_NAME = 'update-base';
+
+/**
+ * 基准包最多保留几份（含当前版本那份）。
+ *
+ * 保留而不是每次清空：用户回退到旧版本时还能直接用上对应基准。
+ * 正常情况是硬链接，不额外占空间；硬链接失败才复制，所以上限别开太大。
+ */
+const DIFF_BASE_KEEP = 3;
 
 function diffBaseDir(): string {
-	return join(app.getPath('temp'), DIFF_BASE_DIR_NAME);
+	return join(app.getPath('userData'), DIFF_BASE_DIR_NAME);
+}
+
+/** 版本号相等判断：'v5.11.1' 与 '5.11.1' 视为同一版；解析不了就退回字符串比较 */
+function sameVersion(a: string, b: string): boolean {
+	const x = String(a || '').trim();
+	const y = String(b || '').trim();
+	if (!x || !y) return false;
+	try {
+		return eq(x, y);
+	} catch {
+		return x === y;
+	}
 }
 
 /**
  * 找一份可用于差分的旧安装包。
  *
- * 机器上可能同时留着多个版本（点了更新又没装、随后又检测到新版本），
- * 取 mtime 最新的一份：它最接近用户手上正在跑的版本，块命中率最高。
- * 必须连配套的 blockmap 一起存在才算可用 —— 没有旧 blockmap 就不知道
- * 旧包里每块的偏移，差分支路走不下去。
+ * 只认「基准版本 == 当前已安装版本」的那份（例如已装 5.11.1 就用 base-5.11.1.exe）。
+ * 版本对不上说明这份包不是用户手上正在跑的那个（下完没装、回退过旧版、或别的原因留下的），
+ * 虽然拿它拼装最终仍会被 sha256 校验兜住，但复用命中率会明显下降，等于用全量的时间赌一次差分。
+ * 因此宁可回退全量，也不使用版本不匹配的基准。
+ *
+ * 版本不匹配的旧基准**不删**：用户回退到那个版本时还能直接复用。
+ * 必须连配套 blockmap 一起存在才算可用 —— 没有旧 blockmap 就不知道旧包里每块的偏移，
+ * 差分支路走不下去。
  */
 function findDiffBase(): { exe: string; blockmap: string } | undefined {
+	const dir = diffBaseDir();
+	let names: string[] = [];
 	try {
-		const dir = diffBaseDir();
-		const files = readdirSync(dir)
-			.filter((f) => /\.exe$/i.test(f))
-			.map((f) => join(dir, f));
-		if (!files.length) return undefined;
-		files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-		for (const exe of files) {
-			const blockmap = exe + '.blockmap';
-			if (existsSync(blockmap)) return { exe, blockmap };
-		}
-		return undefined;
+		names = readdirSync(dir).filter((f) => /^base-.+\.exe$/i.test(f));
 	} catch {
+		// 目录还不存在：从没留过基准
 		return undefined;
+	}
+
+	const current = app.getVersion();
+	const candidates: { exe: string; blockmap: string; mtime: number }[] = [];
+	for (const name of names) {
+		const m = /^base-(.+)\.exe$/i.exec(name);
+		if (!m || !sameVersion(m[1], current)) continue;
+		const exe = join(dir, name);
+		const blockmap = exe + '.blockmap';
+		if (!existsSync(blockmap)) continue;
+		try {
+			candidates.push({ exe, blockmap, mtime: statSync(exe).mtimeMs });
+		} catch {
+			// 刚好被清理掉，忽略
+		}
+	}
+
+	if (!candidates.length) {
+		const kept =
+			names
+				.map((n) => n.replace(/^base-/i, '').replace(/\.exe$/i, ''))
+				.filter(Boolean)
+				.join(' / ') || '无';
+		logger.info(`没有与当前版本 ${current} 匹配的差分基准（已有：${kept}），下次走全量下载`);
+		return undefined;
+	}
+
+	candidates.sort((a, b) => b.mtime - a.mtime);
+	logger.info('使用与当前版本匹配的差分基准：' + candidates[0].exe);
+	return { exe: candidates[0].exe, blockmap: candidates[0].blockmap };
+}
+
+/** pending 目录里某个版本的 blockmap 落盘位置（与 fetchBlockmap 的约定一致） */
+function pendingBlockmapOf(tag: string) {
+	return join(pendingDir(), `blockmap-${tag}.blockmap`);
+}
+
+/**
+ * 把刚校验通过的安装包（或即将/已经安装上的安装包）留作下次差分的基准。
+ *
+ * 用硬链接而不是复制：同一个卷上零成本，也不额外占 325MB。
+ * 硬链接失败（userData 与 temp 不在同一卷、文件系统不支持）再退回复制。
+ * blockmap 只有 300KB 左右，直接复制。
+ *
+ * 文件名带版本号（base-<tag>.exe），并按数量保留最近几份：
+ * 不再每次更新都把历史基准清空 —— 用户回退到旧版本时仍能命中对应基准。
+ *
+ * 默认 blockmap 缺了就不留（留一个没法差分的旧包只是白占空间）；
+ * 但「安装完成后补种」这条路允许 keepWithoutBlockmap：手动安装 / 首次安装的用户
+ * 本地只有安装包本体、没有 blockmap，先把本体留下，等能用时再用。
+ */
+function keepAsDiffBase(exePath: string, tag: string, blockmapPath?: string, keepWithoutBlockmap = false) {
+	const hasMap = !!blockmapPath && existsSync(blockmapPath);
+	if (!hasMap && !keepWithoutBlockmap) {
+		logger.info('没有可用的 blockmap，本次不保留差分基准（下次更新走全量）');
+		return;
+	}
+	const dir = diffBaseDir();
+	const target = join(dir, `base-${tag}.exe`);
+	const targetMap = target + '.blockmap';
+	try {
+		mkdirSync(dir, { recursive: true });
+		const sameExe = existsSync(target) && statSync(target).size === statSync(exePath).size;
+		const sameMap = hasMap
+			? existsSync(targetMap) && statSync(targetMap).size === statSync(blockmapPath!).size
+			: true;
+		if (!(sameExe && sameMap)) {
+			// 必须先删旧目标：linkSync 遇到已存在的文件直接 EEXIST，不会覆盖
+			try {
+				rmSync(target, { force: true });
+				rmSync(targetMap, { force: true });
+			} catch {}
+			try {
+				// 硬链接：同卷零拷贝；pending 里的文件被删掉后链接依然有效
+				fsMod.linkSync(exePath, target);
+			} catch {
+				fsMod.copyFileSync(exePath, target);
+			}
+			if (hasMap) fsMod.copyFileSync(blockmapPath!, targetMap);
+			logger.info(
+				hasMap
+					? '已保留差分基准：' + target
+					: '已保留安装包本体（缺少 blockmap，暂不能用于差分）：' + target
+			);
+		}
+		pruneDiffBases(target);
+	} catch (e) {
+		logger.warn('保留差分基准失败（下次更新会走全量）', e);
 	}
 }
 
 /**
- * 把刚校验通过的安装包留作下次差分的基准。
+ * 只淘汰超出保留数量的旧基准（连同配套 blockmap），不整目录清空。
  *
- * 用硬链接而不是复制：同一个卷上零成本，也不额外占 325MB。
- * 硬链接失败（跨卷、文件系统不支持）再退回复制。
- * blockmap 只有 300KB 左右，直接复制。
- * 只保留当前这一份，避免临时目录越滚越大。
- *
- * blockmap 缺了就不留基准：留一个没法差分的旧包只是白占空间
- * （下次照样要下载新 blockmap，命中率还是 100% 全量）。
+ * 配额只算「成套的」（exe + blockmap）：没 blockmap 的孤儿包不能差分，
+ * 不该占掉一份名额把它挤出去；但**当前版本**那份无论有没有 blockmap 都保留 ——
+ * 那是用户机器上唯一对应当前程序的安装包，手动/首次安装只能留下这一份。
  */
-function keepAsDiffBase(exePath: string, tag: string, blockmapPath?: string) {
-	if (!blockmapPath || !existsSync(blockmapPath)) {
-		logger.info('没有可用的 blockmap，本次不保留差分基准（下次更新走全量）');
+function pruneDiffBases(keepExe?: string) {
+	const dir = diffBaseDir();
+	const files: { name: string; version: string; mtime: number; usable: boolean }[] = [];
+	const junk: string[] = [];
+	try {
+		for (const name of readdirSync(dir)) {
+			const m = /^base-(.+)\.exe$/i.exec(name);
+			if (!m) {
+				// base-*.exe.blockmap 跟 exe 成对处理；其余都是没跑完的残留
+				// （例如安装器复制了但重命名失败，会留下一个别的名字的安装包）
+				if (!/^base-.+\.exe\.blockmap$/i.test(name)) junk.push(name);
+				continue;
+			}
+			let mtime = 0;
+			let usable = false;
+			try {
+				const exe = join(dir, name);
+				mtime = statSync(exe).mtimeMs;
+				usable = existsSync(exe + '.blockmap');
+			} catch {}
+			files.push({ name, version: m[1], mtime, usable });
+		}
+	} catch {
 		return;
 	}
-	const target = join(diffBaseDir(), `base-${tag}.exe`);
-	const targetMap = target + '.blockmap';
-	try {
-		mkdirSync(diffBaseDir(), { recursive: true });
-		const sameExe = existsSync(target) && statSync(target).size === statSync(exePath).size;
-		const sameMap = existsSync(targetMap) && statSync(targetMap).size === statSync(blockmapPath).size;
-		if (sameExe && sameMap) return;
-		for (const f of readdirSync(diffBaseDir())) {
-			try {
-				rmSync(join(diffBaseDir(), f), { force: true });
-			} catch {}
-		}
+	files.sort((a, b) => b.mtime - a.mtime);
+
+	const current = app.getVersion();
+	const keep = new Set<string>();
+	if (keepExe) keep.add(keepExe);
+	/*
+	 * 当前安装版本那份永久锁定。
+	 *
+	 * 它是唯一能精确匹配的基准；「一路点更新但都不安装」会不断写入新的基准，
+	 * 若单纯按 mtime 淘汰，旧的那份几次之后就被挤掉（它恰好是最旧的），
+	 * 之后每次更新只能全量下载。这里先把它保住，剩余名额再给最新的。
+	 */
+	for (const f of files) {
+		if (sameVersion(f.version, current)) keep.add(join(dir, f.name));
+	}
+	let usableKept = files.filter((f) => f.usable && keep.has(join(dir, f.name))).length;
+	for (const f of files) {
+		if (!f.usable) continue;
+		const exe = join(dir, f.name);
+		if (keep.has(exe)) continue;
+		if (usableKept >= DIFF_BASE_KEEP) break;
+		keep.add(exe);
+		usableKept++;
+	}
+	for (const f of files) {
+		const exe = join(dir, f.name);
+		if (keep.has(exe)) continue;
 		try {
-			// 硬链接：同卷零拷贝；pending 里的文件被删掉后链接依然有效
-			fsMod.linkSync(exePath, target);
-		} catch {
-			fsMod.copyFileSync(exePath, target);
+			rmSync(exe, { force: true });
+			rmSync(exe + '.blockmap', { force: true });
+			logger.info('已淘汰旧差分基准：' + f.name);
+		} catch (e) {
+			logger.warn('清理旧差分基准失败：' + f.name, e);
 		}
-		fsMod.copyFileSync(blockmapPath, targetMap);
-		logger.info('已保留差分基准：' + target);
-	} catch (e) {
-		logger.warn('保留差分基准失败（下次更新会走全量）', e);
+	}
+	for (const name of junk) {
+		try {
+			rmSync(join(dir, name), { force: true });
+			logger.info('已清理基准目录里的无效文件：' + name);
+		} catch (e) {
+			logger.warn('清理基准目录无效文件失败：' + name, e);
+		}
 	}
 }
 
@@ -482,8 +641,15 @@ export async function restorePendingInstaller(): Promise<boolean> {
 			newer = false;
 		}
 		if (!newer) {
-			// 版本已经不低了：说明上次装成功了，安装包可以清掉
-			logger.info(`待安装版本 ${meta.tag} 不高于当前 ${current}，已安装，清理残留`);
+			/*
+			 * 版本已经不低了：说明上次装成功了。
+			 *
+			 * 清 pending 之前先把安装包本体留到 update-base —— 装完 pending 会被整删，
+			 * 而这份正是「当前版本」的安装包，下次差分全靠它。走的是硬链接，
+			 * 正常不额外占空间；只有跨卷才会真复制一份。
+			 */
+			logger.info(`待安装版本 ${meta.tag} 不高于当前 ${current}，已安装，转存安装包后清理残留`);
+			keepAsDiffBase(meta.exePath, meta.tag, pendingBlockmapOf(meta.tag), true);
 			clearPendingInstaller();
 			return false;
 		}
@@ -952,6 +1118,15 @@ export async function installUpdate(): Promise<{ ok: boolean }> {
 	);
 
 	const logPath = progressLogPath(pendingDir());
+
+	/*
+	 * 安装前先把本体留到 update-base。
+	 *
+	 * 安装向导接管后本进程就退出了，装完 pending 目录会被清理；这里先落一份（硬链接，
+	 * 同卷零成本），装成功后当前版本正好与它匹配，下次更新直接差分。
+	 * 就算安装被用户取消，留下的也只是多一份候选基准，不影响什么。
+	 */
+	keepAsDiffBase(pending.exePath, pending.tag, pendingBlockmapOf(pending.tag), true);
 
 	if (process.platform === 'win32') {
 		/*
