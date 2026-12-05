@@ -3856,9 +3856,54 @@ export async function study(
 			}
 			const msg = `本节 ${countPendingUnhandled()} 个任务点等了 ${Math.round(
 				pendingWaitLimit / 1000
-			)} 秒仍未出现，判定本节结束`;
+			)} 秒仍未出现`;
 			$console.warn('[自动刷课] ' + msg);
 			traceRedo(msg);
+
+			/**
+			 * 任务点一直不出现 → 先刷新本页重试，别急着点「下一节」
+			 *
+			 * 实测有些节的视频 iframe 是个空壳：`<video>` 在，但 `duration=0`、
+			 * `readyState=0`，页面上只剩一行「完成条件…」，等多久都不会变。
+			 * 这时点平台「下一节」＝把这个任务点连同**后面的章节测验**一起甩掉
+			 * （每节都可能有测验任务点），最后就是「明明还有一堆任务点没刷完」。
+			 *
+			 * 每节最多刷 2 次，计数放在 sessionStorage 里（刷新后脚本重跑，内存变量会丢），
+			 * 换了章节自动归零；两次都救不回来才放行，行为与旧版一致。
+			 */
+			const shellReloadKey = 'hh-cx-shell-reload';
+			const chapterIdNow = $el<HTMLInputElement>('#curChapterId', top?.document)?.value || '';
+			let savedChapter = '';
+			let reloadRounds = 0;
+			try {
+				const raw = sessionStorage.getItem(shellReloadKey) || '';
+				const parts = raw.split('|');
+				savedChapter = parts[0] || '';
+				reloadRounds = Number(parts[1] || 0) || 0;
+			} catch {
+				reloadRounds = 2;
+			}
+			if (savedChapter !== chapterIdNow) reloadRounds = 0;
+
+			if (reloadRounds < 2) {
+				try {
+					sessionStorage.setItem(shellReloadKey, `${chapterIdNow}|${reloadRounds + 1}`);
+				} catch {
+					/* 存不进去就不刷新，避免无限重载 */
+					reloadRounds = 2;
+				}
+				if (reloadRounds < 2) {
+					const reloadMsg = `刷新本页重试任务点加载（第 ${reloadRounds + 1}/2 次）`;
+					$console.warn('[自动刷课] ' + reloadMsg);
+					traceRedo(reloadMsg);
+					location.reload();
+					return;
+				}
+			}
+
+			const giveUpMsg = `本节任务点刷新两次仍未出现，判定本节结束`;
+			$console.warn('[自动刷课] ' + giveUpMsg);
+			traceRedo(giveUpMsg);
 		}
 		// 每次 search 一次，就减少一次文件数量
 		// 如果不加这个判断，三个任务中，中间的任务不是任务点，则会导致下面的任务全部不执行。
@@ -4033,7 +4078,37 @@ export async function study(
 			traceRedo(msg);
 			$message.info({ content: msg, duration: 4 });
 			await $.sleep(900);
-			if (CXAnalyses.clickPlatformNext()) return;
+
+			/**
+			 * 点之前记住「学到哪」，点完校验一下
+			 *
+			 * 平台「下一节」有时按钮在、点了却什么都不发生（任务点还没加载完、页面被锁、
+			 * 接口静默失败）。以前 `clickPlatformNext()` 只要点下去就 `return true`，
+			 * 于是一边页面原地不动，一边每个循环重复打这句「本节任务点已完成」——
+			 * 实测能空转几个小时，最后被上层判成「脚本已停止推进」。
+			 */
+			const studyPointKey = () => {
+				const doc = top?.document;
+				if (!doc) return '';
+				const chapterId = ($el<HTMLInputElement>('#curChapterId', doc)?.value || '').trim();
+				const active = ($el<HTMLElement>('.prev_ul li.active, #prev_tab li.active', doc)?.textContent || '').replace(
+					/\s+/g,
+					''
+				);
+				return chapterId + '|' + active;
+			};
+			const beforeKey = studyPointKey();
+			if (CXAnalyses.clickPlatformNext()) {
+				const start = Date.now();
+				while (Date.now() - start < 3000) {
+					await $.sleep(300);
+					const afterKey = studyPointKey();
+					/** 页面已经跳走（读不到锚点）：交给新页面的脚本实例，别再多点一次 */
+					if (!afterKey) return;
+					if (afterKey !== beforeKey) return;
+				}
+				$console.warn('[自动刷课] 平台「下一节」点击后页面没切换，回退目录跳转');
+			}
 		}
 
 		/** ② 兜底：页面结构变了、找不到「下一节」按钮时才按目录找 */

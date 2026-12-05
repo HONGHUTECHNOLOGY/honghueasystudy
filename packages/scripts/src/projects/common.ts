@@ -356,8 +356,17 @@ export const CommonProject = Project.create({
 				}
 			},
 			onrender({ panel }) {
-				const guide = createGuide();
-				panel.body.replaceChildren(guide);
+				const render = () => panel.body.replaceChildren(createGuide());
+				render();
+				/**
+				 * 桌面端配置可能比页面渲染晚到：到了就重画，
+				 * 否则首页会一直停在「AI 答题尚未配置 / 去配置」
+				 */
+				registerPanelRefresh(
+					panel,
+					render,
+					() => `${isUsingDesktopConfig()}|${aiConfigReady()}|${enabledBankCount()}`
+				);
 			}
 		}),
 		feedback: new Script({
@@ -1324,7 +1333,22 @@ export const CommonProject = Project.create({
 				}
 			},
 			onrender({ panel }) {
-				panel.body.replaceChildren(createAiConfigCard());
+				const render = () => panel.body.replaceChildren(createAiConfigCard());
+				render();
+				/** 同上：统一配置模式下这张卡片的形态完全取决于桌面端有没有下发成功 */
+				registerPanelRefresh(panel, render, () => {
+					const cfg: any = CommonProject.scripts.aiSettings.cfg;
+					return [
+						isUsingDesktopConfig(),
+						cfg.aiEndpoint || '',
+						cfg.aiApiKey ? 'k' : '',
+						cfg.aiModel || '',
+						cfg.aiThinking,
+						cfg.aiWebSearch,
+						cfg.aiQuestionCard,
+						(cfg.referenceDocs || []).length
+					].join('|');
+				});
 			},
 			/**
 			 * 把 AI 配置写进「AI答题」wrapper
@@ -3510,6 +3534,113 @@ function isUsingDesktopConfig() {
 	if (CommonProject.scripts.settings.cfg.desktopManaged !== true) return false;
 	/** 用户在面板上主动取消勾选 → 回到本浏览器独立配置 */
 	return CommonProject.scripts.settings.cfg.useDesktopAnswerConfig !== false;
+}
+
+/** AI 三件套是否齐了（地址 / Key / 模型缺一不可） */
+function aiConfigReady() {
+	const cfg: any = CommonProject.scripts.aiSettings.cfg;
+	return !!(cfg.aiEndpoint && cfg.aiApiKey && cfg.aiModel);
+}
+
+/** 已启用的非 AI 题库数量（首页引导卡只在「连普通题库都没有」时出现） */
+function enabledBankCount() {
+	const cfg: any = CommonProject.scripts.settings.cfg;
+	return (cfg.answererWrappers || []).filter(
+		(w: any) => w && w.name !== 'AI答题' && !(cfg.disabledAnswererWrapperNames || []).includes(w.name)
+	).length;
+}
+
+/**
+ * 已经渲染过的面板 → 重画函数
+ *
+ * 见 {@link registerPanelRefresh} 的说明：桌面端配置可能晚于面板渲染才到。
+ */
+const panelConfigRefreshers = new Map<any, { render: () => void; signature: () => string; rendered: string }>();
+let panelConfigWatchBound = false;
+
+/** 内容签名变了才重画，避免桌面端推一次配置就把所有面板全部重建 */
+function refreshPanelIfStale(panel: any) {
+	const item = panelConfigRefreshers.get(panel);
+	if (!item) return;
+	if (panel && panel.isConnected === false) {
+		panelConfigRefreshers.delete(panel);
+		return;
+	}
+	let next = '';
+	try {
+		next = item.signature();
+	} catch {
+		return;
+	}
+	if (next === item.rendered) return;
+	item.rendered = next;
+	try {
+		item.render();
+	} catch (e: any) {
+		$console.warn('配置到达后重画面板失败：' + ((e && e.message) || String(e)));
+	}
+}
+
+/**
+ * 面板「未配置」状态自愈
+ *
+ * 根因是**时序**而不是没注入：桌面端启动浏览器后，CDP 要等扩展的 service worker
+ * 起来（或页面本身要先加载完）才能把配置写进 storage，而恢复的标签页（例如上次
+ * 的超星课程页）往往已经先渲染出面板了。面板在那一瞬间读到的是空配置，就一直停在
+ * 「AI 答题尚未配置 / 去配置」，刷新页面才好 —— 这就是用户反馈的偶发不同步。
+ *
+ * 两条兜底：
+ *  ① storage 之后的变更会被 gm-polyfill 镜像进页面并触发 `onConfigChange(remote=true)`，
+ *     远端配置一到就按签名比对重画；
+ *  ② 首次全量快照有时会晚于渲染到达、且不产生变更事件，所以再补两次延时复查。
+ *
+ * 只处理 `remote` 变更：本地面板自己改配置时已经即时刷新过，重画反而会打断正在输入的表单。
+ */
+function registerPanelRefresh(panel: any, render: () => void, signature: () => string) {
+	if (!panel || !panel.body || typeof panel.body.replaceChildren !== 'function') return;
+	panelConfigRefreshers.set(panel, { render, signature, rendered: signature() });
+	if (!panelConfigWatchBound) {
+		panelConfigWatchBound = true;
+		const onChange = (curr: any, pre: any, remote?: boolean) => {
+			if (!remote) return;
+			Array.from(panelConfigRefreshers.keys()).forEach((p) => refreshPanelIfStale(p));
+		};
+		['aiApiKey', 'aiEndpoint', 'aiModel'].forEach((key) =>
+			(CommonProject.scripts.aiSettings as any).onConfigChange(key, onChange)
+		);
+		['answererWrappers', 'disabledAnswererWrapperNames', 'desktopManaged'].forEach((key) =>
+			(CommonProject.scripts.settings as any).onConfigChange(key, onChange)
+		);
+	}
+	/**
+	 * 首屏兜底：配置镜像还没就绪时每 300ms 复查一次（最多约 12 秒），
+	 * 就绪后按签名重画一次；已就绪则这次调用会因为签名一致而空转。
+	 */
+	let tries = 40;
+	const waitConfigReady = () => {
+		if (!panel.isConnected) return;
+		if (!isLocalConfigLoaded() && tries-- > 0) {
+			setTimeout(waitConfigReady, 300);
+			return;
+		}
+		refreshPanelIfStale(panel);
+	};
+	setTimeout(waitConfigReady, 300);
+}
+
+/**
+ * 页面里的配置镜像是否已经就绪
+ *
+ * `GM_getValue` 在首个全量快照（storageInit）返回前对所有键都返回 undefined，
+ * 这时候渲染出来的面板只能看到默认值 —— 正是「偶发显示未配置」的初始状态。
+ * `desktopManaged` 是扩展初始化时一定会写进 storage 的键，用它当就绪哨兵。
+ */
+function isLocalConfigLoaded() {
+	try {
+		return (CommonProject.scripts.settings.cfg as any).desktopManaged !== undefined;
+	} catch {
+		return true;
+	}
 }
 
 /**

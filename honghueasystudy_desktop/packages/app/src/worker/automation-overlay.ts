@@ -44,26 +44,37 @@ export function isOperatingAction(property: string): boolean {
  * 页面里创建覆盖层（字符串形式，避免主进程 tsconfig 没有 DOM 类型）
  *
  * 元素结构（全部在 closed shadow root 内）：
- *   .glow  —— 流光容器，只有两层：
- *             .halo  四条边缘带线性渐变，静态，画一次
+ *   .glow  —— 流光容器（**只在「正在操作」时动画运行**）：
+ *             .halo  视口大小的 conic 渐变，角度动画（静止时暂停）
  *             .ring  四条 3px 细条，条内渐变带做 transform 平移
- *   .blue  —— OCR / 验证码期间的纯色蓝：静态边框 + 四边渐变，零动画
+ *   .blue  —— 静止 / OCR 期间的纯色蓝：静态边框 + 四边渐变，零动画
  *   .pill  —— 底部胶囊：呼吸圆点 + 文案，带一道扫过的反光
+ *
+ * 形态门控（这是为了不和视频播放抢渲染）：
+ *   操作中（页面被 click / fill / mouse 等真实操作）→ 流光动画 live
+ *   静默 IDLE_MS（5s，期间每次操作都重新计时）后 → 自然渐变（.45s opacity）成 .blue 静态蓝
+ *   答题 / 考试（hold 来源，按任务名识别）→ 整段任务期间一直流光，不转蓝
+ *   OCR / 验证码（steady 来源）→ 强制静态蓝，期间即使有操作也不亮
  *
  * 性能底线（这两条是「刷课页面加载卡」的直接教训）：
  *   1. 不要出现「比视口还大」的图层，也不要给整屏容器加 mask / opacity /
  *      filter —— 任何一个都会让浏览器开一张全屏离屏 surface，再叠上动画就是
  *      每帧两百万像素起步的合成，正好和视频解码抢 GPU。
- *   2. 动画只允许 transform / opacity，且必须能被 .live 门控暂停。
- * 另外 OCR / 滑块场景额外降级成静态纯蓝（.calm），结束后再渐变回流光。
+ *   2. 动画只允许 transform / opacity，且必须能被 .live 门控暂停；
+ *      静止时必须真的停（回归静态蓝），不能只是「看起来没动」。
  */
-export function buildOverlayScript(message: string, calm = false): string {
+export function buildOverlayScript(message: string, calm = false, hold = false): string {
 	return `(() => {
 	try {
 		var KEY = Symbol.for('hh.glow.ctl');
 		var MSG = ${JSON.stringify(message)};
-		/* 平静态：OCR / 验证码期间显示纯色蓝色，停掉大图层动画，避免和验证码抢渲染 */
+		/*
+		 * 初始是否强制静态蓝（OCR / 验证码期间）。
+		 * 非强制时也先按静止态显示蓝，等下游 kick()（真实操作）才点亮流光。
+		 */
 		var CALM = ${JSON.stringify(!!calm)};
+		/* 初始是否「一直流光」：答题 / 考试这类连续操作的任务，不能静默转蓝 */
+		var HOLD = ${JSON.stringify(!!hold)};
 		var prev = window[KEY];
 		if (prev && prev.host && prev.host.isConnected) {
 			/* 正在淡出的旧覆盖层：取消移除并淡回来，避免出现「两个胶囊叠加」 */
@@ -73,6 +84,7 @@ export function buildOverlayScript(message: string, calm = false): string {
 			prev.host.style.opacity = '1';
 			/* 直接原地切换状态：走 CSS 过渡，视觉上是自然渐变 */
 			if (prev.applyCalm) prev.applyCalm(CALM);
+			if (prev.hold) prev.hold(HOLD);
 			return 'updated';
 		}
 		var host = document.createElement('div');
@@ -130,6 +142,10 @@ export function buildOverlayScript(message: string, calm = false): string {
 			 *
 			 * 色彩频率和旧版同源：conic 一圈 6 个色相，视口每条边只截到一小段角度，
 			 * 所以过渡是平缓的大片渐变，不会碎成一条条。
+			 *
+			 * 逐帧成本仍然是「整屏重绘」，所以动画**只在操作窗口内运行**：
+			 * 静默 2.2 秒后 .glow 淡出、.blue 静态蓝淡入，动画直接暂停。
+			 * 播放视频时页面基本没操作，等于全程静态，不再和视频解码抢 GPU。
 			 */
 			@property --hh-angle {
 				syntax: '<angle>';
@@ -247,14 +263,20 @@ export function buildOverlayScript(message: string, calm = false): string {
 				position: absolute; inset: 0; pointer-events: none; opacity: 0;
 				transition: opacity .45s ease;
 				box-shadow: inset 0 0 0 2px #3b82f6;
-				/* 边缘带按 background-size 限制，别让四层渐变铺满整屏（那等于白画中间） */
+				/*
+				 * 边缘带按 background-size 限制，别让四层渐变铺满整屏（那等于白画中间）。
+				 * 宽度按「一眼能看出来」定：原来 64/56px 太窄，静止态几乎看不出有边框。
+				 * 透明度是「从边缘往中间淡出」的起点，调高才明显；这里给到 .46/.38，
+				 * 肉眼能明确看到蓝色边框与内晕，又不会糊住页面内容。
+				 * 这是静态绘制，只画一次，放宽加浓都不影响逐帧性能。
+				 */
 				background-image:
-					linear-gradient(to right, rgba(59,130,246,.26), rgba(59,130,246,0)),
-					linear-gradient(to left, rgba(59,130,246,.26), rgba(59,130,246,0)),
-					linear-gradient(to bottom, rgba(59,130,246,.20), rgba(59,130,246,0)),
-					linear-gradient(to top, rgba(59,130,246,.20), rgba(59,130,246,0));
+					linear-gradient(to right, rgba(59,130,246,.46), rgba(59,130,246,0)),
+					linear-gradient(to left, rgba(59,130,246,.46), rgba(59,130,246,0)),
+					linear-gradient(to bottom, rgba(59,130,246,.38), rgba(59,130,246,0)),
+					linear-gradient(to top, rgba(59,130,246,.38), rgba(59,130,246,0));
 				background-repeat: no-repeat;
-				background-size: 64px 100%, 64px 100%, 100% 56px, 100% 56px;
+				background-size: 200px 100%, 200px 100%, 100% 180px, 100% 180px;
 				background-position: left top, right top, left top, left bottom;
 			}
 			.pill {
@@ -338,19 +360,86 @@ export function buildOverlayScript(message: string, calm = false): string {
 		root.appendChild(frag);
 		var ctl = { host: host, text: text, timer: 0, glow: glow, blue: blue };
 		/**
-		 * 切换「流光 / 纯色蓝」。
+		 * 形态：操作中 = 流光，静止 = 静态蓝。
 		 *
-		 * 只用内联样式改 opacity：两边都带 .45s 过渡，所以是自然渐变，
+		 * 用户要的是「只有真的在操作页面时才跑流光，其余时间自然渐变成 OCR 那种
+		 * 静态蓝」—— 视频播放卡顿就是因为静止时这两块全屏图层还在每帧重绘。
+		 *
+		 *   operating  主进程每次真实操作（click / fill / mouse …）经 kick() 点亮；
+		 *              静默 IDLE_MS 后自动落回静态蓝，期间再操作会重新计时。
+		 *   holding    答题 / 考试这类连续操作任务：整段任务期间**一直流光**，
+		 *              不因两次作答之间的等待转蓝（否则每题都会蓝→亮闪一下）。
+		 *   suppress   OCR / 验证码来源的强制蓝，期间即使有操作也不亮。
+		 *   armed      挂载后先等一个空闲帧才允许点亮，别和页面首屏抢 GPU。
+		 */
+		var IDLE_MS = 5000;
+		ctl.operating = !CALM;
+		ctl.holding = !!HOLD;
+		ctl.suppress = !!CALM;
+		ctl.armed = false;
+		ctl.busy = 0;
+
+		/**
+		 * 按当前状态刷新一次形态。
+		 *
+		 * 只用内联 opacity 切换：两边都带 .45s 过渡，所以是自然渐变，
 		 * 既不是硬切，也不会重建 DOM。颜色与布局全在影子树里，页面脚本看不到。
 		 */
-		ctl.applyCalm = function (on) {
+		ctl.syncMode = function () {
 			try {
-				glow.classList.toggle('calm', !!on);
-				glow.style.opacity = on ? '0' : '';
-				blue.style.opacity = on ? '1' : '0';
+				var wantGlow = ctl.armed && (ctl.operating || ctl.holding) && !ctl.suppress;
+				/* live = 动画运行；calm = 静态蓝。两者互斥，避免同时命中 */
+				glow.classList.toggle('calm', !wantGlow);
+				glow.classList.toggle('live', wantGlow);
+				glow.style.opacity = wantGlow ? '' : '0';
+				blue.style.opacity = wantGlow ? '0' : '1';
 			} catch (e) {}
 		};
-		ctl.applyCalm(CALM);
+
+		/** 答题 / 考试任务开始或结束：hold 期间一直流光，结束后回到按操作计时的形态 */
+		ctl.hold = function (on) {
+			try {
+				ctl.holding = !!on;
+				if (ctl.holding) ctl.kick();
+				else ctl.syncMode();
+			} catch (e) {}
+		};
+
+		/** 静默到期：停下动画，渐变成静态蓝 */
+		ctl.toIdle = function () {
+			try {
+				ctl.busy = 0;
+				ctl.operating = false;
+				ctl.syncMode();
+			} catch (e) {}
+		};
+
+		/** 主进程每次真实操作调用：点亮流光，并重置「转静态蓝」的倒计时 */
+		ctl.kick = function () {
+			try {
+				if (ctl.suppress) return;
+				ctl.operating = true;
+				if (ctl.busy) clearTimeout(ctl.busy);
+				ctl.busy = setTimeout(ctl.toIdle, IDLE_MS);
+				ctl.syncMode();
+			} catch (e) {}
+		};
+
+		/** OCR / 验证码：强制静态蓝，结束后回到「当前是否在操作」 */
+		ctl.applyCalm = function (on) {
+			try {
+				ctl.suppress = !!on;
+				if (on) {
+					if (ctl.busy) clearTimeout(ctl.busy);
+					ctl.busy = 0;
+					ctl.operating = false;
+				}
+				ctl.syncMode();
+			} catch (e) {}
+		};
+
+		/* 挂载前先按「静止」算一次：CSS 过渡还没启用，不会闪一下全屏流光 */
+		ctl.syncMode();
 		/**
 		 * 延后到空闲帧再插入 DOM。
 		 *
@@ -369,20 +458,24 @@ export function buildOverlayScript(message: string, calm = false): string {
 				void host.offsetWidth;
 				host.style.opacity = '1';
 				/**
-				 * 流光动画延迟启动：挂在 DOM 上不等于要马上转。
+				 * 流光延迟点亮：挂在 DOM 上不等于要马上转。
 				 *
 				 * 页面刚 load 完的几百毫秒里，滚动/图片解码/字体替换都还在跑，
 				 * 这时候再开两块全屏图层的旋转，用户的感受就是「这一下卡了」。
-				 * 等一个空闲帧再点亮 live；timeout 兜底，页面一直忙也不会永远不转。
+				 * 等一个空闲帧再 arm；timeout 兜底，页面一直忙也不会永远不亮。
+				 *
+				 * arm 之后按一次操作处理：点亮流光并开始「静默即转蓝」的倒计时。
+				 * OCR 的强制蓝（suppress）会拦下这次点亮，保持静态蓝。
 				 */
-				var live = function () {
+				var arm = function () {
 					try {
 						if (window[KEY] !== ctl || !host.isConnected) return;
-						glow.classList.add('live');
+						ctl.armed = true;
+						ctl.kick();
 					} catch (e) {}
 				};
-				if (typeof requestIdleCallback === 'function') requestIdleCallback(live, { timeout: 1200 });
-				else setTimeout(live, 700);
+				if (typeof requestIdleCallback === 'function') requestIdleCallback(arm, { timeout: 1200 });
+				else setTimeout(arm, 700);
 			} catch (e) {}
 		};
 		if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1500 });
@@ -407,6 +500,8 @@ function unmountScript(): string {
 		}
 		/* 淡出：先降到 0，动画结束再摘掉节点；期间如果又重新点亮，上面会取消这个计时 */
 		if (ctl.timer) clearTimeout(ctl.timer);
+		/* 「转静态蓝」的倒计时也要停：节点都要摘了，别再为它切形态 */
+		if (ctl.busy) clearTimeout(ctl.busy);
 		ctl.host.style.opacity = '0';
 		ctl.timer = setTimeout(function () {
 			try {
@@ -420,6 +515,33 @@ function unmountScript(): string {
 	}
 })();`;
 }
+
+/**
+ * 页面内「有操作」信号（短脚本，不重发整段注入）
+ *
+ * 只做一件事：把流光点亮，并把「转静态蓝」的倒计时重置。
+ * `pulse` 会被 mouse.move 打到每秒几十次，重发 3KB 的完整注入太贵，
+ * 这里只有几十字节；主进程侧还有 350ms 的节流。
+ */
+const KICK_SCRIPT = `(() => { try { var c = window[Symbol.for('hh.glow.ctl')]; if (c && c.kick) c.kick(); } catch (e) {} })();`;
+
+/**
+ * 「一直流光」开关（答题 / 考试任务用）
+ *
+ * 答题是一问一答：两题之间可能停十几秒。按普通操作脉冲处理的话，
+ * 每停 5 秒就转蓝、下一题又亮回来，视觉上来回切、很难看。
+ * 这类任务期间直接按住流光，任务结束再交还给「按操作计时」。
+ */
+const holdScript = (on: boolean) =>
+	`(() => { try { var c = window[Symbol.for('hh.glow.ctl')]; if (c && c.hold) c.hold(${on ? 'true' : 'false'}); } catch (e) {} })();`;
+
+/**
+ * 哪些任务是「连续答题」：任务名命中就一直流光。
+ *
+ * 扩展用 `script.fullName()`（项目名-脚本名）上报状态，作业 / 考试脚本的名字里
+ * 都带这些词；刷课任务是「课程学习」，不会命中，等待视频时仍然转静态蓝。
+ */
+const HOLD_LABEL_RX = /作业|考试|答题|测验|测试|考核|试卷|答题卡|习题|quiz|exam/i;
 
 export interface AutomationOverlay {
 	/**
@@ -436,6 +558,7 @@ export interface AutomationOverlay {
 	 * 设置一个独立任务来源的常显状态。
 	 * 扩展每次心跳都会续租；页面异常关闭后来源会在 60 秒后自动回收。
 	 * `steady` 为真时该来源显示期间切「纯色蓝」并暂停流光（OCR / 验证码专用）。
+	 * 任务名命中答题 / 考试关键词时，该来源期间**一直流光**（不随静默转蓝）。
 	 */
 	setSourceActive: (source: string, message: string, active: boolean, options?: { steady?: boolean }) => void;
 	/** 停止监听（浏览器关闭时调用） */
@@ -499,6 +622,15 @@ export function attachAutomationOverlay(
 	 */
 	const steadySources = new Set<string>();
 	let calm = false;
+	/**
+	 * 「一直流光」的来源（作业 / 考试这类连续答题任务）。
+	 *
+	 * 与 steadySources 相反：那边要求静态蓝，这边要求动画不停。
+	 * 两者同时存在时静态蓝优先（OCR 抢渲染优先于好看）。
+	 */
+	const holdSources = new Set<string>();
+	/** 上一次同步给页面的 hold 状态，只有变化时才发脚本 */
+	let holding = false;
 	/** 非 sticky 的动作脉冲状态，和常显任务分开，脉冲结束不能误关掉长任务。 */
 	let transient = false;
 	let transientMessage = '';
@@ -534,7 +666,7 @@ export function attachAutomationOverlay(
 		nextAttemptAt.set(page, now + APPLY_COOLDOWN_MS);
 		mounted.add(page);
 		page
-			.evaluate(buildOverlayScript(message, calm))
+			.evaluate(buildOverlayScript(message, calm, holding))
 			.then((result) => {
 				/**
 				 * 注入脚本自己 catch 掉的失败会以 `error:...` **正常返回**，
@@ -559,6 +691,39 @@ export function attachAutomationOverlay(
 		page.evaluate(unmountScript()).catch(() => {});
 	};
 
+	/** 同一个页面 350ms 内最多踢一次：mouse.move 会把 pulse 打到每秒几十次 */
+	const KICK_MIN_INTERVAL = 350;
+	const lastKickAt = new WeakMap<Page, number>();
+	/**
+	 * 给已挂载页面发一次「有操作」信号。
+	 *
+	 * 覆盖层内部据此点亮流光，静默 5 秒后自己渐变回静态蓝 ——
+	 * 静止时不跑动画，才不会和视频播放抢渲染。
+	 * 未挂载就跳过：首次挂载由注入脚本自己在空闲帧后 kick。
+	 */
+	const kick = (page: Page) => {
+		if (!isUsablePage(page) || !mounted.has(page)) return;
+		const now = Date.now();
+		if (now - (lastKickAt.get(page) || 0) < KICK_MIN_INTERVAL) return;
+		lastKickAt.set(page, now);
+		page.evaluate(KICK_SCRIPT).catch(() => {});
+	};
+	const kickAll = () => {
+		if (!active || disposed) return;
+		browser.pages().forEach(kick);
+	};
+
+	/**
+	 * 把「一直流光」状态推给已挂载页面。
+	 *
+	 * 未挂载的页面跳过：首次注入会把当前 `holding` 一起带进去，
+	 * 所以只要状态变量是对的，晚一步挂载的页面也会自动对上。
+	 */
+	const applyHold = (page: Page) => {
+		if (!isUsablePage(page) || !mounted.has(page)) return;
+		page.evaluate(holdScript(holding)).catch(() => {});
+	};
+
 	const clearSourceExpiry = (source: string) => {
 		const expiry = sourceExpiryTimers.get(source);
 		if (expiry) clearTimeout(expiry);
@@ -576,6 +741,16 @@ export function attachAutomationOverlay(
 		message = sourceMessages[sourceMessages.length - 1] || (transient && transientMessage) || message;
 		/** 只要有来源要求「纯色蓝」，整块覆盖层就进入平静态（多个来源同时存在时也保持一致） */
 		calm = steadySources.size > 0;
+
+		/**
+		 * 「一直流光」开关只在变化时下发：答题任务开始/结束时各一次，
+		 * 心跳续租不会重复打扰页面。
+		 */
+		const nextHolding = holdSources.size > 0;
+		if (nextHolding !== holding) {
+			holding = nextHolding;
+			browser.pages().forEach(applyHold);
+		}
 
 		if (!active) {
 			if (wasActive) browser.pages().forEach(clear);
@@ -626,27 +801,35 @@ export function attachAutomationOverlay(
 				timer = undefined;
 			}
 			sync();
+			/* 有动作才有流光：任务开始/文案更新就是一次动作，点亮后静默会自动转蓝 */
+			kickAll();
 			return;
 		}
 
 		/** 已有长任务时，动作脉冲不改变它的文案，也不另开隐藏计时。 */
 		if (stickySources.size > 0) {
 			sync();
+			kickAll();
 			return;
 		}
 		transient = true;
 		if (msg) transientMessage = msg;
 		sync();
 		scheduleIdle();
+		kickAll();
 	};
 
 	const setSourceActive = (source: string, msg: string, sourceActive: boolean, options?: { steady?: boolean }) => {
 		if (disposed || !source) return;
 		clearSourceExpiry(source);
 		if (sourceActive) {
-			stickySources.set(source, msg || '正在自动操作中 · 扩展脚本');
+			const label = msg || '正在自动操作中 · 扩展脚本';
+			stickySources.set(source, label);
 			if (options && options.steady) steadySources.add(source);
 			else steadySources.delete(source);
+			/** 作业 / 考试这类连续答题任务：整段任务期间按住流光，不随静默转蓝 */
+			if (HOLD_LABEL_RX.test(label)) holdSources.add(source);
+			else holdSources.delete(source);
 			/** 心跳正常时每 20 秒续租；页面崩溃/直接关标签后最迟 60 秒回收。 */
 			sourceExpiryTimers.set(
 				source,
@@ -654,6 +837,7 @@ export function attachAutomationOverlay(
 					sourceExpiryTimers.delete(source);
 					stickySources.delete(source);
 					steadySources.delete(source);
+					holdSources.delete(source);
 					sync();
 				}, 60_000)
 			);
@@ -661,8 +845,9 @@ export function attachAutomationOverlay(
 			/** 收到结束就立刻熄灭，不再强撑（此前有 2.5 秒最小展示时长，任务一结束还要亮着） */
 			const hadSource = stickySources.delete(source);
 			const hadSteady = steadySources.delete(source);
+			const hadHold = holdSources.delete(source);
 			/** 来源已经回收、也没要求过平静态：没必要再跑一遍同步 */
-			if (!hadSource && !hadSteady) return;
+			if (!hadSource && !hadSteady && !hadHold) return;
 		}
 		sync();
 	};
@@ -698,6 +883,8 @@ export function attachAutomationOverlay(
 			disposed = true;
 			stickySources.clear();
 			steadySources.clear();
+			holdSources.clear();
+			holding = false;
 			calm = false;
 			transient = false;
 			for (const source of Array.from(sourceExpiryTimers.keys())) clearSourceExpiry(source);

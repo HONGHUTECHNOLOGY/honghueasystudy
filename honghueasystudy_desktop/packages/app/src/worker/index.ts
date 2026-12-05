@@ -779,7 +779,31 @@ export class ScriptWorker {
 					const notifyPageChange = () => send('page-changed', this.uid);
 					/** 新开的页和启动时就存在的页都要挂同一套监听，抽成函数避免只挂一半 */
 					const watchPage = (page: Page) => {
-						page.on('framenavigated', notifyPageChange);
+						/**
+						 * 页面跳转必须留痕（只记主框架、且 URL 真的变了）
+						 *
+						 * 「学习页自己没了」有两种：被 `page.close()` 关掉（有 `close` 日志）
+						 * 和被导航走（以前一条日志都没有）。后者会让 `studyState` 从此读不到
+						 * 章节目录，被上层判成「没有可刷内容」直接跳过 —— 但页面上明明还有任务点没刷完。
+						 */
+						let lastNavUrl = page.url();
+						page.on('framenavigated', (frame) => {
+							try {
+								if (frame === page.mainFrame()) {
+									const next = page.url();
+									if (next !== lastNavUrl) {
+										console.log(
+											`[自动化] 页面跳转：${(lastNavUrl || '(空)').slice(0, 90)} → ${(next || '(空)').slice(
+												0,
+												90
+											)}`
+										);
+										lastNavUrl = next;
+									}
+								}
+							} catch {}
+							notifyPageChange();
+						});
 						/**
 						 * 标签被关掉必须留痕
 						 *
@@ -792,7 +816,23 @@ export class ScriptWorker {
 								const url = page.url() || '(空)';
 								const tag =
 									page === this.coursePage ? '课程页' : page === this.automationPage ? '自动化落地页' : '普通页';
-								console.log(`[自动化] 标签已关闭（${tag}）：${url}`);
+								const left = this.browser ? this.browser.pages().filter((item) => !item.isClosed()).length : -1;
+								console.log(`[自动化] 标签已关闭（${tag}）：${url}（剩余 ${left} 张）`);
+							} catch {}
+							notifyPageChange();
+						});
+						/**
+						 * 渲染进程崩溃同样会让标签「自己没了」
+						 *
+						 * 超星学习页里塞着视频 iframe + 播放器，跑一整夜崩溃并不罕见；
+						 * 崩溃不会走 `close` 的常规路径（和人为关闭表现一样），
+						 * 以前连一行日志都没有，只能猜。崩溃时顺手记一下它是谁。
+						 */
+						page.on('crash', () => {
+							try {
+								const tag =
+									page === this.coursePage ? '课程页' : page === this.automationPage ? '自动化落地页' : '普通页';
+								console.log(`[自动化] 标签崩溃（渲染进程挂掉）(${tag})：${page.url() || '(空)'}`);
 							} catch {}
 							notifyPageChange();
 						});
@@ -801,6 +841,8 @@ export class ScriptWorker {
 						notifyPageChange();
 					};
 					this.browser?.on('page', watchPage);
+					/** 整个浏览器上下文被关掉：这条不记，日志上就只剩「后面什么都没有了」 */
+					this.browser?.on('close', () => console.log('[自动化] 浏览器上下文已关闭（整个浏览器没了）'));
 					/**
 					 * 启动时就存在的页面不会再触发 page 事件，必须补挂
 					 *
@@ -1563,13 +1605,25 @@ export class ScriptWorker {
 
 		const pages = this.browser.pages().filter((item) => !item.isClosed());
 		const platformPages = pages.filter((item) => !!detectCoursePlatform(item.url()));
-		const page =
-			platformPages.find((item) => /\/mycourse\/studentstudy/i.test(item.url())) ||
-			(this.automationPage && !this.automationPage.isClosed() ? this.automationPage : undefined) ||
-			platformPages[0];
+		/** 真·学习页：老版 `/mycourse/studentstudy` 与新版 `/knowledge/cards`、`/knowledge/studentstudy` */
+		const isStudyUrl = (url: string) => /\/mycourse\/studentstudy|\/knowledge\/(cards|studentstudy)/i.test(url);
+		/**
+		 * 选页顺序：学习页 → 自动化落地页 → 任意平台页
+		 *
+		 * 以前只认 `/mycourse/studentstudy`。超星新版学习页是 `/knowledge/cards/...`，
+		 * 命中不了就退到 `automationPage`（课程列表/个人空间）—— 那儿一条章节目录都没有，
+		 * 于是「明明还有任务点没刷完」的课被读成 total=0，最后判成「没有可刷内容」跳过。
+		 */
+		const ordered = [
+			...platformPages.filter((item) => isStudyUrl(item.url())),
+			...(this.automationPage && !this.automationPage.isClosed() ? [this.automationPage] : []),
+			...platformPages
+		].filter((item, index, arr) => arr.indexOf(item) === index);
+		const page = ordered[0];
 		if (!page) return empty;
 
-		const frames = [page, ...pageFrames(page)].slice(0, 12);
+		/** 目录、播放、脚本文案可能落在不同标签/不同帧里：候选页的帧一起看 */
+		const frames = ordered.flatMap((item) => [item, ...pageFrames(item)]).slice(0, 16);
 
 		/** 1) 章节目录：哪个 frame 有就读哪个（学习页顶层通常就带着） */
 		let chapters = { total: 0, done: -1, remaining: -1 };
@@ -1767,6 +1821,7 @@ export class ScriptWorker {
 				}
 				break;
 			}
+			console.log(`[自动化] 主动关闭课程标签：${url.slice(0, 110)}`);
 			await page.close().catch(() => {});
 			closedUrls.push(url.slice(0, 90));
 			closed += 1;
@@ -1796,6 +1851,19 @@ export class ScriptWorker {
 		 */
 		if (this.browser) extSyncRecords.delete(this.browser);
 		if (closed) this.info(`[自动化] 已关闭 ${closed} 个课程标签：${closedUrls.join(' | ')}`);
+		/**
+		 * 一个都没关也必须留痕
+		 *
+		 * 课程页在被调用之前就自己跳走了（平台 302、脚本 reload、被导航去首页）时，
+		 * 这里什么都匹配不到。以前是静默返回，日志上看起来就像「没人动过页面」，
+		 * 实际上调用方的结论是「这门没有可刷内容」。
+		 */
+		else
+			this.info(
+				`[自动化] 关闭课程页：没有匹配到课程页（当前 ${pages
+					.map((item) => item.url().slice(0, 60))
+					.join(' | ')}）`
+			);
 
 		return { closed, kept: pages.length - closed };
 	}
@@ -2228,6 +2296,10 @@ export class ScriptWorker {
 	 * 命中后用 Playwright 的 locator 做一次真实点击 —— SPA 菜单绑的是
 	 * pointerdown / mouseup，脚本里的 `el.click()` 常常没反应。
 	 * 顶层找不到就进 iframe 找：个别版本把菜单嵌在 frame 里。
+	 *
+	 * 打标记的逻辑（`markCourseMenuInPage`）只在**侧边栏内部**认「课程」：
+	 * 侧边栏里没有这个菜单项就返回 miss、这里返回 false，页面保持原样。
+	 * 这样「课程入口在主页正文」的账号不会被多点一下导航走。
 	 */
 	private async clickCourseEntry(page: Page): Promise<boolean> {
 		/**
@@ -2285,10 +2357,13 @@ export class ScriptWorker {
 	 *
 	 * 1. 已经在课程列表页（`mycourse/studentcourse`）：直接返回，不必再点；
 	 * 2. 正在学习页（`studentstudy`）：同样不动 —— 那是正在刷课，导航走会打断；
-	 * 3. 其余情况：先落到个人空间首页（`listUrl`），再点左侧「课程」菜单。
+	 * 3. 其余情况：先落到个人空间首页（`listUrl`），**侧边栏有「课程」菜单时**才点它。
 	 *
 	 * 用户的原话是「每次读取课程时先点一次旁边的课程」：个人空间首页只有
 	 * 课表 / 推荐位，课程列在菜单后面，不点这一下永远是 0 门。
+	 * 但有些账号的侧边栏压根没有「课程」，课程入口在主页正文里 —— 那种情况
+	 * 保持当前页面直接抽取（`clickCourseEntry` 会返回 false），不能去点正文里
+	 * 同名的模块，否则页面被导航走、反而读不到课程。
 	 */
 	private async openChaoxingCourseList(page: Page): Promise<Page> {
 		const url = safePageUrl(page);
@@ -2886,7 +2961,10 @@ export class ScriptWorker {
 		try {
 			await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
 		} catch (e: any) {
-			if (!reuse) await page.close().catch(() => {});
+			if (!reuse) {
+				console.log('[自动化] 主动关闭标签：重新打开课程主页失败，清理这次新建的页面');
+				await page.close().catch(() => {});
+			}
 			this.warn('[自动化] 重新打开课程主页失败：' + String((e && e.message) || e));
 			return undefined;
 		}
@@ -3634,6 +3712,11 @@ export function findCourseEntryInPage(card: HTMLElement): { href: string; text: 
  * `i.chaoxing.com/base` 只是个人空间首页（课表 / 推荐位），课程列表要点这一下
  * 才会渲染出来 —— 用户看到的「登录完成却停在首页，还得自己点一次课程」就是这里。
  *
+ * **只在侧边栏有这个菜单项时才点**：不少账号/版本左侧栏根本没有「课程」，
+ * 课程入口放在主页正文的模块里。那种「课程」不是导航菜单，点了只会把页面
+ * 导航到别处（读列表反而一门都抽不到），所以识别不到侧边栏课程项时直接 miss，
+ * 由调用方保持当前页面。
+ *
  * 这里只打标记，真正的点击交给 Playwright 的 locator（真实鼠标事件）：
  * 直接 `el.click()` 对 SPA 菜单并不可靠，Vue 那套绑的是 pointerdown / mouseup。
  */
@@ -3652,54 +3735,145 @@ export function markCourseMenuInPage(): string {
 		return 'ok:' + why + ':' + el.tagName + '@' + Math.round(rect.left) + ',' + Math.round(rect.top);
 	};
 
-	/**
-	 * 1) 指向课程列表的链接：精确选择器，成本几乎为零，先试它
-	 *
-	 * 超星个人空间首页的 DOM 有几万个节点，遍历整棵树取 `textContent`
-	 * 会让这次 evaluate 直接超时（表现就是「根本没点」），所以顺序很重要。
-	 */
-	for (const el of Array.from(
-		document.querySelectorAll('a[href*="studentcourse"], a[href*="courselist"]')
-	) as HTMLElement[]) {
-		if (visible(el)) return mark(el, 'href');
-	}
+	const vw = window.innerWidth || document.documentElement.clientWidth || 0;
 
-	/**
-	 * 2) 文本「课程」：只扫**叶子**节点
-	 *
-	 * 叶子节点的 `textContent` 就是它自己那点文字，几乎零成本；
-	 * 容器节点要拼整棵子树的文本，几千个容器就会拖成几十秒。
-	 * 菜单项通常是 `<span>课程</span>` 或纯文本的 `<a>课程</a>`，都在叶子里。
-	 */
-	const all = document.querySelectorAll('a, span, li, dd, p, button, div');
-	const limit = Math.min(all.length, 8000);
-	const leaves: HTMLElement[] = [];
-	/** 文本直接挂在带图标的 `<li>` / `<a>` 上时，子元素只有空图标，也允许 */
-	const near: HTMLElement[] = [];
-	for (let i = 0; i < limit; i++) {
-		const el = all[i] as HTMLElement;
-		if (!el.children.length) {
-			leaves.push(el);
-			continue;
+	/** 「课程」项：文本 / title / name 都可能写作「课程」（个别版本带序号） */
+	const isCourseItem = (el: HTMLElement) => {
+		const rx = /^课程\d*$/;
+		return (
+			rx.test(norm(el.textContent)) ||
+			rx.test(norm(el.getAttribute('title') || '')) ||
+			rx.test(norm(el.getAttribute('name') || ''))
+		);
+	};
+
+	/** 文字多半挂在里面的 `<h3>` 上，真正绑点击的是外层菜单项，点外层更稳 */
+	const toClickable = (el: HTMLElement) => {
+		let node: HTMLElement | null = el;
+		for (let i = 0; i < 3 && node; i++) {
+			if (node.getAttribute('role') === 'menuitem' || node.classList.contains('label-item')) return node;
+			node = node.parentElement;
 		}
-		const tag = el.tagName.toLowerCase();
-		if ((tag === 'a' || tag === 'li') && el.children.length <= 3) near.push(el);
-	}
+		return el;
+	};
 
-	const pick = (list: HTMLElement[]): HTMLElement | null => {
-		const hits = list.filter((el) => /^课程\d*$/.test(norm(el.textContent)));
-		if (!hits.length) return null;
-		/** 取最靠左的：左侧导航栏的 x 最小，能把正文里同名卡片排掉 */
+	const sortByPosition = (hits: HTMLElement[]) => {
+		/** 取最靠左上的：左侧导航栏里第一项，能把容器镜像 / 正文同名卡片排掉 */
 		hits.sort((a, b) => {
 			const ra = a.getBoundingClientRect();
 			const rb = b.getBoundingClientRect();
 			return ra.left - rb.left || ra.top - rb.top;
 		});
-		return hits[0];
+		return hits;
 	};
 
-	const hit = pick(leaves) || pick(near);
-	if (hit) return mark(hit, 'text');
+	const pickIn = (root: ParentNode): HTMLElement | null => {
+		/**
+		 * 指向课程列表的链接：精确选择器，成本几乎为零，先试它
+		 *
+		 * 超星个人空间首页的 DOM 有几万个节点，遍历整棵树取 `textContent`
+		 * 会让这次 evaluate 直接超时（表现就是「根本没点」），所以顺序很重要。
+		 */
+		for (const el of Array.from(
+			root.querySelectorAll('a[href*="studentcourse"], a[href*="courselist"]')
+		) as HTMLElement[]) {
+			if (visible(el)) return el;
+		}
+
+		/**
+		 * 文本「课程」：只扫**叶子**节点
+		 *
+		 * 叶子节点的 `textContent` 就是它自己那点文字，几乎零成本；
+		 * 容器节点要拼整棵子树的文本，几千个容器就会拖成几十秒。
+		 * 菜单项通常是 `<span>课程</span>` 或纯文本的 `<a>课程</a>`，都在叶子里。
+		 */
+		const all = root.querySelectorAll('[role="menuitem"], .label-item, li, a, span, h3, p, div');
+		const limit = Math.min(all.length, 8000);
+		const leaves: HTMLElement[] = [];
+		/** 文本直接挂在带图标的 `<li>` / `<a>` / `.label-item` 上时，子元素只有空图标，也允许 */
+		const near: HTMLElement[] = [];
+		for (let i = 0; i < limit; i++) {
+			const el = all[i] as HTMLElement;
+			if (!isCourseItem(el) || !visible(el)) continue;
+			if (!el.children.length) {
+				leaves.push(el);
+				continue;
+			}
+			const tag = el.tagName.toLowerCase();
+			if (tag === 'a' || tag === 'li' || tag === 'div') {
+				if (el.children.length <= 3) near.push(el);
+			}
+		}
+
+		const hits = sortByPosition(leaves.concat(near.filter((el) => leaves.indexOf(el) === -1)));
+		return hits.length ? hits[0] : null;
+	};
+
+	/**
+	 * 1) 先找出「左侧菜单栏」本体
+	 *
+	 * 超星个人空间的结构是
+	 * `.menu-list > ul[role="menubar"].menu-list-ul > li > div[role="menuitem"].label-item`。
+	 * 只有先确认这堆菜单，才可能在它里面找到「课程」；正文里的同名容器（横向 tab 条）
+	 * 会被「必须在左侧窄栏」这一条排掉。
+	 */
+	const sidebarRoots: HTMLElement[] = [];
+	for (const sel of ['.menu-list-ul', '.menu-list', '[role="menubar"]']) {
+		for (const el of Array.from(document.querySelectorAll(sel)) as HTMLElement[]) {
+			if (sidebarRoots.indexOf(el) !== -1) continue;
+			if (!visible(el)) continue;
+			if (vw) {
+				const rect = el.getBoundingClientRect();
+				if (rect.left > vw * 0.25 || rect.right > vw * 0.45) continue;
+			}
+			sidebarRoots.push(el);
+		}
+	}
+
+	if (sidebarRoots.length) {
+		for (const root of sidebarRoots) {
+			const hit = pickIn(root);
+			if (hit) return mark(toClickable(hit), 'sidebar');
+		}
+		/**
+		 * 侧边栏在、但里面没有「课程」：**不点**。
+		 * 这种账号的课程入口在主页正文里，点正文的「课程」只会把页面导航走。
+		 */
+		return 'miss:sidebar-no-course:' + sidebarRoots.length;
+	}
+
+	/**
+	 * 2) 没识别到菜单栏容器：只在**左侧固定/窄栏**里按文本找
+	 *
+	 * 正文是流式布局，左侧固定定位的窄容器才可能是侧边栏；
+	 * 条件不满足的一律当正文，宁可不点也不乱跳。
+	 */
+	const all = document.querySelectorAll('a, span, li, dd, p, button, div, h3');
+	const limit = Math.min(all.length, 8000);
+	for (let i = 0; i < limit; i++) {
+		const el = all[i] as HTMLElement;
+		if (el.children.length) continue;
+		if (!isCourseItem(el) || !visible(el)) continue;
+		const rect = el.getBoundingClientRect();
+		if (vw && rect.left > vw * 0.22) continue;
+
+		let node: HTMLElement | null = el.parentElement;
+		let inLeftRail = false;
+		for (let depth = 0; node && depth < 8; depth++, node = node.parentElement) {
+			const style = window.getComputedStyle(node);
+			const pos = style.position;
+			if (pos === 'fixed' || pos === 'sticky' || pos === 'absolute') {
+				const r = node.getBoundingClientRect();
+				if (!vw || (r.left <= vw * 0.1 && r.width > 0 && r.width <= vw * 0.35)) {
+					inLeftRail = true;
+					break;
+				}
+			}
+			if (node === document.body) break;
+		}
+		if (!inLeftRail) continue;
+		return mark(toClickable(el), 'left-rail');
+	}
 
 	return 'miss:scanned=' + limit + '/' + all.length;
 }
@@ -4957,6 +5131,7 @@ export async function runAutomationScripts(opts: {
 			 * 既没有内容也没有平台信息，关掉比留着干净（仅当还有别的页面可留）。
 			 */
 			if (!landed && alive.length > 1 && !page.isClosed() && (!page.url() || page.url() === 'about:blank')) {
+				console.log('[自动化] 主动关闭标签：自动化脚本没落地，清理空白页');
 				await page.close().catch(() => {});
 			}
 
