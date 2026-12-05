@@ -646,6 +646,14 @@ async function waitCourseFinished(
 	let lastConflictLog = 0;
 	/** 脚本报停 / 报卡住的连续命中次数：单次命中可能只是页面正在切换 */
 	let stoppedHits = 0;
+	/**
+	 * 周期快照：URL 变化时必打，其余情况 60 秒打一条
+	 *
+	 * 用户遇到的是「刷得好好的突然就关了」，而结论日志只有一句「脚本已停止推进」——
+	 * 中间那段时间页面在哪、目录读没读到、有没有在播，全都无从回溯。
+	 */
+	let lastSnapshotAt = 0;
+	let lastSnapshotUrl = '';
 
 	/** 没有时间上限：一直等到脚本给出结论，或浏览器/暂停把循环打断 */
 	for (;;) {
@@ -657,6 +665,8 @@ async function waitCourseFinished(
 
 		type StudySnapshot = {
 			playing: number;
+			/** 快照取自哪张页面：判断「读不到目录」是没内容还是没站在学习页上 */
+			url?: string;
 			chapterId: string;
 			activeTask: string;
 			chapters: { total: number; done: number; remaining: number };
@@ -676,6 +686,23 @@ async function waitCourseFinished(
 			continue;
 		}
 		missing = 0;
+
+		/** 周期性快照（URL 变化必打、其余 60 秒一条），做为「突然关掉」之前的状态证据 */
+		{
+			const urlNow = state.url || '';
+			if (urlNow !== lastSnapshotUrl || Date.now() - lastSnapshotAt > 60 * 1000) {
+				lastSnapshotUrl = urlNow;
+				lastSnapshotAt = Date.now();
+				planLog(
+					uid,
+					`${courseName}：快照 目录 ${state.chapters.total}（完成 ${state.chapters.done}，剩余 ${
+						state.chapters.remaining
+					}）/ 播放 ${state.playing} / 脚本${state.scriptStopped ? '已停' : '运行中'}${
+						state.blocked ? ' / 卡住：' + state.blocked : ''
+					}${state.courseFinished ? ' / 上报已完成' : ''} / 页 ${urlNow.slice(0, 80) || '(无地址)'}`
+				);
+			}
+		}
 
 		/** 脚本自己弹了「全部任务点已完成！」：这是它对自己工作的结论，直接用 */
 		if (state.finished) {
@@ -746,12 +773,26 @@ async function waitCourseFinished(
 		}
 
 		/**
-		 * 结构判定：进课一分钟还完全读不到章节目录、也没有任何播放 → 这门课没有可刷内容
+		 * 结构判定：进课一段时间后读不到章节目录、也没有任何播放
 		 *
-		 * 与「安静多久」无关：没有目录说明压根没有任务点，再等下去只是白占用批次时间。
+		 * **前提是当前真的站在学习页上**。页面被「下一节」带到课程主页、被导航去
+		 * 首页、或者学习页的 iframe 还没加载出来时，同样一条目录都读不到 ——
+		 * 那不是「这门课没有任务点」，而是「没在看任务点」。这种情况必须交给上层
+		 * 走「重新进一节未完成」的重试（`stuck`），绝不能当成刷完/无内容跳过：
+		 * 一旦判成 idle，`runStudy` 会直接 `closeCoursePages()` 把课程页导航走，
+		 * 用户看到的就是「明明还有任务点没刷完，页面却自己关了」。
 		 */
-		if (state.chapters.total === 0 && state.playing === 0 && Date.now() - startedAt >= COURSE_NO_CONTENT_MS) {
-			planLog(uid, `${courseName}：没有检测到可刷内容（无章节目录、无播放），跳过这门`);
+		if (state.chapters.total === 0 && state.playing === 0) {
+			if (Date.now() - startedAt < COURSE_NO_CONTENT_MS) continue;
+
+			const url = state.url || '';
+			const onStudyPage = /\/knowledge\/(cards|studentstudy)|\/mycourse\/studentstudy/i.test(url);
+			if (!onStudyPage) {
+				planLog(uid, `${courseName}：页面不在学习页（${url.slice(0, 90) || '无地址'}），重新进课重试`);
+				return 'stuck';
+			}
+
+			planLog(uid, `${courseName}：学习页里读不到章节目录也没有播放，跳过这门（不记已完成）`);
 			return 'idle';
 		}
 	}

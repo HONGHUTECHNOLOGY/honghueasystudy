@@ -1534,7 +1534,16 @@ class WishdomH5 extends StudyVideoH5 implements ZHSProcessor {
 	 * 其次直接改媒体元素的 playbackRate，两者都拿不到才退回旧页面的 DOM 点击
 	 */
 	async switchPlaybackRate(rate: number) {
-		const value = parseFloat(String(rate)) || 1;
+		/**
+		 * 上限必须卡在 1.8 以下
+		 *
+		 * 播放器的 `onTime` 里：`playbackRate > 1.8` → 暂停、alert，3 秒后
+		 * `location.replace('https://www.zhihuishu.com')`。倍速配高了会把整张学习页踢回首页，
+		 * 看起来就像「页面自己没了」。
+		 */
+		const raw = parseFloat(String(rate)) || 1;
+		const value = Math.min(raw, 1.5);
+		if (raw > 1.5) $console.warn(`倍速 ${raw} 会触发智慧树的风控跳转，已按 1.5 播放`);
 		let applied = false;
 
 		const player = this.getAblePlayer();
@@ -3358,32 +3367,93 @@ export const ZHSProject = Project.create({
 					processor.switchLine(curr);
 				});
 
-				/** 当前正在学的章节标识，用来判断「点完之后到底切没切」 */
-				const currentJobKey = () => {
-					const cur = document.querySelector<HTMLElement>(
-						'.chapter-content .chapter-item.current , .chapter-content .chapter-content-second.current'
+				/**
+				 * 章节的稳定标识：序号 + 名称
+				 *
+				 * 不能用 textContent —— 章节项里还塞着「学习进度 12%」的 tooltip，
+				 * 进度一变文本就变，按文案比对永远对不上。
+				 */
+				const jobKey = (el?: HTMLElement | null) => {
+					if (!el) return '';
+					const num = (el.querySelector('.item-num')?.textContent || '').replace(/\s+/g, '');
+					const name = (el.querySelector('.item-name')?.textContent || '').replace(/\s+/g, ' ');
+					return (num + name).trim() || (el.textContent || '').replace(/\s+/g, ' ').trim();
+				};
+
+				/** 当前正在学的章节标识 */
+				const currentJobKey = () =>
+					jobKey(
+						document.querySelector<HTMLElement>('.chapter-content .chapter-content-second.current') ||
+							document.querySelector<HTMLElement>('.chapter-content .chapter-item.current')
 					);
-					return cur ? (cur.textContent || '').replace(/\s+/g, ' ').trim() : '';
+
+				/**
+				 * 按标识重新查节点
+				 *
+				 * 章节列表是 Vue 渲染的，滚动/播放状态一变就可能整体重渲染，
+				 * 之前缓存的元素会变成脱离文档的孤儿 —— 对着孤儿 el.click() 什么都不会发生。
+				 */
+				const findJobByKey = (key: string) => {
+					const nodes = Array.from(
+						document.querySelectorAll<HTMLElement>(
+							'.chapter-content .chapter-item, .chapter-content .chapter-content-second'
+						)
+					);
+					return nodes.find((el) => jobKey(el) === key);
+				};
+
+				/** 轮询等待 `.current` 变成目标节（切换要走接口换视频源，通常 1~3 秒） */
+				const waitForCurrentJob = async (key: string, timeout = 8000) => {
+					const start = Date.now();
+					while (Date.now() - start < timeout) {
+						if (currentJobKey() === key) return true;
+						await $.sleep(300);
+					}
+					return false;
 				};
 
 				/**
-				 * 点一个章节节点
+				 * 用「远程真实鼠标」点章节；没有远程通道就返回 false
 				 *
-				 * 新智慧课的章节点击处理会把非受信的 PointerEvent 直接丢掉
-				 * （`[...arguments].at(-1) instanceof PointerEvent && isTrusted === false` 就 return），
-				 * 所以 trustedPointerClick 那种合成 pointer 序列无效；
-				 * 而 `el.click()` 派发的是 MouseEvent，不在拦截范围内 —— 纯扩展模式靠它兜底。
+				 * 这套页面**只认 isTrusted 的真实事件**。合成点击（`el.click()` /
+				 * 自己派发的 pointer 序列）会走进它的 `ve()`：暂停播放、弹警告，
+				 * 3 秒后 `location.replace('https://www.zhihuishu.com')` —— 整张学习页被踢回首页。
+				 * 所以这里绝不能像别的平台那样用 el.click() 兜底：既切不动，还会把页面弄没，
+				 * 随后又被上层判成「没有可刷内容」跳过。
 				 */
 				const clickChapter = async (target: HTMLElement) => {
-					if (processor.remotePage) {
-						try {
-							await processor.remotePage.click(target);
-							return;
-						} catch (error: any) {
-							$console.warn('远程点击章节失败，改用本地点击：' + ((error && error.message) || String(error)));
+					const remote = processor.remotePage as any;
+					if (!remote || typeof remote['mouse.click'] !== 'function') return false;
+
+					/**
+					 * 自己先滚到视口中央，再立刻取坐标
+					 *
+					 * 桌面端那条 `click(element)` 是「滚动 → 等 500ms → 取 rect」：
+					 * 章节列表很长、平滑滚动还没停下来时，取到的坐标已经过期，
+					 * 点出去就落到别的元素上（既不报错也不切换）。
+					 */
+					for (let attempt = 0; attempt < 3; attempt++) {
+						/**
+						 * 目标节可能还在收起的章里（Element Plus 用 inline `display:none` 折叠），
+						 * 收起时 `getBoundingClientRect()` 是 0，点出去等于点了页面左上角。
+						 */
+						document
+							.querySelectorAll<HTMLElement>('.el-collapse-item__wrap')
+							.forEach((el) => (el.style.display = ''));
+
+						target.scrollIntoView({ behavior: 'auto', block: 'center' });
+						await $.sleep(150);
+
+						const rect = target.getBoundingClientRect();
+						if (rect.width && rect.height) {
+							await remote['mouse.click'](
+								Math.round(rect.left + rect.width / 2),
+								Math.round(rect.top + rect.height / 2)
+							);
+							return true;
 						}
 					}
-					trustedClick(target);
+					return false;
 				};
 
 				/**
@@ -3392,20 +3462,19 @@ export const ZHSProject = Project.create({
 				 * 旧实现只发一次远程点击就当成功（`remotePage?.click`，没有远程通道时更是什么都不做的空操作），
 				 * 然后照样 doWork 重播当前节 —— 表现就是「刷完不切、同一节反复播」。
 				 *
+				 * 现在每轮都重新查节点（Vue 重渲染会让旧引用失效）、重新取坐标，点完轮询等 `.current` 变成目标。
+				 *
 				 * @returns 是否确认切换成功
 				 */
 				const switchToJob = async (job: HTMLElement) => {
-					const before = currentJobKey();
-					const inner = job.querySelector<HTMLElement>('.item-name');
-					const targets = [job, inner].filter(Boolean) as HTMLElement[];
+					const key = jobKey(job);
+					if (!key) return false;
 
-					for (const target of targets) {
-						await clickChapter(target);
-						await $.sleep(1500);
-						const after = currentJobKey();
-						// 页面没有 .current 标记时无从比对，按成功处理，交给 doWork 的媒体元素检测兜底
-						if (!before && !after) return true;
-						if (after !== before) return true;
+					for (let round = 0; round < 3; round++) {
+						const target = findJobByKey(key) || job;
+						const clicked = await clickChapter(target);
+						if (!clicked) return false;
+						if (await waitForCurrentJob(key, 5000)) return true;
 					}
 					return false;
 				};
@@ -3440,12 +3509,19 @@ export const ZHSProject = Project.create({
 						// 展开章节
 						const switched = await switchToJob(nextJob);
 						if (!switched) {
-							const msg = '点击下一节后页面没有切换，脚本已停下避免原地重播。请手动点一下左侧的下一节，或连接桌面端后重试。';
+							/**
+							 * 点不动就只有两种可能：没连桌面端，或真实鼠标也没落到目标上。
+							 * 两种都不该继续重播当前节，更不该用合成点击「硬试」——
+							 * 那会把学习页踢回智慧树首页。
+							 */
+							const msg =
+								'无法自动切到「' +
+								jobKey(nextJob) +
+								'」：智慧树新智慧课只认真实鼠标点击，纯扩展模式会被平台拦截。请连接桌面端运行，或手动点一下左侧的下一节。';
 							$console.error(msg);
 							$message.error({ content: msg, duration: 0 });
 							return;
 						}
-						nextJob.scrollIntoView({ behavior: 'smooth', block: 'center' });
 						doWork();
 					} else {
 						finishAlert();

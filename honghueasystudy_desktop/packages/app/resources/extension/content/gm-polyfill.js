@@ -58,6 +58,14 @@ var GM = (function () {
 	var bridgeReady = false;
 	var pending = new Map();
 	var store = {};
+	/**
+	 * 已经被「增量变更」更新过的键
+	 *
+	 * 首次全量快照（storageInit）与增量变更（CHG_EVENT）是两条独立通道：
+	 * 桌面端注入配置时，如果快照请求发得早、回包得晚，晚到的旧快照会把刚推来的
+	 * 新值覆盖回去 —— 面板于是永远停在「AI 未配置」。快照回填时跳过这些键即可。
+	 */
+	var __ocsChangedKeys = {};
 	var valueListeners = new Map();
 	var listenerSeq = 0;
 
@@ -113,6 +121,7 @@ var GM = (function () {
 				var oldValue = store[data.key];
 				if (data.newValue === undefined) delete store[data.key];
 				else store[data.key] = data.newValue;
+				__ocsChangedKeys[data.key] = true;
 				emit(data.key, oldValue, data.newValue, true);
 			},
 			true
@@ -227,6 +236,8 @@ var GM = (function () {
 		for (var key in data) {
 			if (!Object.prototype.hasOwnProperty.call(data, key)) continue;
 			if (key.indexOf('__ocs_tab_') === 0) continue;
+			/** 增量变更比这份快照新，不能被旧值覆盖 */
+			if (__ocsChangedKeys[key]) continue;
 			store[key] = data[key];
 			count += 1;
 		}

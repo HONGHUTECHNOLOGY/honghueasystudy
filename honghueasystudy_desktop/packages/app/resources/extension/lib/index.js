@@ -7290,8 +7290,13 @@ ${options.note}`;
           }
         },
         onrender({ panel }) {
-          const guide = createGuide();
-          panel.body.replaceChildren(guide);
+          const render2 = () => panel.body.replaceChildren(createGuide());
+          render2();
+          registerPanelRefresh(
+            panel,
+            render2,
+            () => `${isUsingDesktopConfig()}|${aiConfigReady()}|${enabledBankCount()}`
+          );
         }
       }),
       feedback: new lib.Script({
@@ -8090,7 +8095,21 @@ ${options.note}`;
           }
         },
         onrender({ panel }) {
-          panel.body.replaceChildren(createAiConfigCard());
+          const render2 = () => panel.body.replaceChildren(createAiConfigCard());
+          render2();
+          registerPanelRefresh(panel, render2, () => {
+            const cfg = CommonProject.scripts.aiSettings.cfg;
+            return [
+              isUsingDesktopConfig(),
+              cfg.aiEndpoint || "",
+              cfg.aiApiKey ? "k" : "",
+              cfg.aiModel || "",
+              cfg.aiThinking,
+              cfg.aiWebSearch,
+              cfg.aiQuestionCard,
+              (cfg.referenceDocs || []).length
+            ].join("|");
+          });
         },
         onstart() {
           const syncWrapper = () => {
@@ -9806,6 +9825,78 @@ ${options.note}`;
     if (CommonProject.scripts.settings.cfg.desktopManaged !== true)
       return false;
     return CommonProject.scripts.settings.cfg.useDesktopAnswerConfig !== false;
+  }
+  function aiConfigReady() {
+    const cfg = CommonProject.scripts.aiSettings.cfg;
+    return !!(cfg.aiEndpoint && cfg.aiApiKey && cfg.aiModel);
+  }
+  function enabledBankCount() {
+    const cfg = CommonProject.scripts.settings.cfg;
+    return (cfg.answererWrappers || []).filter(
+      (w) => w && w.name !== "AI答题" && !(cfg.disabledAnswererWrapperNames || []).includes(w.name)
+    ).length;
+  }
+  const panelConfigRefreshers = /* @__PURE__ */ new Map();
+  let panelConfigWatchBound = false;
+  function refreshPanelIfStale(panel) {
+    const item = panelConfigRefreshers.get(panel);
+    if (!item)
+      return;
+    if (panel && panel.isConnected === false) {
+      panelConfigRefreshers.delete(panel);
+      return;
+    }
+    let next2 = "";
+    try {
+      next2 = item.signature();
+    } catch {
+      return;
+    }
+    if (next2 === item.rendered)
+      return;
+    item.rendered = next2;
+    try {
+      item.render();
+    } catch (e) {
+      $console.warn("配置到达后重画面板失败：" + (e && e.message || String(e)));
+    }
+  }
+  function registerPanelRefresh(panel, render2, signature) {
+    if (!panel || !panel.body || typeof panel.body.replaceChildren !== "function")
+      return;
+    panelConfigRefreshers.set(panel, { render: render2, signature, rendered: signature() });
+    if (!panelConfigWatchBound) {
+      panelConfigWatchBound = true;
+      const onChange = (curr, pre, remote) => {
+        if (!remote)
+          return;
+        Array.from(panelConfigRefreshers.keys()).forEach((p) => refreshPanelIfStale(p));
+      };
+      ["aiApiKey", "aiEndpoint", "aiModel"].forEach(
+        (key) => CommonProject.scripts.aiSettings.onConfigChange(key, onChange)
+      );
+      ["answererWrappers", "disabledAnswererWrapperNames", "desktopManaged"].forEach(
+        (key) => CommonProject.scripts.settings.onConfigChange(key, onChange)
+      );
+    }
+    let tries = 40;
+    const waitConfigReady = () => {
+      if (!panel.isConnected)
+        return;
+      if (!isLocalConfigLoaded() && tries-- > 0) {
+        setTimeout(waitConfigReady, 300);
+        return;
+      }
+      refreshPanelIfStale(panel);
+    };
+    setTimeout(waitConfigReady, 300);
+  }
+  function isLocalConfigLoaded() {
+    try {
+      return CommonProject.scripts.settings.cfg.desktopManaged !== void 0;
+    } catch {
+      return true;
+    }
   }
   function openDesktopSettings() {
     try {
@@ -11624,7 +11715,10 @@ ${options.note}`;
       }
     }
     async switchPlaybackRate(rate) {
-      const value = parseFloat(String(rate)) || 1;
+      const raw = parseFloat(String(rate)) || 1;
+      const value = Math.min(raw, 1.5);
+      if (raw > 1.5)
+        $console.warn(`倍速 ${raw} 会触发智慧树的风控跳转，已按 1.5 播放`);
       let applied = false;
       const player = this.getAblePlayer();
       if (player) {
@@ -13061,34 +13155,63 @@ ${options.note}`;
             fixProcessBar();
             processor.switchLine(curr);
           });
-          const currentJobKey = () => {
-            const cur = document.querySelector(
-              ".chapter-content .chapter-item.current , .chapter-content .chapter-content-second.current"
+          const jobKey = (el) => {
+            var _a, _b;
+            if (!el)
+              return "";
+            const num = (((_a = el.querySelector(".item-num")) == null ? void 0 : _a.textContent) || "").replace(/\s+/g, "");
+            const name = (((_b = el.querySelector(".item-name")) == null ? void 0 : _b.textContent) || "").replace(/\s+/g, " ");
+            return (num + name).trim() || (el.textContent || "").replace(/\s+/g, " ").trim();
+          };
+          const currentJobKey = () => jobKey(
+            document.querySelector(".chapter-content .chapter-content-second.current") || document.querySelector(".chapter-content .chapter-item.current")
+          );
+          const findJobByKey = (key) => {
+            const nodes = Array.from(
+              document.querySelectorAll(
+                ".chapter-content .chapter-item, .chapter-content .chapter-content-second"
+              )
             );
-            return cur ? (cur.textContent || "").replace(/\s+/g, " ").trim() : "";
+            return nodes.find((el) => jobKey(el) === key);
+          };
+          const waitForCurrentJob = async (key, timeout = 8e3) => {
+            const start2 = Date.now();
+            while (Date.now() - start2 < timeout) {
+              if (currentJobKey() === key)
+                return true;
+              await lib.$.sleep(300);
+            }
+            return false;
           };
           const clickChapter = async (target) => {
-            if (processor.remotePage) {
-              try {
-                await processor.remotePage.click(target);
-                return;
-              } catch (error) {
-                $console.warn("远程点击章节失败，改用本地点击：" + (error && error.message || String(error)));
+            const remote = processor.remotePage;
+            if (!remote || typeof remote["mouse.click"] !== "function")
+              return false;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              document.querySelectorAll(".el-collapse-item__wrap").forEach((el) => el.style.display = "");
+              target.scrollIntoView({ behavior: "auto", block: "center" });
+              await lib.$.sleep(150);
+              const rect = target.getBoundingClientRect();
+              if (rect.width && rect.height) {
+                await remote["mouse.click"](
+                  Math.round(rect.left + rect.width / 2),
+                  Math.round(rect.top + rect.height / 2)
+                );
+                return true;
               }
             }
-            trustedClick(target);
+            return false;
           };
           const switchToJob = async (job2) => {
-            const before = currentJobKey();
-            const inner = job2.querySelector(".item-name");
-            const targets = [job2, inner].filter(Boolean);
-            for (const target of targets) {
-              await clickChapter(target);
-              await lib.$.sleep(1500);
-              const after = currentJobKey();
-              if (!before && !after)
-                return true;
-              if (after !== before)
+            const key = jobKey(job2);
+            if (!key)
+              return false;
+            for (let round = 0; round < 3; round++) {
+              const target = findJobByKey(key) || job2;
+              const clicked = await clickChapter(target);
+              if (!clicked)
+                return false;
+              if (await waitForCurrentJob(key, 5e3))
                 return true;
             }
             return false;
@@ -13118,12 +13241,11 @@ ${options.note}`;
               await waitForMasteryLevelDialogClose();
               const switched = await switchToJob(nextJob);
               if (!switched) {
-                const msg2 = "点击下一节后页面没有切换，脚本已停下避免原地重播。请手动点一下左侧的下一节，或连接桌面端后重试。";
+                const msg2 = "无法自动切到「" + jobKey(nextJob) + "」：智慧树新智慧课只认真实鼠标点击，纯扩展模式会被平台拦截。请连接桌面端运行，或手动点一下左侧的下一节。";
                 $console.error(msg2);
                 lib.$message.error({ content: msg2, duration: 0 });
                 return;
               }
-              nextJob.scrollIntoView({ behavior: "smooth", block: "center" });
               doWork();
             } else {
               finishAlert();
@@ -20523,8 +20645,31 @@ ${lines}`;
         traceRedo(msg2);
         lib.$message.info({ content: msg2, duration: 4 });
         await $.sleep(900);
-        if (CXAnalyses.clickPlatformNext())
-          return;
+        const studyPointKey = () => {
+          var _a2, _b2;
+          const doc = top$1 == null ? void 0 : top$1.document;
+          if (!doc)
+            return "";
+          const chapterId = (((_a2 = lib.$el("#curChapterId", doc)) == null ? void 0 : _a2.value) || "").trim();
+          const active = (((_b2 = lib.$el(".prev_ul li.active, #prev_tab li.active", doc)) == null ? void 0 : _b2.textContent) || "").replace(
+            /\s+/g,
+            ""
+          );
+          return chapterId + "|" + active;
+        };
+        const beforeKey = studyPointKey();
+        if (CXAnalyses.clickPlatformNext()) {
+          const start2 = Date.now();
+          while (Date.now() - start2 < 3e3) {
+            await $.sleep(300);
+            const afterKey = studyPointKey();
+            if (!afterKey)
+              return;
+            if (afterKey !== beforeKey)
+              return;
+          }
+          $console.warn("[自动刷课] 平台「下一节」点击后页面没切换，回退目录跳转");
+        }
       }
       $console.warn("没有找到平台「下一节」按钮，回退目录跳转（可能跳转位置不准）");
       if (CXProject.scripts.study.cfg.mode === "job") {
