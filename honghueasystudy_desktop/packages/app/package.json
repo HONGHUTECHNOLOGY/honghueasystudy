@@ -9,6 +9,7 @@
     "pack": "node ../../scripts/sync-extension.js && node ../../scripts/ble-helper.js && tsc && electron-builder --config ./electron.builder.json --dir --publish never",
     "dist": "node ../../scripts/sync-extension.js && node ../../scripts/ble-helper.js && tsc && electron-builder --config ./electron.builder.json --publish never",
     "dist:x64": "node ../../scripts/sync-extension.js && node ../../scripts/ble-helper.js && tsc && electron-builder --config ./electron.builder.json --publish never --x64",
+    "dist:win:x64": "node ../../scripts/sync-extension.js && node ../../scripts/ble-helper.js && node ../../scripts/ensure-keytar-napi.js && tsc && electron-builder --config ./electron.builder.json --publish never --x64 -c.npmRebuild=false",
     "dist:arm64": "node ../../scripts/sync-extension.js && node ../../scripts/ble-helper.js && tsc && electron-builder --config ./electron.builder.json --publish never --arm64",
     "dist:arm64-appimage": "node ../../scripts/sync-extension.js && node ../../scripts/ble-helper.js && tsc && electron-builder --config ./electron.builder.json --publish never --arm64 --linux AppImage",
     "proxy": "HTTPS_PROXY=127.0.0.1:7890"
