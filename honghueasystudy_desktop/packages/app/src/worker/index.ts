@@ -44,6 +44,12 @@ const { bgRedBright, bgBlueBright, bgYellowBright, bgGray } = new Chalk({ level:
  */
 const AUTOMATION_READY_TIMEOUT = 5 * 60 * 1000;
 
+/** 继续教育的「我的课程」页：培训计划列表（课程挂载在计划下，这里不是课程列表） */
+const CHINAHRT_PLAN_URL = 'https://gp.chinahrt.com/index.html#/v_trainplan_list';
+
+/** 读课程列表的入参：继续教育必须先选计划，再按计划读课程 */
+type CourseListOptions = { refresh?: boolean; planId?: string; platformId?: string };
+
 /**
  * 页面结构摘要（逐个 frame 执行）
  *
@@ -400,6 +406,246 @@ export interface CourseCatalog {
 	empty: boolean;
 	/** 给用户看的一句话（空态、全部锁定等） */
 	message: string;
+}
+
+/**
+ * 继续教育页面内的接口读取函数
+ *
+ * 这些函数会被 Playwright 序列化后送进页面执行，所以：
+ * 1. 不能引用模块作用域的任何变量（包括常量）；
+ * 2. 不能用 `async/await` —— tsc target 是 es2016，会被降级成 `__awaiter` / `__generator`，
+ *    页面里没有这些 helper，evaluate 会抛错并被 catch 吞掉，表现就是「读到 0 条」。
+ * 一律用 Promise 链。
+ */
+export function fetchChinahrtPlansInPage(): Promise<
+	{ id: string; name: string; platformId: string; finished: boolean }[]
+> {
+	const clean = (value: any) =>
+		String(value == null ? '' : value)
+			.replace(/\s+/g, ' ')
+			.trim();
+	let token = '';
+	try {
+		token = sessionStorage.getItem('jwtToken') || '';
+	} catch (e) {
+		token = '';
+	}
+	const headers: { [key: string]: string } = token ? { hrttoken: token } : {};
+	const getJson = (url: string) =>
+		fetch(url, { credentials: 'include', headers: headers })
+			.then((response) => response.json())
+			.catch(() => null);
+	const parse = (res: any): { id: string; name: string; platformId: string; finished: boolean }[] => {
+		const data = res && res.data;
+		const raw = data && (data.listData || data.list || (Array.isArray(data) ? data : []));
+		if (!Array.isArray(raw)) return [];
+		const result: { id: string; name: string; platformId: string; finished: boolean }[] = [];
+		for (const item of raw) {
+			const id = clean(item && (item.id || item.trainplanId || item.planId));
+			if (!id) continue;
+			const name =
+				clean(item && (item.planName || item.trainplanName || item.name || item.title || item.projectName)) ||
+				'未命名计划';
+			let platformId = clean(item && (item.platform_id || item.platformId));
+			if (!platformId) {
+				try {
+					platformId = clean(sessionStorage.getItem('platformId'));
+				} catch (e) {
+					platformId = '';
+				}
+			}
+			result.push({ id: id, name: name, platformId: platformId, finished: false });
+		}
+		return result;
+	};
+
+	return Promise.all([
+		getJson('/gp6/lms/stu/trainplan/list?isFinish=0&t=' + Date.now()),
+		getJson('/gp6/lms/stu/trainplan/list?isFinish=1&t=' + Date.now())
+	])
+		.then((results) => {
+			const merged: { id: string; name: string; platformId: string; finished: boolean }[] = [];
+			const seen: { [key: string]: boolean } = {};
+			(results || []).forEach((res: any, index: number) => {
+				for (const item of parse(res)) {
+					if (seen[item.id]) continue;
+					seen[item.id] = true;
+					item.finished = index === 1;
+					merged.push(item);
+				}
+			});
+			return merged;
+		})
+		.catch(() => []);
+}
+
+/**
+ * 按培训计划分页读完整课程列表
+ *
+ * 列表接口是服务端分页（`curPage` / `pageSize`），DOM 上只渲染当前页。
+ * 用 pageSize=20 逐页拉，直到短页或累计数量达到 total，避免第 2 页之后的课永远读不到。
+ * 返回的地址是课程详情 hash 直链，`enterCourse` 直接打开，不再依赖页面上的临时标记。
+ */
+export function fetchChinahrtCoursesInPage(arg: { trainplanId: string; platformId: string }): Promise<{
+	items: { id: string; name: string; url: string; label?: string }[];
+	total: number;
+}> {
+	const clean = (value: any) =>
+		String(value == null ? '' : value)
+			.replace(/\s+/g, ' ')
+			.trim();
+	const trainplanId = clean(arg && arg.trainplanId);
+	let platformId = clean(arg && arg.platformId);
+	if (!platformId) {
+		try {
+			platformId = clean(sessionStorage.getItem('platformId'));
+		} catch (e) {
+			platformId = '';
+		}
+	}
+	let token = '';
+	try {
+		token = sessionStorage.getItem('jwtToken') || '';
+	} catch (e) {
+		token = '';
+	}
+	const headers: { [key: string]: string } = token ? { hrttoken: token } : {};
+	const items: { id: string; name: string; url: string; label?: string }[] = [];
+	const seen: { [key: string]: boolean } = {};
+	const pageSize = 20;
+
+	const readPage = (curPage: number): Promise<void> => {
+		if (!trainplanId || curPage > 50) return Promise.resolve();
+		const qs = new URLSearchParams({
+			trainplanId: trainplanId,
+			platformId: platformId,
+			curPage: String(curPage),
+			pageSize: String(pageSize),
+			selectCourseClassId: '',
+			classType: '',
+			learnFinish: '',
+			sortField: '1',
+			sortType: 'DESC',
+			t: String(Date.now())
+		});
+		return fetch('/gp6/lms/stu/trainplanCourseHandle/selected_course?' + qs.toString(), {
+			credentials: 'include',
+			headers: headers
+		})
+			.then((response) => response.json())
+			.then((res: any) => {
+				const data = (res && res.data) || {};
+				const raw = data.courseStudyList || data.list || [];
+				const list = Array.isArray(raw) ? raw : [];
+				const total = Number(data.totalCount || data.total || data.count || data.totalSize || 0);
+				for (const course of list) {
+					const courseId = clean(course && (course.courseId || course.id));
+					const name = clean(course && (course.courseName || course.name || course.title));
+					if (!courseId || !name || seen[courseId]) continue;
+					seen[courseId] = true;
+					const hash = new URLSearchParams({
+						courseId: courseId,
+						trainplanId: trainplanId,
+						platformId: platformId,
+						fromPage: 'selected'
+					});
+					const label = clean(course && (course.courseTypeName || course.typeName));
+					const item: { id: string; name: string; url: string; label?: string } = {
+						id: courseId,
+						name: name,
+						url: location.origin + location.pathname + '#/v_courseDetails?' + hash.toString()
+					};
+					if (label) item.label = label;
+					else if (course && course.ifLive) item.label = '直播课';
+					items.push(item);
+				}
+				const enough = total > 0 ? items.length >= total : list.length < pageSize;
+				if (!list.length || enough) return;
+				return readPage(curPage + 1);
+			})
+			.catch(() => undefined);
+	};
+
+	return readPage(1).then(() => ({ items: items, total: items.length }));
+}
+
+/**
+ * 在选课列表里按课程名定位卡片（页面内执行，同步实现）
+ *
+ * 进课必须走「真实点击卡片」：平台详情页靠卡片上的 `goCourseDetail()` 打开，
+ * 直接拼地址开新标签会被路由守卫弹回列表。这里只负责找到卡片并滚进可视区，
+ * 真正的鼠标点击交给 Playwright（`locator.click`）。
+ *
+ * 分页时当前页只有一页课程，找不到就由外层点「下一页」再找。
+ */
+export function locateChinahrtCardInPage(arg: { name: string }): { index: number; name: string } | null {
+	const clean = (value: any) =>
+		String(value == null ? '' : value)
+			.replace(/\s+/g, ' ')
+			.trim();
+	const norm = (value: any) => clean(value).replace(/[\s\u3000]+/g, '').toLowerCase();
+	const want = norm(arg && arg.name);
+	if (!want) return null;
+
+	const cards = Array.prototype.slice.call(document.querySelectorAll('.course-list li')) as HTMLElement[];
+	const exact: { index: number; name: string }[] = [];
+	const loose: { index: number; name: string }[] = [];
+
+	for (let i = 0; i < cards.length; i++) {
+		const card = cards[i];
+		const titleEl = card.querySelector('h3');
+		const name = clean(
+			(titleEl && (titleEl.textContent || titleEl.getAttribute('title'))) || ''
+		);
+		if (!name) continue;
+		const n = norm(name);
+		if (n === want) exact.push({ index: i, name: name });
+		else if (n.indexOf(want) >= 0 || want.indexOf(n) >= 0) loose.push({ index: i, name: name });
+	}
+
+	/** 精确同名优先；只有唯一「包含」匹配时才认，避免点进名字相近的另一门课 */
+	const hit = exact.length ? exact[0] : loose.length === 1 ? loose[0] : null;
+	if (!hit) return null;
+
+	try {
+		cards[hit.index].scrollIntoView({ block: 'center' });
+	} catch (e) {}
+
+	/** 记下课程名：进课时按名称二次校验，避免列表重排后点错卡片 */
+	try {
+		cards[hit.index].setAttribute('data-hh-course-name', hit.name);
+	} catch (e) {}
+
+	return hit;
+}
+
+/** 点列表的「下一页」（页面内执行，同步实现）；没有下一页返回 false */
+export function clickChinahrtNextPageInPage(): boolean {
+	const isDisabled = (el: Element) => {
+		const cls = String((el as HTMLElement).className || '');
+		if (/is-disabled|disabled/i.test(cls)) return true;
+		if ((el as HTMLButtonElement).disabled) return true;
+		return el.getAttribute('aria-disabled') === 'true';
+	};
+
+	const nextButtons = Array.prototype.slice.call(
+		document.querySelectorAll('.el-pagination .btn-next, .pagination .btn-next, .pager .btn-next, .btn-next')
+	) as HTMLElement[];
+	for (const el of nextButtons) {
+		if (isDisabled(el)) continue;
+		if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
+		el.click();
+		return true;
+	}
+
+	/** 兜底：数字页码里点当前页的下一个 */
+	const pager = Array.prototype.slice.call(document.querySelectorAll('.el-pager li, .pager li')) as HTMLElement[];
+	const activeIndex = pager.findIndex((el) => /active|current/i.test(String(el.className || '')));
+	if (activeIndex >= 0 && activeIndex < pager.length - 1) {
+		pager[activeIndex + 1].click();
+		return true;
+	}
+	return false;
 }
 
 interface Langs {
@@ -793,10 +1039,7 @@ export class ScriptWorker {
 									const next = page.url();
 									if (next !== lastNavUrl) {
 										console.log(
-											`[自动化] 页面跳转：${(lastNavUrl || '(空)').slice(0, 90)} → ${(next || '(空)').slice(
-												0,
-												90
-											)}`
+											`[自动化] 页面跳转：${(lastNavUrl || '(空)').slice(0, 90)} → ${(next || '(空)').slice(0, 90)}`
 										);
 										lastNavUrl = next;
 									}
@@ -1793,8 +2036,7 @@ export class ScriptWorker {
 					})
 						.then((response) => response.json())
 						.then((res) => {
-							const chapterList =
-								(res && res.data && res.data.course && res.data.course.chapter_list) || [];
+							const chapterList = (res && res.data && res.data.course && res.data.course.chapter_list) || [];
 							const sections: any[] = [];
 							for (const chapter of chapterList) {
 								for (const section of chapter.section_list || []) sections.push(section);
@@ -1981,12 +2223,9 @@ export class ScriptWorker {
 		 * 课程页在被调用之前就自己跳走了（平台 302、脚本 reload、被导航去首页）时，
 		 * 这里什么都匹配不到。以前是静默返回，日志上看起来就像「没人动过页面」，
 		 * 实际上调用方的结论是「这门没有可刷内容」。
-		 */
-		else
+		 */ else
 			this.info(
-				`[自动化] 关闭课程页：没有匹配到课程页（当前 ${pages
-					.map((item) => item.url().slice(0, 60))
-					.join(' | ')}）`
+				`[自动化] 关闭课程页：没有匹配到课程页（当前 ${pages.map((item) => item.url().slice(0, 60)).join(' | ')}）`
 			);
 
 		return { closed, kept: pages.length - closed };
@@ -2102,7 +2341,7 @@ export class ScriptWorker {
 	 * 读取过程会滚动列表触发懒加载，耗时且页面在动，所以整段常显流光提示；
 	 * 这里用独立来源，避免和「自动程序 / 远程操作」的常显互相顶掉。
 	 */
-	async listCourses(options?: { refresh?: boolean }): Promise<{
+	async listCourses(options?: CourseListOptions): Promise<{
 		platform: string;
 		pageUrl: string;
 		pageTitle: string;
@@ -2122,7 +2361,72 @@ export class ScriptWorker {
 		}
 	}
 
-	private async readCourseList(options?: { refresh?: boolean }): Promise<{
+	/**
+	 * 继续教育第一步：读「我的课程」里的培训计划
+	 *
+	 * 课程挂在计划下面，计划页本身没有课程卡片。必须先让用户选计划，
+	 * 才能按 `trainplanId` 去读该计划下的课程（第二步见 `listCourses`）。
+	 *
+	 * 只在当前页已经是继续教育域名时发接口请求；不是的话也**不导航用户正开着的页面**，
+	 * 另开一张标签落到计划列表。正在刷课的页面更是碰都不碰。
+	 */
+	async listCoursePlans(options?: { refresh?: boolean }): Promise<{
+		platform: string;
+		plans: { id: string; name: string; platformId: string; finished: boolean }[];
+		hint: string;
+	}> {
+		if (!this.browser) throw new Error('浏览器尚未启动');
+
+		const empty = (platform: string, hint: string) => ({ platform: platform, plans: [], hint: hint });
+		const overlay = getAutomationOverlay(this.browser);
+		const source = 'course-read';
+		overlay?.setSourceActive(source, '正在读取培训计划，请稍候', true);
+		try {
+			if (!(await this.waitAutomationReady(AUTOMATION_READY_TIMEOUT))) {
+				return empty('', '登录脚本还没有执行完，暂时不能读取培训计划。请等登录成功后再试。');
+			}
+
+			let page = await this.acquireAutomationPage({ requirePlatform: true });
+			page = await this.settlePlatformPage(page);
+			const current = safePageUrl(page);
+			if (isLoginPageUrl(current)) {
+				return empty('chinahrt', '登录还没有完成（页面仍停在登录页），请先完成登录 / 安全验证。');
+			}
+
+			const detected = detectCoursePlatform(current) || this.rememberedPlatform() || (await this.platformFromCookies());
+			if (detected && detected.id !== 'chinahrt') {
+				return empty(detected.id, '当前平台不是继续教育，无需选择培训计划。');
+			}
+
+			if (!/(^|\.)chinahrt\.com$/i.test(hostOfUrl(current))) {
+				if (!detected) {
+					return empty('', '还没有检测到继续教育的登录状态，请先运行登录脚本（或打开继续教育页面）。');
+				}
+				const opened = await this.browser.newPage().catch(() => null);
+				if (!opened) return empty('chinahrt', '无法打开继续教育页面，请稍后重试。');
+				page = opened;
+				this.automationPage = opened;
+				this.info(`[远程] 打开继续教育「我的课程」：${CHINAHRT_PLAN_URL}`);
+				await page.goto(CHINAHRT_PLAN_URL, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => undefined);
+				await page.bringToFront().catch(() => {});
+				await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+			}
+
+			if (isLoginPageUrl(safePageUrl(page))) {
+				return empty('chinahrt', '登录状态已失效，页面跳到了登录页。请重新登录后再选计划。');
+			}
+
+			const plans = await page.evaluate(fetchChinahrtPlansInPage).catch(() => []);
+			this.info(`[远程] 继续教育计划：读到 ${plans.length} 个`);
+			return plans.length
+				? { platform: 'chinahrt', plans: plans, hint: '' }
+				: empty('chinahrt', '没有读到培训计划。请确认浏览器已登录继续教育平台，或先在桌面端打开「我的课程」后重试。');
+		} finally {
+			overlay?.setSourceActive(source, '', false);
+		}
+	}
+
+	private async readCourseList(options?: CourseListOptions): Promise<{
 		platform: string;
 		pageUrl: string;
 		pageTitle: string;
@@ -2242,15 +2546,34 @@ export class ScriptWorker {
 		}
 
 		/**
-		 * 继续教育：课程挂在培训计划下面，`listUrl` 只能落到计划列表
+		 * 继续教育：课程挂在培训计划下面，必须先选计划再读课程
 		 *
-		 * 计划页（`#/v_trainplan_list`）上一张课程卡片都没有，必须再进一层
-		 * `#/v_selected_course?trainplanId=…` 才能抽到课。不接这一步，
-		 * 「选择要刷的课程」永远读到 0 门。
+		 * 传了 planId（选课弹窗第二步 / 自动刷课记住的计划）就直接按接口分页读全，
+		 * 返回课程详情直链；没传时保留旧路径，兜底挑第一个有课的计划。
 		 */
 		if (platform && platform.id === 'chinahrt') {
-			page = await this.openChinahrtCourseList(page);
-			platform = detectCoursePlatform(safePageUrl(page)) || platform;
+			const planId = String((options && options.planId) || '').trim();
+			const platformId = String((options && options.platformId) || '').trim();
+			if (planId) {
+				const byPlan = await this.readChinahrtCoursesByApi(page, planId, platformId);
+				if (byPlan) {
+					this.automationPage = byPlan.page;
+					this.automationPlatformId = 'chinahrt';
+					this.info(`[远程] 课程列表（继续教育·计划 ${planId}）：${byPlan.items.length} 门`);
+					return {
+						platform: 'chinahrt',
+						pageUrl: byPlan.pageUrl,
+						pageTitle: byPlan.pageTitle,
+						courses: byPlan.items,
+						hint: byPlan.items.length
+							? ''
+							: '这个计划下没有读到课程。请确认已经选课，或在浏览器里打开该计划的课程列表后重试。'
+					};
+				}
+			} else {
+				page = await this.openChinahrtCourseList(page);
+				platform = detectCoursePlatform(safePageUrl(page)) || platform;
+			}
 		}
 
 		const extract = async (target: Page | Frame) => {
@@ -2507,10 +2830,7 @@ export class ScriptWorker {
 	 *
 	 * 空白页 / 启动页没有内容可丢，仍复用，免得平白多出一个标签。
 	 */
-	private async ensurePageOnPlatform(
-		page: Page,
-		platform: { label: string; match: RegExp }
-	): Promise<Page> {
+	private async ensurePageOnPlatform(page: Page, platform: { label: string; match: RegExp }): Promise<Page> {
 		if (!this.browser) return page;
 
 		const url = safePageUrl(page);
@@ -2558,6 +2878,216 @@ export class ScriptWorker {
 	}
 
 	/**
+	 * 继续教育第二步：按用户选中的计划，分页读该计划下的全部课程
+	 *
+	 * 课程列表是服务端分页，页面 DOM 只有当前页；所以这里直接走接口逐页拉，
+	 * 每门课返回 `v_courseDetails` 直链，进课时不再依赖页面上的临时标记。
+	 *
+	 * 正在播放 / 课程详情页不改动当前页，只读接口；需要列表页时另开标签，避免打断播放器。
+	 * 只读接口不需要改当前页 hash；只有在当前页不是选课列表时才切过去，
+	 * 方便用户看到的列表与选课结果一致。
+	 */
+	private async readChinahrtCoursesByApi(
+		page: Page,
+		planId: string,
+		platformId: string
+	): Promise<{
+		page: Page;
+		pageUrl: string;
+		pageTitle: string;
+		items: { id: string; name: string; url: string; label?: string }[];
+	} | null> {
+		if (!this.browser) return null;
+
+		let target = page;
+		const current = safePageUrl(page);
+		if (!/(^|\.)chinahrt\.com$/i.test(hostOfUrl(current))) {
+			const opened = await this.browser.newPage().catch(() => null);
+			if (!opened) return null;
+			target = opened;
+			this.automationPage = opened;
+			await target.goto(CHINAHRT_PLAN_URL, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => undefined);
+			await target.bringToFront().catch(() => {});
+			await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+		} else if (/#\/v_(video|courseDetails)/i.test(current)) {
+			/**
+			 * 刷课页不打断，另开一张标签去读列表
+			 *
+			 * 新标签是 `about:blank`，必须先落到平台上再改 hash ——
+			 * 在空白页上改 `location.hash` 等于什么都没做，后面那句
+			 * `fetch('/gp6/…')` 也会因为相对地址没有主机而直接失败，
+			 * 表现就是「正在播放时刷新课程列表，永远读到 0 门」。
+			 */
+			const opened = await this.browser.newPage().catch(() => null);
+			if (!opened) return null;
+			target = opened;
+			this.automationPage = opened;
+			await target
+				.goto(CHINAHRT_PLAN_URL, { waitUntil: 'domcontentloaded', timeout: 45000 })
+				.catch(() => undefined);
+			await target.bringToFront().catch(() => {});
+			await new Promise<void>((resolve) => setTimeout(resolve, 1800));
+		}
+
+		if (isLoginPageUrl(safePageUrl(target))) return null;
+
+		const desiredHash =
+			'#/v_selected_course?' + new URLSearchParams({ trainplanId: planId, platformId: platformId }).toString();
+		const targetUrl = safePageUrl(target);
+		let hashNow = '';
+		try {
+			hashNow = new URL(targetUrl).hash;
+		} catch (e) {
+			hashNow = '';
+		}
+		if (hashNow !== desiredHash) {
+			await target
+				.evaluate((hash: string) => {
+					location.hash = hash;
+				}, desiredHash)
+				.catch(() => undefined);
+			await target.bringToFront().catch(() => {});
+			/** 前端路由 + 列表接口异步渲染，留一拍 */
+			await new Promise<void>((resolve) => setTimeout(resolve, 1800));
+		}
+
+		const result = await target
+			.evaluate(fetchChinahrtCoursesInPage, { trainplanId: planId, platformId: platformId })
+			.catch(() => null);
+		if (!result) return null;
+
+		return {
+			page: target,
+			pageUrl: safePageUrl(target),
+			pageTitle: await target.title().catch(() => ''),
+			items: result.items
+		};
+	}
+
+	/**
+	 * 确保手上这张标签停在继续教育的选课列表
+	 *
+	 * 真实点击卡片必须有一张列表页。优先复用浏览器里已经开着的列表标签；
+	 * 当前页在播放 / 详情页时另开一张，绝不能把正在播的视频顶掉。
+	 */
+	private async ensureChinahrtListPage(page: Page, suppliedUrl: string): Promise<Page> {
+		if (/#\/v_selected_course/i.test(safePageUrl(page))) return page;
+
+		if (this.browser) {
+			const existing = this.browser
+				.pages()
+				.find((item) => !item.isClosed() && /#\/v_selected_course/i.test(safePageUrl(item)));
+			if (existing) {
+				await existing.bringToFront().catch(() => {});
+				return existing;
+			}
+		}
+
+		/** 计划 id 只能从直链里拿：接口读课程时拼的就是这个地址 */
+		let listUrl = CHINAHRT_PLAN_URL;
+		const hashIndex = suppliedUrl.indexOf('#');
+		if (hashIndex >= 0) {
+			try {
+				const hash = suppliedUrl.slice(hashIndex);
+				const q = new URLSearchParams(hash.indexOf('?') >= 0 ? hash.slice(hash.indexOf('?') + 1) : '');
+				const trainplanId = q.get('trainplanId') || '';
+				const platformId = q.get('platformId') || '';
+				if (trainplanId) {
+					listUrl =
+						'https://gp.chinahrt.com/index.html#/v_selected_course?' +
+						new URLSearchParams({ trainplanId, platformId }).toString();
+				}
+			} catch (e) {}
+		}
+
+		let target = page;
+		const current = safePageUrl(page);
+		if (!/(^|\.)chinahrt\.com$/i.test(hostOfUrl(current)) || /#\/v_(video|courseDetails)/i.test(current)) {
+			const opened = await this.browser?.newPage().catch(() => null);
+			if (opened) target = opened;
+		}
+
+		this.info(`[远程] 打开继续教育选课列表：${listUrl}`);
+		await target.goto(listUrl, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => undefined);
+		await target.bringToFront().catch(() => {});
+		/** 列表是接口异步渲染，留一拍再找卡片 */
+		await new Promise<void>((resolve) => setTimeout(resolve, 2500));
+		/** 记住这张列表页：下一门进课还从这里点，别再去别处找 */
+		this.automationPage = target;
+		return target;
+	}
+
+	/**
+	 * 在选课列表里找到目标课程的卡片，需要时点「下一页」
+	 *
+	 * 列表服务端分页（每页 20 门），42 门课要翻 3 页；只在当前页找的话，
+	 * 第二页之后的课永远点不到。上限 8 页足够覆盖常见计划，也避免死循环。
+	 */
+	private async findChinahrtCard(page: Page, courseName: string): Promise<ElementHandle | null> {
+		for (let round = 0; round < 8; round++) {
+			const hit = await page.evaluate(locateChinahrtCardInPage, { name: courseName }).catch(() => null);
+			if (hit) {
+				const cards = await page.$$('.course-list li').catch(() => [] as ElementHandle[]);
+				const card = cards[hit.index];
+				if (card) {
+					this.info(`[远程] 课程卡片已定位（第 ${round + 1} 页）：${hit.name}`);
+					return card;
+				}
+			}
+			const turned = await page.evaluate(clickChinahrtNextPageInPage).catch(() => false);
+			if (!turned) break;
+			await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+		}
+		return null;
+	}
+
+	/**
+	 * 继续教育：让落地的详情 / 学习页「整页加载」一次
+	 *
+	 * 平台的课程切换全是 hash 路由（`#/v_courseDetails` → `#/v_video`），而扩展的
+	 * 脚本引擎只在文档加载时匹配路由。只做 hash 跳转的话，学习脚本不会启动：
+	 * 视频能播（平台自己播），但脚本不接管、也不上报运行状态，桌面端的流光就不亮。
+	 *
+	 * 这里轮询当前地址：
+	 *   - 落到 `#/v_video`：重载一次就能让学习脚本启动（实测重载后立刻开始上报）；
+	 *   - 停在 `#/v_courseDetails`：先重载让详情脚本跑起来，它会自动切到第一节。
+	 */
+	private async settleChinahrtStudyPage(page: Page): Promise<boolean> {
+		let reloadedDetail = false;
+		for (let round = 0; round < 12; round++) {
+			if (page.isClosed()) return false;
+			const url = safePageUrl(page);
+
+			if (/#\/v_video/i.test(url)) {
+				this.info('[远程] 继续教育：学习页整页加载，让学习脚本接管');
+				await page
+					.reload({ waitUntil: 'domcontentloaded', timeout: 45000 })
+					.catch((e: any) => this.warn('[远程] 学习页重载失败：', String(e && e.message ? e.message : e)));
+				/** 播放器与目录都是异步渲染，留一拍再交给上层读状态 */
+				await new Promise<void>((resolve) => setTimeout(resolve, 3000));
+				return true;
+			}
+
+			if (/#\/v_courseDetails/i.test(url)) {
+				if (!reloadedDetail) {
+					reloadedDetail = true;
+					this.info('[远程] 继续教育：详情页整页加载，让详情脚本自动进入第一节');
+					await page
+						.reload({ waitUntil: 'domcontentloaded', timeout: 45000 })
+						.catch((e: any) => this.warn('[远程] 详情页重载失败：', String(e && e.message ? e.message : e)));
+					await new Promise<void>((resolve) => setTimeout(resolve, 3000));
+					continue;
+				}
+				/** 重载过仍停在详情页：交给上层，不要把时间耗在这里 */
+				return /#\/v_courseDetails/i.test(safePageUrl(page));
+			}
+
+			await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+		}
+		return /#\/v_video/i.test(safePageUrl(page));
+	}
+
+	/**
 	 * 继续教育：进入「培训计划」下的选课列表
 	 *
 	 * 它的 `listUrl` 只能写「我的课程」（`#/v_trainplan_list`：培训计划列表），
@@ -2593,50 +3123,54 @@ export class ScriptWorker {
 			await new Promise<void>((resolve) => setTimeout(resolve, 2000));
 		}
 
+		/**
+		 * 页面内只能用 Promise 链：这里若写 async/await，es2016 会降级出 `__awaiter`，
+		 * 页面里没有这个 helper，evaluate 抛错后被 catch 吞掉，最后总是「没找到计划」。
+		 */
 		const plan = await page
-			.evaluate(async () => {
-				const readToken = () => {
-					try {
-						return sessionStorage.getItem('jwtToken') || '';
-					} catch (e) {
-						return '';
-					}
-				};
-				const token = readToken();
-				const headers: { [key: string]: string } = token ? { hrttoken: token } : {};
-				const getJson = async (url: string) => {
-					try {
-						return await fetch(url, { credentials: 'include', headers: headers }).then((r) => r.json());
-					} catch (e) {
-						return null;
-					}
-				};
-
-				const planRes = await getJson('/gp6/lms/stu/trainplan/list?isFinish=0&t=' + Date.now());
-				const plans = (planRes && planRes.data && planRes.data.listData) || [];
-				for (const item of plans.slice(0, 5)) {
-					const trainplanId = String((item && item.id) || '');
-					if (!trainplanId) continue;
-					const platformId = String((item && (item.platform_id || item.platformId)) || '');
-					const qs = new URLSearchParams({
-						trainplanId: trainplanId,
-						platformId: platformId,
-						curPage: '1',
-						pageSize: '100',
-						selectCourseClassId: '',
-						classType: '',
-						learnFinish: '',
-						sortField: '1',
-						sortType: 'DESC',
-						t: String(Date.now())
-					});
-					const listRes = await getJson(
-						'/gp6/lms/stu/trainplanCourseHandle/selected_course?' + qs.toString()
-					);
-					const list = (listRes && listRes.data && listRes.data.courseStudyList) || [];
-					if (list.length) return { trainplanId: trainplanId, platformId: platformId };
+			.evaluate(() => {
+				const clean = (value: any) => String(value == null ? '' : value).trim();
+				let token = '';
+				try {
+					token = sessionStorage.getItem('jwtToken') || '';
+				} catch (e) {
+					token = '';
 				}
-				return null;
+				const headers: { [key: string]: string } = token ? { hrttoken: token } : {};
+				const getJson = (url: string) =>
+					fetch(url, { credentials: 'include', headers: headers })
+						.then((response) => response.json())
+						.catch(() => null);
+
+				return getJson('/gp6/lms/stu/trainplan/list?isFinish=0&t=' + Date.now()).then((res: any) => {
+					const plans = (res && res.data && res.data.listData) || [];
+					const tryPlan = (index: number): Promise<any> => {
+						if (index >= plans.length || index >= 5) return Promise.resolve(null);
+						const item = plans[index];
+						const trainplanId = clean(item && item.id);
+						if (!trainplanId) return tryPlan(index + 1);
+						const platformId = clean(item && (item.platform_id || item.platformId));
+						const qs = new URLSearchParams({
+							trainplanId: trainplanId,
+							platformId: platformId,
+							curPage: '1',
+							pageSize: '100',
+							selectCourseClassId: '',
+							classType: '',
+							learnFinish: '',
+							sortField: '1',
+							sortType: 'DESC',
+							t: String(Date.now())
+						});
+						return getJson('/gp6/lms/stu/trainplanCourseHandle/selected_course?' + qs.toString()).then(
+							(listRes: any) => {
+								const list = (listRes && listRes.data && listRes.data.courseStudyList) || [];
+								return list.length ? { trainplanId: trainplanId, platformId: platformId } : tryPlan(index + 1);
+							}
+						);
+					};
+					return tryPlan(0);
+				});
 			})
 			.catch(() => null);
 
@@ -2650,16 +3184,23 @@ export class ScriptWorker {
 			new URLSearchParams({ trainplanId: plan.trainplanId, platformId: plan.platformId }).toString();
 		this.info(`[远程] 进入继续教育选课列表：${plan.trainplanId}`);
 		/** 只改 hash：同站前端路由，不需要整页刷新，也不会弹新标签 */
-		await page.evaluate((h: string) => {
-			location.hash = h;
-		}, hash).catch(() => undefined);
+		await page
+			.evaluate((h: string) => {
+				location.hash = h;
+			}, hash)
+			.catch(() => undefined);
 		await page.bringToFront().catch(() => undefined);
 		await new Promise<void>((resolve) => setTimeout(resolve, 2500));
 		return page;
 	}
 
 	/** 进入指定课程（列表项由 listCourses 打标记，这里按标记点击或直接跳转） */
-	async enterCourse(options: { id: string; name?: string }): Promise<{ url: string; title: string; moved: boolean }> {
+	async enterCourse(options: {
+		id: string;
+		name?: string;
+		/** 课程直链：继续教育按接口分页读课程时拿不到 DOM 标记，只能靠这个地址进课 */
+		url?: string;
+	}): Promise<{ url: string; title: string; moved: boolean }> {
 		if (!this.browser) throw new Error('浏览器尚未启动');
 		/**
 		 * 换课开始：先清掉上一门课残留的同步记录
@@ -2688,9 +3229,11 @@ export class ScriptWorker {
 		}
 
 		const wantName = String((options && options.name) || '').trim();
+		/** 直链只作兜底：继续教育必须真实点击卡片，靠它记着 trainplanId 找回列表 */
+		const suppliedUrl = String((options && options.url) || '').trim();
 
 		/** 优先用读课程列表那一页：上面的 `data-hh-course` 标记就是在这里打的 */
-		const page = await this.acquireAutomationPage();
+		let page = await this.acquireAutomationPage();
 
 		/**
 		 * 同一个登录陷阱：智慧树登录中心也在平台域名下，会被当成课程页。
@@ -2699,6 +3242,30 @@ export class ScriptWorker {
 		 */
 		if (isLoginPageUrl(safePageUrl(page))) {
 			throw new Error('登录还没有完成，暂时不能进入课程。请先在浏览器里完成登录 / 安全验证，再进入。');
+		}
+
+		/**
+		 * 继续教育：先回到选课列表，按课程名找到卡片
+		 *
+		 * 这个平台的详情页只能由卡片上的 `goCourseDetail()` 打开：直接拼
+		 * `#/v_courseDetails?…` 开新标签会被路由守卫弹回列表，表现就是
+		 * 「点了课程却跳到了错误的地方」。所以进课一律走真实点击。
+		 *
+		 * 列表是服务端分页的，目标课程可能不在当前页：这里先定位，找不到
+		 * 就点「下一页」继续翻（最多 8 页）。
+		 */
+		let chinahrtCard: ElementHandle | null = null;
+		const entryPlatform =
+			detectCoursePlatform(safePageUrl(page)) ||
+			/** 手上是空白页时，直链本身就是最可靠的平台线索 */
+			detectCoursePlatform(suppliedUrl) ||
+			this.rememberedPlatform();
+		if (wantName && entryPlatform && entryPlatform.id === 'chinahrt') {
+			page = await this.ensureChinahrtListPage(page, suppliedUrl);
+			chinahrtCard = await this.findChinahrtCard(page, wantName);
+			if (!chinahrtCard) {
+				this.warn('[远程] 继续教育：列表里没有找到课程卡片，退回直链进入（可能被弹回列表）');
+			}
 		}
 
 		/**
@@ -2716,11 +3283,14 @@ export class ScriptWorker {
 			return { handle: null, frame: null };
 		};
 
-		const located = await findMarked(id);
+		const located = chinahrtCard
+			? { handle: chinahrtCard, frame: null as Frame | null }
+			: await findMarked(id);
 		let handle: ElementHandle | null = located.handle;
 		/** 抽到课程的 frame：重定位抽取要在同一个 frame 里做，否则抽到的是另一份 DOM */
 		let courseFrame: Frame | null = located.frame;
-		let directUrl = '';
+		/** 已定位到卡片时不要预置直链，否则会跳过真实点击 */
+		let directUrl = !chinahrtCard && /^https?:/i.test(suppliedUrl) ? suppliedUrl : '';
 
 		/**
 		 * 每轮抽课都会重新编号（c1/c2/…），手机端如果还拿着上一轮的列表来点，
@@ -2743,7 +3313,7 @@ export class ScriptWorker {
 			}
 		}
 
-		if (!handle) {
+		if (!handle && !directUrl) {
 			/**
 			 * 页面在中途刷新/跳转过，之前的标记就没了。
 			 * 按课程名重新抽取一次再定位，比直接报「列表过期」体验好得多
@@ -2820,23 +3390,63 @@ export class ScriptWorker {
 		if (linkTarget) {
 			this.info(`[远程] 进入课程：${linkTarget}`);
 			/**
-			 * 新开标签进入：课程列表页得留着，用户才能接着点下一门
-			 * （以前直接 `page.goto` 会把列表页顶掉，想换门课只能手工退回来）。
+			 * 继续教育：必须在**列表页里改 hash** 进详情
+			 *
+			 * 平台详情页是 SPA 内部路由，直接新开标签打开 `#/v_courseDetails?…`
+			 * 时路由守卫找不到列表上下文，几秒后会把页面弹回 `#/v_selected_course`
+			 * —— 表现就是「点了课程，跳转到了错误的地方（又回到列表）」。
+			 * 复用列表标签改 hash 与用户在平台里点卡片的效果一致，详情页才能留住。
+			 *
+			 * 代价是列表页被顶掉，但读课程走接口、不依赖 DOM，下一门会自动切回列表。
 			 */
-			const tab = await page
-				.context()
-				.newPage()
-				.catch(() => null);
-			if (tab) {
-				await tab
-					.goto(linkTarget, { waitUntil: 'domcontentloaded', timeout: 45000 })
-					.catch((e: any) => this.warn('[远程] 打开课程页失败：', String(e && e.message ? e.message : e)));
-				enteredPage = tab;
+			const linkPlatform = detectCoursePlatform(linkTarget);
+			if (linkPlatform && linkPlatform.id === 'chinahrt') {
+				const hashIndex = linkTarget.indexOf('#');
+				const hashTarget = hashIndex >= 0 ? linkTarget.slice(hashIndex) : '';
+				/** 优先用同站的列表标签，没有就新建一张 */
+				const host =
+					[page, ...this.browser.pages()]
+						.filter((item) => !item.isClosed())
+						.find((item) => /(^|\.)chinahrt\.com$/i.test(hostOfUrl(safePageUrl(item)))) || page;
+				await host.bringToFront().catch(() => undefined);
+				/** 空白页（刚启动 / 刚新开）没有 SPA 可路由，先落到平台上再改 hash */
+				if (!/^https:/i.test(safePageUrl(host))) {
+					await host
+						.goto(CHINAHRT_PLAN_URL, { waitUntil: 'domcontentloaded', timeout: 45000 })
+						.catch(() => undefined);
+					await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+				}
+				await host
+					.evaluate((hash: string) => {
+						location.hash = hash;
+					}, hashTarget)
+					.catch((e: any) => this.warn('[远程] 继续教育切详情失败：', String(e && e.message ? e.message : e)));
+				/** SPA 路由要等详情页接口回来，太早读状态会读到列表页的 DOM */
+				await new Promise<void>((resolve) => setTimeout(resolve, 2500));
+				enteredPage = host;
+				moved = /#\/v_(courseDetails|video)/i.test(safePageUrl(host));
+				/** 同样是 hash 跳转：必须整页加载一次，扩展的学习脚本才会启动 */
+				if (moved) await this.settleChinahrtStudyPage(host);
 			} else {
-				await page.goto(linkTarget, { waitUntil: 'domcontentloaded', timeout: 45000 });
-				enteredPage = page;
+				/**
+				 * 新开标签进入：课程列表页得留着，用户才能接着点下一门
+				 * （以前直接 `page.goto` 会把列表页顶掉，想换门课只能手工退回来）。
+				 */
+				const tab = await page
+					.context()
+					.newPage()
+					.catch(() => null);
+				if (tab) {
+					await tab
+						.goto(linkTarget, { waitUntil: 'domcontentloaded', timeout: 45000 })
+						.catch((e: any) => this.warn('[远程] 打开课程页失败：', String(e && e.message ? e.message : e)));
+					enteredPage = tab;
+				} else {
+					await page.goto(linkTarget, { waitUntil: 'domcontentloaded', timeout: 45000 });
+					enteredPage = page;
+				}
+				moved = true;
 			}
-			moved = true;
 		} else {
 			/** 没有 href 的卡片（Vue/React 站点靠 click 跳转）只能点 */
 			this.info('[远程] 课程卡片无直链，改为点击进入');
@@ -2853,6 +3463,7 @@ export class ScriptWorker {
 			const area = areaSelector ? await handle!.$(areaSelector).catch(() => null) : null;
 			/** 有专属点击区域就点它，否则点卡片本身 */
 			const clickTarget = area || handle!;
+			const clickPlatformId = detectCoursePlatform(page.url())?.id || '';
 
 			const covered = await clickTarget
 				.evaluate((el) => {
@@ -2862,12 +3473,19 @@ export class ScriptWorker {
 				})
 				.catch(() => false);
 
-			if (covered) {
+			/**
+			 * 继续教育必须走真实鼠标点击
+			 *
+			 * 详情页由卡片的 `goCourseDetail()` 打开，脚本派发 click 常常触发不到
+			 * Vue 的渲染委托（表现为点了没反应）。所以这里即使探到「被遮挡」也优先
+			 * 用 Playwright 的真实点击（`force` 只跳过可操作性检查，事件仍是真鼠标事件）。
+			 */
+			if (covered && clickPlatformId !== 'chinahrt') {
 				this.warn('[远程] 课程卡片被透明层遮挡，改用脚本派发点击');
 				await clickTarget.evaluate((el) => (el as HTMLElement).click()).catch(() => {});
 			} else {
 				await clickTarget
-					.click({ timeout: 3000 })
+					.click({ timeout: 4000, force: clickPlatformId === 'chinahrt' })
 					.catch(() => clickTarget.evaluate((el) => (el as HTMLElement).click()).catch(() => {}));
 			}
 			await page.waitForTimeout(3000);
@@ -2875,6 +3493,41 @@ export class ScriptWorker {
 			/** 只有「新开了标签」或「当前页地址变了」才算真的进去了 */
 			moved = this.browser.pages().length > before || page.url() !== urlBefore;
 			if (moved) enteredPage = await this.pickEnteredPage(page, before);
+
+			/**
+			 * 继续教育：封面悬浮层 `span.bg` 才是最稳的入口
+			 *
+			 * 点标题栏没反应时（个别卡片把监听只挂在封面上）再补一次真实点击，
+			 * 仍然用 Playwright 的鼠标事件，而不是 `el.click()`。
+			 */
+			if (!moved && clickPlatformId === 'chinahrt') {
+				const cover = await handle!.$('span.bg').catch(() => null);
+				if (cover) {
+					this.info('[远程] 继续教育：改点封面进入');
+					await cover
+						.click({ timeout: 4000, force: true })
+						.catch(() => cover.evaluate((el) => (el as HTMLElement).click()).catch(() => {}));
+					await page.waitForTimeout(3000);
+					moved = this.browser.pages().length > before || page.url() !== urlBefore;
+					if (moved) enteredPage = await this.pickEnteredPage(page, before);
+				}
+			}
+
+			/**
+			 * 继续教育：进课落地后强制整页加载一次
+			 *
+			 * 这个平台全是 hash 路由，而扩展的脚本只在**整页加载**时匹配路由：
+			 * 点卡片只产生一次 hash 变化，`#/v_video` 的学习脚本永远不会启动 ——
+			 * 表现就是「视频照样播、脚本不接管、流光不亮」。
+			 * 实测：hash 进入后 0 条状态上报；同一地址整页刷新后立刻开始每 20 秒上报。
+			 *
+			 * 所以等它落到详情 / 学习页后重载一次，让扩展在新文档上匹配到路由。
+			 * 刚进课，重载不会丢掉已看的进度。
+			 */
+			if (clickPlatformId === 'chinahrt') {
+				const settled = await this.settleChinahrtStudyPage(enteredPage || page);
+				if (settled) moved = true;
+			}
 
 			/**
 			 * 卡片本身不跳转的站点（智慧树共享课）：

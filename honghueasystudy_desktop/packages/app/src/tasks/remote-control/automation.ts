@@ -128,7 +128,12 @@ export class AutomationRunner {
 	}
 
 	/** 重新读取课程列表 */
-	async refresh(opts: { uid: string; refresh?: boolean }): Promise<AutomationJob> {
+	async refresh(opts: {
+		uid: string;
+		refresh?: boolean;
+		planId?: string;
+		platformId?: string;
+	}): Promise<AutomationJob> {
 		const uid = String((opts && opts.uid) || '');
 		if (!uid) throw new Error('缺少浏览器实例');
 
@@ -137,7 +142,9 @@ export class AutomationRunner {
 
 		const result = await this.dispatch('course.list', {
 			uid,
-			refresh: !(opts && opts.refresh === false)
+			refresh: !(opts && opts.refresh === false),
+			planId: String((opts && opts.planId) || ''),
+			platformId: String((opts && opts.platformId) || '')
 		});
 
 		this.applyCourses(job, result);
@@ -150,7 +157,7 @@ export class AutomationRunner {
 	}
 
 	/** 进入课程（进入后由桌面端扩展里的刷课脚本接管） */
-	async enter(opts: { uid: string; id: string; name?: string }): Promise<{ url: string; title: string }> {
+	async enter(opts: { uid: string; id: string; name?: string; url?: string }): Promise<{ url: string; title: string }> {
 		const uid = String((opts && opts.uid) || '');
 		const id = String((opts && opts.id) || '');
 		if (!uid || !id) throw new Error('缺少参数');
@@ -158,7 +165,8 @@ export class AutomationRunner {
 		const result: { url: string; title: string; moved?: boolean } = await this.dispatch('course.enter', {
 			uid,
 			id,
-			name: (opts && opts.name) || ''
+			name: (opts && opts.name) || '',
+			url: (opts && opts.url) || ''
 		});
 
 		const job = this.jobs.get(uid);

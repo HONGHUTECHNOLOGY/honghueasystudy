@@ -118,6 +118,14 @@ export interface AutomationStudy {
 	/** 已刷完的课程：批量刷课时跳过，可一键清除 */
 	done: AutomationDoneRecord[];
 	/**
+	 * 继续教育：课程挂在培训计划下，自动刷课时要按同一个计划重读课程列表
+	 *
+	 * 没有计划层的平台（超星 / 智慧树）这些字段为空，行为与以前完全一致。
+	 */
+	planId?: string;
+	planName?: string;
+	platformId?: string;
+	/**
 	 * 进课后自动打开哪一块
 	 *
 	 * 默认 `chapter`，与升级前「进课就找第一个未完成章节」的行为保持一致：
@@ -148,7 +156,16 @@ export const WEEK_LABELS = ['周日', '周一', '周二', '周三', '周四', '�
 export function defaultBrowserAutomation(): BrowserAutomation {
 	return {
 		version: AUTOMATION_VERSION,
-		study: { enabled: false, course: null, courses: [], done: [], target: 'chapter' },
+		study: {
+			enabled: false,
+			course: null,
+			courses: [],
+			done: [],
+			planId: '',
+			planName: '',
+			platformId: '',
+			target: 'chapter'
+		},
 		schedule: {
 			enabled: false,
 			startTime: '08:00',
@@ -182,6 +199,9 @@ export function normalizeBrowserAutomation(input: any): BrowserAutomation {
 			course: courses[0] || null,
 			courses,
 			done: normalizeDone(study.done),
+			planId: String(study.planId || ''),
+			planName: String(study.planName || ''),
+			platformId: String(study.platformId || ''),
 			target: normalizeTarget(study.target)
 		},
 		schedule: {

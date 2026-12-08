@@ -396,60 +396,104 @@
 			<a-spin
 				v-if="picking"
 				style="width: 100%"
-				tip="正在读取课程列表（若登录脚本还在跑，会等它跑完）…"
+				:tip="pickerTip"
 			/>
 			<template v-else>
-				<p
-					v-if="!courses.length"
-					class="text-secondary"
-					style="font-size: 13px"
-				>
-					{{ pickerError || '没有读到课程。请确认浏览器已登录，然后重试。' }}
-				</p>
-				<template v-else>
-					<div class="picker-head">
-						<a-checkbox
-							:model-value="allSelected"
-							:indeterminate="someSelected"
-							@change="toggleAll"
-						>
-							全选（{{ courses.length }} 门）
-						</a-checkbox>
-						<span
-							class="text-secondary"
-							style="font-size: 12px"
-						>
-							已选 {{ selectedKeys.length }} 门 · 已刷完 {{ pickerDoneCount }} 门
-						</span>
-					</div>
+				<!-- 继续教育：第一步先选培训计划，课程都挂在计划下面 -->
+				<template v-if="plans.length">
+					<div class="picker-head">① 选择培训计划</div>
 					<div
-						v-for="course in courses"
-						:key="pickKey(course)"
+						v-for="item in plans"
+						:key="item.id"
 						class="pick-item"
-						:class="{ picked: selectedKeys.includes(pickKey(course)) }"
-						@click="togglePick(course)"
+						:class="{ picked: selectedPlanId === item.id }"
+						@click="selectPlan(item)"
 					>
-						<a-checkbox
-							:model-value="selectedKeys.includes(pickKey(course))"
-							@click.stop
-							@change="togglePick(course)"
-						/>
+						<span class="course-name">{{ item.name }}</span>
 						<a-tag
-							v-if="course.label"
+							v-if="item.id === plan.study.planId"
 							size="small"
 							color="arcoblue"
 						>
-							{{ course.label }}
+							上次使用
 						</a-tag>
-						<span class="course-name">{{ course.name }}</span>
 						<a-tag
-							v-if="isPickedDone(course)"
+							v-if="item.finished"
 							size="small"
-							color="green"
+							color="gray"
 						>
-							已刷完
+							已结束
 						</a-tag>
 					</div>
+				</template>
+
+				<p
+					v-if="plans.length && !selectedPlanId"
+					class="text-secondary"
+					style="font-size: 13px"
+				>
+					{{ pickerError || '请先选择上面的培训计划，再选课程。课程列表会按分页读完整。' }}
+				</p>
+
+				<template v-if="!plans.length || selectedPlanId">
+					<div
+						v-if="plans.length"
+						class="picker-head mt-2"
+					>
+						② 选择课程（已读完整分页，可多选）
+					</div>
+					<p
+						v-if="!courses.length"
+						class="text-secondary"
+						style="font-size: 13px"
+					>
+						{{ pickerError || '没有读到课程。请确认浏览器已登录，然后重试。' }}
+					</p>
+					<template v-else>
+						<div class="picker-head">
+							<a-checkbox
+								:model-value="allSelected"
+								:indeterminate="someSelected"
+								@change="toggleAll"
+							>
+								全选（{{ courses.length }} 门）
+							</a-checkbox>
+							<span
+								class="text-secondary"
+								style="font-size: 12px"
+							>
+								已选 {{ selectedKeys.length }} 门 · 已刷完 {{ pickerDoneCount }} 门
+							</span>
+						</div>
+						<div
+							v-for="course in courses"
+							:key="pickKey(course)"
+							class="pick-item"
+							:class="{ picked: selectedKeys.includes(pickKey(course)) }"
+							@click="togglePick(course)"
+						>
+							<a-checkbox
+								:model-value="selectedKeys.includes(pickKey(course))"
+								@click.stop
+								@change="togglePick(course)"
+							/>
+							<a-tag
+								v-if="course.label"
+								size="small"
+								color="arcoblue"
+							>
+								{{ course.label }}
+							</a-tag>
+							<span class="course-name">{{ course.name }}</span>
+							<a-tag
+								v-if="isPickedDone(course)"
+								size="small"
+								color="green"
+							>
+								已刷完
+							</a-tag>
+						</div>
+					</template>
 				</template>
 			</template>
 		</div>
@@ -458,7 +502,7 @@
 			<a-button
 				size="small"
 				:loading="picking"
-				@click="loadCourses"
+				@click="reloadPicker"
 			>
 				重新读取
 			</a-button>
@@ -471,7 +515,7 @@
 			<a-button
 				size="small"
 				type="primary"
-				:disabled="!selectedKeys.length || picking"
+				:disabled="!selectedKeys.length || picking || (!!plans.length && !selectedPlanId)"
 				@click="confirmPick"
 			>
 				确定（{{ selectedKeys.length }}）
@@ -493,6 +537,7 @@ import {
 	enterNextChapter,
 	fetchCatalog,
 	fetchCourseList,
+	fetchCoursePlans,
 	openCatalog,
 	pauseStudy,
 	readPlan,
@@ -555,7 +600,17 @@ const state = reactive({
 	showPicker: false
 });
 
+interface CoursePlan {
+	id: string;
+	name: string;
+	platformId: string;
+	finished: boolean;
+}
+
 const courses = reactive<{ id: string; name: string; url: string; label?: string }[]>([]);
+/** 继续教育第一步读到的培训计划；其它平台为空，保持原来的一步选课 */
+const plans = reactive<CoursePlan[]>([]);
+const selectedPlanId = ref('');
 const busyState = reactive({ picking: false, launching: false, running: false });
 const pickerError = ref('');
 /** 课程列表来自哪个平台（选课时写进方案） */
@@ -563,6 +618,11 @@ const coursePlatform = ref('');
 
 const picking = computed(() => busyState.picking);
 const launching = computed(() => busyState.launching);
+const pickerTip = computed(() =>
+	plans.length && !selectedPlanId.value
+		? '正在读取培训计划（若登录脚本还在跑，会等它跑完）…'
+		: '正在读取课程列表（若登录脚本还在跑，会等它跑完）…'
+);
 
 const status = computed(
 	() =>
@@ -816,45 +876,65 @@ function clearDone(): void {
 	Message.success('已清除刷课记录，这些课会重新排队');
 }
 
-async function openPicker(): Promise<void> {
-	state.showPicker = true;
-	await loadCourses();
+/** 选课要有真实页面，浏览器没起来就先拉起来 */
+async function ensurePickerBrowser(): Promise<void> {
+	if (Process.from(props.browser.uid)) return;
+	busyState.launching = true;
+	try {
+		await props.browser.launch();
+		await waitLaunched(2 * 60 * 1000);
+	} finally {
+		busyState.launching = false;
+	}
 }
 
-async function loadCourses(): Promise<void> {
+/** 真正读课程：有 planId 时 worker 会按计划分页读完整列表 */
+async function readCourses(planId: string, platformId: string): Promise<void> {
+	pickerError.value = '';
+	/** 子进程会等登录脚本跑完再读，这里不用自己猜时间 */
+	const result = await fetchCourseList(props.browser.uid, { refresh: true, planId, platformId });
+	courses.splice(0, courses.length, ...(result.courses || []));
+	coursePlatform.value = result.platform || '';
+	if (!courses.length) pickerError.value = result.hint || '没有读到课程，请确认账号已登录。';
+
+	/**
+	 * 预选：已有选择就沿用，否则默认全选
+	 *
+	 * 点开弹窗通常就是想「按顺序全刷一遍」，默认全选能少点一次；
+	 * 已经有勾选时沿用，避免每次重开都把用户的手动选择冲掉。
+	 */
+	const chosen = new Set((plan.study.courses || []).map((item) => item.name));
+	const preset = courses.filter((course) => chosen.has(course.name)).map((course) => pickKey(course));
+	selectedKeys.value = preset.length ? preset : courses.map((course) => pickKey(course));
+}
+
+async function openPicker(): Promise<void> {
+	state.showPicker = true;
+	await loadPlans();
+}
+
+/**
+ * 第一步：读培训计划
+ *
+ * 继续教育必须在计划层停下让用户选，不能替用户挑第一个有课的计划；
+ * 其它平台 worker 会返回空计划列表，这里就直接走原来的单步选课。
+ */
+async function loadPlans(): Promise<void> {
 	if (busyState.picking) return;
 	busyState.picking = true;
 	pickerError.value = '';
-
 	try {
-		/** 浏览器没起来就先拉起来：读课程必须有真实页面 */
-		if (!Process.from(props.browser.uid)) {
-			busyState.launching = true;
-			await props.browser.launch();
-			busyState.launching = false;
-			await waitLaunched(2 * 60 * 1000);
+		await ensurePickerBrowser();
+		const result = await fetchCoursePlans(props.browser.uid, { refresh: true });
+		plans.splice(0, plans.length, ...(result.plans || []));
+		selectedPlanId.value = '';
+		courses.splice(0, courses.length);
+		selectedKeys.value = [];
+		if (plans.length) {
+			if (result.hint) pickerError.value = result.hint;
+			return;
 		}
-		/**
-		 * 不再靠 sleep 猜登录脚本跑完没有：子进程会先等启动时的登录脚本结束，
-		 * 才真正读课程列表，这里直接调用即可。
-		 */
-		const result = await fetchCourseList(props.browser.uid, { refresh: true });
-		courses.splice(0, courses.length, ...(result.courses || []));
-		/** 记下这批课程来自哪个平台：选课时要写进方案，决定要不要显示三栏目录 */
-		coursePlatform.value = result.platform || '';
-		if (!courses.length) {
-			pickerError.value = result.hint || '没有读到课程，请确认账号已登录。';
-		}
-
-		/**
-		 * 预选：已有选择就沿用，否则默认全选
-		 *
-		 * 点开弹窗通常就是想「按顺序全刷一遍」，默认全选能少点一次；
-		 * 已经有勾选时沿用，避免每次重开都把用户的手动选择冲掉。
-		 */
-		const chosen = new Set((plan.study.courses || []).map((item) => item.name));
-		const preset = courses.filter((course) => chosen.has(course.name)).map((course) => pickKey(course));
-		selectedKeys.value = preset.length ? preset : courses.map((course) => pickKey(course));
+		await readCourses('', '');
 	} catch (e) {
 		pickerError.value = e instanceof Error ? e.message : String(e);
 	} finally {
@@ -863,10 +943,43 @@ async function loadCourses(): Promise<void> {
 	}
 }
 
+/** 第二步：选中计划后才读该计划下的课程 */
+async function selectPlan(item: CoursePlan): Promise<void> {
+	if (busyState.picking) return;
+	selectedPlanId.value = item.id;
+	courses.splice(0, courses.length);
+	selectedKeys.value = [];
+	await loadCourses();
+}
+
+async function loadCourses(): Promise<void> {
+	if (busyState.picking || (plans.length && !selectedPlanId.value)) return;
+	busyState.picking = true;
+	try {
+		const picked = plans.find((item) => item.id === selectedPlanId.value);
+		await readCourses(selectedPlanId.value, picked ? picked.platformId : '');
+	} catch (e) {
+		pickerError.value = e instanceof Error ? e.message : String(e);
+	} finally {
+		busyState.picking = false;
+		busyState.launching = false;
+	}
+}
+
+/** 「重新读取」：还没选计划时重读计划，已选计划时重读该计划的课程 */
+async function reloadPicker(): Promise<void> {
+	if (plans.length && !selectedPlanId.value) await loadPlans();
+	else await loadCourses();
+}
+
 function confirmPick(): void {
 	const picked = courses.filter((course) => selectedKeys.value.includes(pickKey(course)));
 	if (!picked.length) {
 		Message.warning('至少选一门课');
+		return;
+	}
+	if (plans.length && !selectedPlanId.value) {
+		Message.warning('请先选择培训计划');
 		return;
 	}
 
@@ -878,15 +991,35 @@ function confirmPick(): void {
 		label: course.label || '',
 		platform: coursePlatform.value
 	}));
-	rememberCourses(props.browser, ordered);
+	const studyPlan = plans.length
+		? (() => {
+				const current = plans.find((item) => item.id === selectedPlanId.value);
+				return {
+					id: selectedPlanId.value,
+					name: current ? current.name : '',
+					platformId: current ? current.platformId : ''
+				};
+		  })()
+		: undefined;
+	rememberCourses(props.browser, ordered, studyPlan);
 	Object.assign(plan, readPlan(props.browser));
 	plan.study.enabled = true;
 	state.showPicker = false;
 	Message.success(
 		ordered.length > 1
-			? `已记住 ${ordered.length} 门课程，将从第一门开始按顺序自动刷`
-			: `已记住课程：${ordered[0].name}，之后每次启动都会自动进入`
+			? `已记住 ${ordered.length} 门课程，开始按顺序自动刷`
+			: `已记住课程：${ordered[0].name}，开始自动进入`
 	);
+
+	/**
+	 * 点「确定」就是明确要它现在开始
+	 *
+	 * 只写方案的话要等调度器下一拍（20 秒）才动，用户看到的是「选完了什么都没发生」。
+	 * 这里直接跑一次；已经在跑时 `runStudy` 内部有锁，重复调用会安全返回当前状态。
+	 */
+	runStudyNow(props.browser.uid).catch((e: unknown) => {
+		Message.error(e instanceof Error ? e.message : String(e));
+	});
 }
 
 async function runNow(): Promise<void> {

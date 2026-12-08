@@ -419,7 +419,17 @@ async function executeCommand(action: string, payload: any): Promise<any> {
 
 			const refresh = !(payload && payload.refresh === false);
 			/** 子进程会先等启动时的登录脚本跑完（手机在登录没完成时也可能来读），超时要覆盖这段等待 */
-			return running.callWorkerTimeout('listCourses', [{ refresh }], COURSE_LIST_TIMEOUT);
+			return running.callWorkerTimeout(
+				'listCourses',
+				[
+					{
+						refresh,
+						planId: String((payload && payload.planId) || ''),
+						platformId: String((payload && payload.platformId) || '')
+					}
+				],
+				COURSE_LIST_TIMEOUT
+			);
 		}
 
 		case 'course.enter': {
@@ -432,7 +442,11 @@ async function executeCommand(action: string, payload: any): Promise<any> {
 			/** 带上课程名：页面若已刷新（标记丢失），子进程按名称重新定位 */
 			const name = String((payload && payload.name) || '');
 
-			const result = await running.callWorkerTimeout('enterCourse', [{ id, name }], 90 * 1000);
+			const result = await running.callWorkerTimeout(
+				'enterCourse',
+				[{ id, name, url: String((payload && payload.url) || '') }],
+				90 * 1000
+			);
 			/**
 			 * 顺手判定这套课程页有没有「章节 / 作业 / 考试」三栏
 			 *
@@ -486,7 +500,14 @@ async function executeCommand(action: string, payload: any): Promise<any> {
 
 		case 'automation.courses': {
 			const refresh = !(payload && payload.refresh === false);
-			return plain(await fetchCourseList(uid, { refresh }));
+			/** 继续教育必须先选计划：手机端沿用桌面端保存的计划，读同一计划下的课程 */
+			return plain(
+				await fetchCourseList(uid, {
+					refresh,
+					planId: String((payload && payload.planId) || ''),
+					platformId: String((payload && payload.platformId) || '')
+				})
+			);
 		}
 
 		case 'automation.run': {
