@@ -27,7 +27,15 @@ function buildApp() {
 	// --x64/--arm64 被当作位置参数丢弃后按宿主架构打包（mac-x64 曾因此实际产出 arm64 dmg
 	// 且 chrome/ocr/cloudflared 因目录后缀不匹配全部缺失）。
 	let cmd;
-	if (platform === 'linux' && arch === 'arm64') {
+	if (platform === 'win') {
+		// Windows 单独一条链路（dist:win:<arch>）：跳过 electron-builder 的整包原生重编。
+		// 依赖树里 dbus-next 的 optional 依赖 usocket 只支持 Unix（include <sys/un.h>），
+		// Windows 上 node-gyp 必然失败；且 electron-builder 23.6 在 Windows 会把 pnpm.cjs
+		// 当可执行文件 fork，报 `%1 is not a valid Win32 application`，连重编都没开始。
+		// 原生模块只剩 keytar，由 ensure-keytar-napi.js 换装 Node-API 预编译包，与 ABI 无关。
+		// mac/linux 仍走 dist:<arch>，由 electron-builder 正常重编。
+		cmd = `pnpm run dist:win:${arch}`;
+	} else if (platform === 'linux' && arch === 'arm64') {
 		// electron-builder 的 fpm（deb/rpm 打包工具）仅有 linux-x86 预编译包，在 arm64 主机上 Exec format error；
 		// AppImage 工具链（appimage-12.0.1）自带 linux-arm64 二进制与 runtime-arm64，故 linux-arm64 仅构建 AppImage
 		cmd = 'pnpm run dist:arm64-appimage';

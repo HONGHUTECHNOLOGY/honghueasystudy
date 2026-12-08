@@ -129,7 +129,7 @@
 ```bash
 pnpm install        # 安装依赖
 pnpm build:ext      # 构建浏览器扩展，产物在 extension/
-pnpm build:desktop  # 构建桌面端（会先构建扩展再打包桌面端）
+pnpm build:desktop  # 构建桌面端（会先构建扩展再打包，含 lint 门，详见下方「打包」）
 ```
 
 桌面端源码位于 `honghueasystudy_desktop/`，也可以单独开发调试：
@@ -138,6 +138,41 @@ pnpm build:desktop  # 构建桌面端（会先构建扩展再打包桌面端）
 pnpm -C honghueasystudy_desktop dev        # 主进程 + 渲染端 + 页面热更新
 pnpm -C honghueasystudy_desktop dev:web    # 只调渲染端
 ```
+
+## 打包
+
+安装包统一输出到 `honghueasystudy_desktop/packages/app/dist/`。
+
+### 浏览器扩展
+
+```bash
+pnpm build:ext      # 构建到 extension/
+pnpm pack:ext       # 额外生成 extension/extension.zip（商店与 Release 用）
+```
+
+### Windows（本地打包）
+
+```bash
+pnpm build:ext
+pnpm -C honghueasystudy_desktop exec gulp -f ./scripts/tsc.js
+pnpm -C honghueasystudy_desktop exec gulp -f ./scripts/build-app.js
+```
+
+这两步 gulp 即 `pnpm -C honghueasystudy_desktop build` 去掉 lint 前置门的版本（仓库既有 lint 债会让 `pnpm lint` 失败，CI 也绕开它），会构建前端与远程控制台、准备 chrome/ocr/cloudflared 资源，最后调 `dist:win:x64`。产物为 `dist/honghueasystudy-<version>-setup-win-x64.exe` 与同名 `.blockmap`。
+
+只重打安装包、不重建前端与资源时（依赖已就绪，最快）：
+
+```bash
+pnpm -C honghueasystudy_desktop/packages/app dist:win:x64
+```
+
+Windows 链路刻意跳过 electron-builder 的整包原生重编（`-c.npmRebuild=false`）：依赖树里 `dbus-next` 的 optional 依赖 `usocket` 只支持 Unix，Windows 上 node-gyp 必然失败，electron-builder 23.6 还会把 `pnpm.cjs` 当可执行文件 fork。原生模块只剩 `keytar`，由 `scripts/ensure-keytar-napi.js` 换装 Node-API（与 Electron 版本无关）预编译包，换装后仍加载失败会直接中止，避免产出加密降级的安装包。
+
+打包前请完全退出正在运行的「鸿鹄易学」（含托盘/后台进程），否则 `dist/win-unpacked` 被占用会报 `Access is denied`；完整流程里的 `build-app.js` 会提前拦下这种占用。
+
+### macOS / Linux（GitHub Actions）
+
+mac 与 linux 一律交给 `.github/workflows/desktop-build.yml`（tag 触发或手动 dispatch）：三平台矩阵都会调 `scripts/build-app.js`，mac/linux 走 `dist:<arch>`（linux-arm64 为 `dist:arm64-appimage`），原生模块由 electron-builder 正常重编。Linux x64 打包要求 `honghueasystudy_desktop/bin/ocr/linux-x64/ocr.zip` 存在，CI 会自动从 `ocr-linux` Release 拉取；本地构建需手动放入。
 
 ## 相关链接
 

@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="e15a4a51-ff01-432d-96f7-2e3a998cd967";
+var __HH_BRIDGE_KEY__="f06a43fa-5408-4c66-bb40-bfda21f83c5d";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
