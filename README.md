@@ -80,6 +80,13 @@
 - **蓝牙打卡**：模拟 iBeacon / Eddystone / AltBeacon 等 BLE 广播，考勤只认蓝牙信标的课也能打；三个桌面系统都用系统自带接口真实发射，不改驱动
 - **本地加密**：所有配置经 AES-256-GCM 加密落盘，密钥保存在系统密钥链，数据不离开本机
 
+### 下载与安装
+
+安装包随 Release 一起发布；Linux 推荐 AppImage，免安装直接运行。
+
+- [GitCode Releases](https://gitcode.com/honghutech/honghueasystudy/releases)（国内推荐）
+- [GitHub Releases](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases)
+
 ## 超星签到助手
 
 桌面端内置的独立签到模块，解决「上课时人不在、签到错过就没了」的问题。
@@ -116,13 +123,6 @@
 - **浏览器卡片**：启动 / 关闭实例、查看实时截图、切换标签页、直接打开课程链接
 - **自动执行**：编辑并触发刷课方案与定时方案，查看下一次执行时间
 - **签到**：查看账号状态、检测活动、一键签到
-
-### 下载与安装
-
-安装包随 Release 一起发布；Linux 推荐 AppImage，免安装直接运行。
-
-- [GitCode Releases](https://gitcode.com/honghutech/honghueasystudy/releases)（国内推荐）
-- [GitHub Releases](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases)
 
 ## 浏览器扩展
 
