@@ -1,6 +1,20 @@
 # Changelog
 
 
+## [5.13.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.12.0...v5.13.0) (2026-12-08)
+
+
+### ✨ 新功能
+
+* **bluetooth:** 新增蓝牙打卡（BLE 信标广播模拟） ([dc8d895](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/dc8d895cbb463e04711b2a30f2a190a99bc5dcfc))
+* **desktop:** 差分基准迁到 userData 并按版本校验，安装后留存安装包 ([b2d63a9](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/b2d63a91cebe42363c13cb9edf445c304c401d0c))
+* **platform:** 接入继续教育在线学习平台（chinahrt） ([18ce853](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/18ce8532c7e7ad6888b8a3dd8122b02e99619575))
+
+
+### 🐛 问题修复
+
+* **zhs:** 共享课切节按页面类型判断当前节，避免合成点击被风控踢回首页 ([bd3f84c](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/bd3f84ca8df52a5c4d935d9322be2490b8c2fb93))
+
 ## [5.12.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.11.1...v5.12.0) (2026-12-05)
 
 
