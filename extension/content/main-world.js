@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="f06a43fa-5408-4c66-bb40-bfda21f83c5d";
+var __HH_BRIDGE_KEY__="a49e58c8-5cb6-426e-a9b2-33affea6d286";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -12882,6 +12882,40 @@ ${options.note}`;
           }, 3e3);
           lib.$message.info({ content: "3秒后开始学习", duration: 3 });
           const remotePage = processor.remotePage;
+          const isCurrentJob = (el) => {
+            if (!el)
+              return false;
+            if (type === "新共享课" || type === "新智慧共享课") {
+              return el.classList.contains("current");
+            }
+            if (type === "AI课程") {
+              return el.classList.contains("current_play") || el.classList.contains("activeNode") || el.classList.contains("active");
+            }
+            return el.classList.contains("current_play");
+          };
+          const realMouseClick = async (target) => {
+            const remote = remotePage;
+            if (!remote || typeof remote["mouse.click"] !== "function")
+              return false;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              lib.$$el(".el-collapse-item__wrap").forEach((el) => el.style.display = "");
+              target.scrollIntoView({ behavior: "auto", block: "center" });
+              await lib.$.sleep(150);
+              const rect = target.getBoundingClientRect();
+              if (rect.width && rect.height) {
+                await withTimeout(
+                  remote["mouse.click"](
+                    Math.round(rect.left + rect.width / 2),
+                    Math.round(rect.top + rect.height / 2)
+                  ),
+                  8e3,
+                  "补点切换章节"
+                );
+                return true;
+              }
+            }
+            return false;
+          };
           const study2 = async (opts) => {
             if (state$8.study.stop === false) {
               if (!opts.next)
@@ -12905,14 +12939,28 @@ ${options.note}`;
                     await withTimeout(remotePage.click(".title-box"), 6e3, "展开章节列表远程点击");
                     await lib.$.sleep(200);
                   }
-                  await withTimeout(remotePage.click(item), 8e3, "切换章节远程点击");
-                  await lib.$.sleep(1e3);
-                  await withTimeout(remotePage.click(item), 8e3, "切换章节远程点击");
-                  await lib.$.sleep(1e3);
-                  if (item.classList.contains("current_play") === false) {
-                    $console.warn("远程点击未生效，改用本地点击切换章节");
-                    await safeClick(item);
+                  if (isCurrentJob(item)) {
+                    $console.log("当前已在目标章节，跳过切换点击");
+                  } else {
+                    await withTimeout(remotePage.click(item), 8e3, "切换章节远程点击");
                     await lib.$.sleep(1e3);
+                    await withTimeout(remotePage.click(item), 8e3, "切换章节远程点击");
+                    await lib.$.sleep(1e3);
+                    if (!isCurrentJob(item)) {
+                      const clicked = await realMouseClick(item);
+                      if (!clicked) {
+                        if (type === "共享课" || type === "AI课程") {
+                          $console.warn("远程点击未生效，改用本地点击切换章节");
+                          await safeClick(item);
+                        } else {
+                          $console.warn("远程点击未生效：新共享课页面只认真实鼠标点击，已跳过本地合成点击");
+                        }
+                      }
+                      await lib.$.sleep(1e3);
+                      if (!isCurrentJob(item)) {
+                        $console.warn("补点后仍未切到目标章节：" + processor.getChapterName(item));
+                      }
+                    }
                   }
                 } else {
                   await safeClick(item);
