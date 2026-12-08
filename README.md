@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-	<source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/header/grid.svg?title=%E9%B8%BF%E9%B9%84%E6%98%93%E5%AD%A6&subtitle=%E8%87%AA%E5%8A%A8%E5%88%B7%E8%AF%BE%20%C2%B7%20AI%20%E7%AD%94%E9%A2%98%20%C2%B7%20%E9%A2%98%E5%BA%93%E6%90%9C%E9%A2%98%20%C2%B7%20%E8%B6%85%E6%98%9F%E7%AD%BE%E5%88%B0&logo=https%3A%2F%2Fraw.githubusercontent.com%2FHONGHUTECHNOLOGY%2Fhonghueasystudy%2Fmain%2Ficon%2Ficon.png&theme=blue&mode=dark&radius=28">
-	<img src="https://shieldcn.dev/header/grid.svg?title=%E9%B8%BF%E9%B9%84%E6%98%93%E5%AD%A6&subtitle=%E8%87%AA%E5%8A%A8%E5%88%B7%E8%AF%BE%20%C2%B7%20AI%20%E7%AD%94%E9%A2%98%20%C2%B7%20%E9%A2%98%E5%BA%93%E6%90%9C%E9%A2%98%20%C2%B7%20%E8%B6%85%E6%98%9F%E7%AD%BE%E5%88%B0&logo=https%3A%2F%2Fraw.githubusercontent.com%2FHONGHUTECHNOLOGY%2Fhonghueasystudy%2Fmain%2Ficon%2Ficon.png&theme=blue&mode=light&radius=28" alt="鸿鹄易学 · 自动刷课 / AI 答题 / 题库搜题 / 超星签到" width="750">
+	<source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/header/grid.svg?title=%E9%B8%BF%E9%B9%84%E6%98%93%E5%AD%A6&subtitle=%E8%87%AA%E5%8A%A8%E5%88%B7%E8%AF%BE%20%C2%B7%20AI%20%E7%AD%94%E9%A2%98%20%C2%B7%20%E9%A2%98%E5%BA%93%E6%90%9C%E9%A2%98%20%C2%B7%20%E8%B6%85%E6%98%9F%E7%AD%BE%E5%88%B0%20%C2%B7%20%E8%93%9D%E7%89%99%E6%89%93%E5%8D%A1&logo=https%3A%2F%2Fraw.githubusercontent.com%2FHONGHUTECHNOLOGY%2Fhonghueasystudy%2Fmain%2Ficon%2Ficon.png&theme=blue&mode=dark&radius=28">
+	<img src="https://shieldcn.dev/header/grid.svg?title=%E9%B8%BF%E9%B9%84%E6%98%93%E5%AD%A6&subtitle=%E8%87%AA%E5%8A%A8%E5%88%B7%E8%AF%BE%20%C2%B7%20AI%20%E7%AD%94%E9%A2%98%20%C2%B7%20%E9%A2%98%E5%BA%93%E6%90%9C%E9%A2%98%20%C2%B7%20%E8%B6%85%E6%98%9F%E7%AD%BE%E5%88%B0%20%C2%B7%20%E8%93%9D%E7%89%99%E6%89%93%E5%8D%A1&logo=https%3A%2F%2Fraw.githubusercontent.com%2FHONGHUTECHNOLOGY%2Fhonghueasystudy%2Fmain%2Ficon%2Ficon.png&theme=blue&mode=light&radius=28" alt="鸿鹄易学 · 自动刷课 / AI 答题 / 题库搜题 / 超星签到 / 蓝牙打卡" width="750">
 </picture>
 
 <br>
@@ -27,7 +27,7 @@
 
 ## 简介
 
-鸿鹄易学是一款面向网课学习场景的开源自动化工具，提供**桌面端**与**浏览器扩展**两种使用方式。两者功能同源：桌面端内置了同款扩展并自动安装、自动升级，在此之上还提供浏览器多开、定时任务、远程控制与超星签到等无人值守能力。
+鸿鹄易学是一款面向网课学习场景的开源自动化工具，提供**桌面端**与**浏览器扩展**两种使用方式。两者功能同源：桌面端内置了同款扩展并自动安装、自动升级，在此之上还提供浏览器多开、定时任务、远程控制、超星签到与蓝牙打卡等无人值守能力。
 
 ## 功能
 
@@ -64,6 +64,7 @@
 | 无人值守 | 定时到点自动拉起浏览器，跑完自动收尾 | 需手动打开课程页面 |
 | 手机操作 | 远程控制台，手机随时看进度、选课、签到 | 无 |
 | 签到 | 超星签到助手，自动检测 + 自动签到 | 无 |
+| 蓝牙打卡 | 模拟 BLE 信标广播，Windows / macOS / Linux 真实发射 | 无 |
 | 占用 | 需要运行桌面程序 | 只要浏览器 |
 | 功能 | 支持智慧树全功能操作 | 由于浏览器扩展限制，仅支持部分功能 |
 
@@ -76,14 +77,8 @@
 - **定时任务**：按实例配置每日定时，到点自动启动浏览器并执行「自动刷课 + 启动时脚本」；默认只在开始后 10 分钟内执行，错过就跳过当天，也可以改成当天任意时刻打开就补跑
 - **远程控制台**：手机浏览器扫码接入，随时查看截图、切换标签页、选课、签到
 - **超星签到助手**：自动检测签到活动并自动签到，支持手机远程签到
+- **蓝牙打卡**：模拟 iBeacon / Eddystone / AltBeacon 等 BLE 广播，考勤只认蓝牙信标的课也能打；三个桌面系统都用系统自带接口真实发射，不改驱动
 - **本地加密**：所有配置经 AES-256-GCM 加密落盘，密钥保存在系统密钥链，数据不离开本机
-
-### 下载与安装
-
-安装包随 Release 一起发布；Linux 推荐 AppImage，免安装直接运行。
-
-- [GitCode Releases](https://gitcode.com/honghutech/honghueasystudy/releases)（国内推荐）
-- [GitHub Releases](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases)
 
 ## 超星签到助手
 
@@ -97,6 +92,22 @@
 - **拍照签到**：本地选择图片上传
 - **远程签到**：在手机远程控制台上完成检测与签到，人在外面也能签
 
+## 蓝牙打卡
+
+面向「用蓝牙信标打卡」的打卡场景：桌面端可发送指定蓝牙信息，只认 BLE 广播的考勤 App / 小程序就会认为你已经到场。需要先读取蓝牙信标的信息后录入桌面端，可用nRF Connect或其他读取蓝牙信息的手机APP实现。
+
+- **五种模板**：iBeacon、Eddystone-UID、Eddystone-URL、AltBeacon，以及自定义 AD 数据段
+- **实时字节预算**：边填参数边预览拼好的 AD 结构与长度占用，超出 31 字节上限立即提示
+- **预设管理**：配置按预设保存，预设列表里的开关就是广播开关；同一时间只播一条，打开新的会自动停掉旧的
+- **三端真实发射**：Windows 走 WinRT 蓝牙广播发布者，macOS 走 CoreBluetooth（iBeacon 用 CLBeaconRegion 通道），Linux 走 BlueZ LEAdvertisement1，不需要改驱动或装虚拟串口
+
+
+| 平台 | 实现 | 限制 |
+| --- | --- | --- |
+| Windows | WinRT 蓝牙广播发布者（`hhble.exe`，缺失时用 PowerShell 现场编译同一份 C# 兜底） | 数据段只放行厂商数据（0xFF）与服务数据（0x16），不接受自定义名称；支持最长 200 字节的扩展广播 |
+| macOS | CoreBluetooth | iBeacon 走 `CLBeaconRegion` 通道，该模式不带设备名称；Eddystone 等自定义负载受系统限制，能否发出以实测为准 |
+| Linux | BlueZ `LEAdvertisement1`（实验性） | 需 BlueZ ≥ 5.50，且当前用户有注册广播的权限（部分发行版需加入 `bluetooth` 组） |
+
 
 ## 远程控制
 
@@ -105,6 +116,13 @@
 - **浏览器卡片**：启动 / 关闭实例、查看实时截图、切换标签页、直接打开课程链接
 - **自动执行**：编辑并触发刷课方案与定时方案，查看下一次执行时间
 - **签到**：查看账号状态、检测活动、一键签到
+
+### 下载与安装
+
+安装包随 Release 一起发布；Linux 推荐 AppImage，免安装直接运行。
+
+- [GitCode Releases](https://gitcode.com/honghutech/honghueasystudy/releases)（国内推荐）
+- [GitHub Releases](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases)
 
 ## 浏览器扩展
 
@@ -158,21 +176,17 @@ pnpm -C honghueasystudy_desktop exec gulp -f ./scripts/tsc.js
 pnpm -C honghueasystudy_desktop exec gulp -f ./scripts/build-app.js
 ```
 
-这两步 gulp 即 `pnpm -C honghueasystudy_desktop build` 去掉 lint 前置门的版本（仓库既有 lint 债会让 `pnpm lint` 失败，CI 也绕开它），会构建前端与远程控制台、准备 chrome/ocr/cloudflared 资源，最后调 `dist:win:x64`。产物为 `dist/honghueasystudy-<version>-setup-win-x64.exe` 与同名 `.blockmap`。
-
 只重打安装包、不重建前端与资源时（依赖已就绪，最快）：
 
 ```bash
 pnpm -C honghueasystudy_desktop/packages/app dist:win:x64
 ```
 
-Windows 链路刻意跳过 electron-builder 的整包原生重编（`-c.npmRebuild=false`）：依赖树里 `dbus-next` 的 optional 依赖 `usocket` 只支持 Unix，Windows 上 node-gyp 必然失败，electron-builder 23.6 还会把 `pnpm.cjs` 当可执行文件 fork。原生模块只剩 `keytar`，由 `scripts/ensure-keytar-napi.js` 换装 Node-API（与 Electron 版本无关）预编译包，换装后仍加载失败会直接中止，避免产出加密降级的安装包。
-
 打包前请完全退出正在运行的「鸿鹄易学」（含托盘/后台进程），否则 `dist/win-unpacked` 被占用会报 `Access is denied`；完整流程里的 `build-app.js` 会提前拦下这种占用。
 
-### macOS / Linux（GitHub Actions）
+### macOS / Linux
 
-mac 与 linux 一律交给 `.github/workflows/desktop-build.yml`（tag 触发或手动 dispatch）：三平台矩阵都会调 `scripts/build-app.js`，mac/linux 走 `dist:<arch>`（linux-arm64 为 `dist:arm64-appimage`），原生模块由 electron-builder 正常重编。Linux x64 打包要求 `honghueasystudy_desktop/bin/ocr/linux-x64/ocr.zip` 存在，CI 会自动从 `ocr-linux` Release 拉取；本地构建需手动放入。
+三平台矩阵都会调 `scripts/build-app.js`，mac/linux 走 `dist:<arch>`（linux-arm64 为 `dist:arm64-appimage`），原生模块由 electron-builder 正常重编。Linux x64 打包要求 `honghueasystudy_desktop/bin/ocr/linux-x64/ocr.zip` 存在，CI 会自动从 `ocr-linux` Release 拉取；本地构建需手动放入。
 
 ## 相关链接
 
