@@ -2125,6 +2125,65 @@ export const ZHSProject = Project.create({
 
 				const remotePage = processor.remotePage;
 
+				/**
+				 * 判断某一节是不是「当前播放节」
+				 *
+				 * 老共享课（studyvideoh5）挂在 current_play，AI 课资源卡挂在 activeNode / active，
+				 * 而新共享课、新智慧共享课（studyplush5、studywisdomh5）挂的是 current
+				 * （见 StudyPlusH5.getNext / WishdomH5.getNext）。
+				 *
+				 * 这里必须按页面类型取标记：写死 current_play 会让新页面上每一次切节都判成
+				 * 「未生效」，白跑一次本地合成点击 —— 新播放页对非 isTrusted 点击有风控，
+				 * 会暂停播放、弹警告，3 秒后把整张学习页踢回智慧树首页。
+				 */
+				const isCurrentJob = (el: HTMLElement) => {
+					if (!el) return false;
+					if (type === '新共享课' || type === '新智慧共享课') {
+						return el.classList.contains('current');
+					}
+					if (type === 'AI课程') {
+						return (
+							el.classList.contains('current_play') ||
+							el.classList.contains('activeNode') ||
+							el.classList.contains('active')
+						);
+					}
+					return el.classList.contains('current_play');
+				};
+
+				/**
+				 * 用真实鼠标（桌面端 Playwright）按坐标补点一次目标节
+				 *
+				 * `remotePage.click(element)` 是「滚动 → 等 500ms → 取 rect」的坐标点击，
+				 * 章节列表长、平滑滚动没停时取到的坐标已经过期，点出去会落到别的元素上。
+				 * 这里自己滚动并立刻取坐标，专门用于远程点击没生效后的补点。
+				 *
+				 * @returns 是否真的发出了点击；没有真实鼠标通道（纯扩展）时返回 false
+				 */
+				const realMouseClick = async (target: HTMLElement) => {
+					const remote = remotePage as any;
+					if (!remote || typeof remote['mouse.click'] !== 'function') return false;
+					for (let attempt = 0; attempt < 3; attempt++) {
+						// 目标节可能还在收起的章里，收起时 rect 恒为 0，点出去等于点了视口左上角
+						$$el('.el-collapse-item__wrap').forEach((el) => ((el as HTMLElement).style.display = ''));
+						target.scrollIntoView({ behavior: 'auto', block: 'center' });
+						await $.sleep(150);
+						const rect = target.getBoundingClientRect();
+						if (rect.width && rect.height) {
+							await withTimeout(
+								remote['mouse.click'](
+									Math.round(rect.left + rect.width / 2),
+									Math.round(rect.top + rect.height / 2)
+								),
+								8000,
+								'补点切换章节'
+							);
+							return true;
+						}
+					}
+					return false;
+				};
+
 				const study = async (opts: { next: boolean }) => {
 					if (state.study.stop === false) {
 						// 首次进入/刷新/重启时，章节列表比「已完成」标记先渲染，
@@ -2154,18 +2213,39 @@ export const ZHSProject = Project.create({
 									await withTimeout(remotePage.click('.title-box'), 6000, '展开章节列表远程点击');
 									await $.sleep(200);
 								}
-								// 远程动作必须带超时：页面没被桌面端接管时请求会被挂住或直接拒绝，
-								// 没有超时整条学习链就卡在这里，界面一直停在「即将学习」不动
-								await withTimeout(remotePage.click(item), 8000, '切换章节远程点击');
-								await $.sleep(1000);
-								// 两次点击修复黑屏问题
-								await withTimeout(remotePage.click(item), 8000, '切换章节远程点击');
-								await $.sleep(1000);
-								// 远程没点动（页面未接管/被拦）就本地补一次，否则永远停在当前视频
-								if (item.classList.contains('current_play') === false) {
-									$console.warn('远程点击未生效，改用本地点击切换章节');
-									await safeClick(item);
+								// 已经是目标节就别再点：进入课程时首节通常本来就是当前节，
+								// 重复点同一节会重新拉一次视频源，平台也会把它当成异常操作
+								if (isCurrentJob(item)) {
+									$console.log('当前已在目标章节，跳过切换点击');
+								} else {
+									// 远程动作必须带超时：页面没被桌面端接管时请求会被挂住或直接拒绝，
+									// 没有超时整条学习链就卡在这里，界面一直停在「即将学习」不动
+									await withTimeout(remotePage.click(item), 8000, '切换章节远程点击');
 									await $.sleep(1000);
+									// 两次点击修复黑屏问题
+									await withTimeout(remotePage.click(item), 8000, '切换章节远程点击');
+									await $.sleep(1000);
+									// 远程没点动（页面未接管/被拦）就补一次，否则永远停在当前视频
+									if (!isCurrentJob(item)) {
+										const clicked = await realMouseClick(item);
+										if (!clicked) {
+											/**
+											 * 没有真实鼠标通道时，老页面可以本地合成点击兜底；
+											 * 新共享课页面只认 isTrusted 事件，合成点击会被风控踢回首页，
+											 * 宁可停在这一节并提示，也不要把学习页弄没。
+											 */
+											if (type === '共享课' || type === 'AI课程') {
+												$console.warn('远程点击未生效，改用本地点击切换章节');
+												await safeClick(item);
+											} else {
+												$console.warn('远程点击未生效：新共享课页面只认真实鼠标点击，已跳过本地合成点击');
+											}
+										}
+										await $.sleep(1000);
+										if (!isCurrentJob(item)) {
+											$console.warn('补点后仍未切到目标章节：' + processor.getChapterName(item));
+										}
+									}
 								}
 							} else {
 								await safeClick(item);
