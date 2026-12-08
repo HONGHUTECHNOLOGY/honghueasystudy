@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>鸿鹄易学 - 网课自动学习助手 | 自动刷课 · AI 答题 · 超星签到</title>
-  <meta name="description" content="鸿鹄易学是一款支持超星学习通、知到智慧树、职教云、智慧职教、雨课堂、中国大学MOOC、U校园、讯飞智课、实验室安全考试平台九大网课平台的浏览器插件与桌面端软件，集自动刷课、AI 自动答题、视频弹题、题库搜题、超星签到与手机远程控制于一体，MIT 开源。">
-  <meta name="keywords" content="鸿鹄易学,网课助手,自动刷课,AI答题,视频弹题,超星签到,远程控制,超星学习通,智慧树,职教云,雨课堂,中国大学MOOC,U校园,讯飞智课,实验室安全考试平台">
+  <title>鸿鹄易学 - 网课自动学习助手 | 自动刷课 · AI 答题 · 超星签到 · 蓝牙打卡</title>
+  <meta name="description" content="鸿鹄易学是一款支持超星学习通、知到智慧树、职教云、智慧职教、雨课堂、中国大学MOOC、U校园、讯飞智课、实验室安全考试平台九大网课平台的浏览器插件与桌面端软件，集自动刷课、AI 自动答题、视频弹题、题库搜题、超星签到、蓝牙打卡（BLE 信标广播模拟）与手机远程控制于一体，MIT 开源。">
+  <meta name="keywords" content="鸿鹄易学,网课助手,自动刷课,AI答题,视频弹题,超星签到,蓝牙打卡,BLE信标,蓝牙考勤,远程控制,超星学习通,智慧树,职教云,雨课堂,中国大学MOOC,U校园,讯飞智课,实验室安全考试平台">
   <meta name="author" content="鸿鹄科技">
   <meta property="og:type" content="website">
   <meta property="og:title" content="鸿鹄易学 - 网课自动学习助手">
-  <meta property="og:description" content="自动刷课 · AI 答题 · 超星签到 · 覆盖九大网课平台。浏览器插件 × 桌面工作站，MIT 开源。">
+  <meta property="og:description" content="自动刷课 · AI 答题 · 超星签到 · 蓝牙打卡 · 覆盖九大网课平台。浏览器插件 × 桌面工作站，MIT 开源。">
   <meta property="og:image" content="assets/img/icon.png">
   <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#1E6FFF">
@@ -49,6 +49,7 @@
       <nav class="nav-links" id="navLinks" aria-label="主导航">
         <a href="#platforms" data-scroll>支持平台</a>
         <a href="#features" data-scroll>功能</a>
+        <a href="#attendance" data-scroll>签到打卡</a>
         <a href="#desktop" data-scroll>桌面版</a>
         <a href="#faq" data-scroll>常见问题</a>
         <a class="btn btn-primary nav-cta" href="#download" data-scroll>立即安装</a>
@@ -234,29 +235,88 @@
             <p>操作面板随页面悬浮，状态一目了然；移动端同样适配，手机也能用。</p>
           </li>
           <li class="feature-card card" data-reveal="card-pop" style="--i:7">
-            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></div>
-            <h3>贴心小细节</h3>
-            <p>解除页面复制限制、禁止骚扰弹窗、系统通知提醒、自动检测更新。</p>
-          </li>
-          <li class="feature-card card" data-reveal="card-pop" style="--i:8">
             <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M9 15.5l2 2 4-4"/></svg></div>
             <h3>超星签到助手</h3>
             <p>自动轮询签到活动并监听班级群消息，普通、拍照、二维码、手势、位置、签到码六种类型全支持，人在外面也能远程签到。</p>
           </li>
-          <li class="feature-card card" data-reveal="card-pop" style="--i:9">
+          <li class="feature-card card" data-reveal="card-pop" style="--i:8">
             <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/><path d="M9.7 9.2a2.4 2.4 0 1 1 3.2 2.3c-.6.3-.9.8-.9 1.4v.3"/><path d="M12 16.2h.01"/></svg></div>
             <h3>视频弹题自动作答</h3>
             <p>播放中途弹出的题目自动识别并作答，超星、智慧树均已支持，AI 与题库双通道兜底。</p>
           </li>
-          <li class="feature-card card" data-reveal="card-pop" style="--i:10">
+          <li class="feature-card card" data-reveal="card-pop" style="--i:9">
             <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.6"/><path d="M11 18.5h2"/></svg></div>
             <h3>手机远程控制台</h3>
             <p>桌面端扫码接入，在手机上查看实时画面、切换标签页、选课、签到，随时掌握每个账号的进度。</p>
           </li>
-          <li class="feature-card card" data-reveal="card-pop" style="--i:11">
+          <li class="feature-card card" data-reveal="card-pop" style="--i:10">
             <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></div>
             <h3>定时任务 · 无人值守</h3>
             <p>按实例设定每日执行时间，到点自动拉起浏览器跑刷课方案，跑完自动收尾，支持托盘常驻与开机自启。</p>
+          </li>
+          <li class="feature-card card" data-reveal="card-pop" style="--i:11">
+            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 4.5-11 11"/></svg></div>
+            <h3>蓝牙打卡</h3>
+            <p>需要蓝牙打卡时，把蓝牙信标的信号读一次填进来，桌面端就能照着发；常用的地点存成预设，开关一开就生效。</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= 签到与打卡 ================= -->
+    <section class="section" id="attendance">
+      <div class="container">
+        <div class="section-head" data-reveal="head">
+          <span class="section-eyebrow">Attendance</span>
+          <h2 class="section-title"><span class="hl-mask"><span class="hl">签到与打卡，<span class="text-grad">都不必到场</span></span></span></h2>
+          <p class="section-sub">签到、打卡这类必须到场的环节，交给它：一个帮你盯着签到，一个帮你模拟蓝牙信号，人在别处也能按时完成。</p>
+        </div>
+
+        <h3 class="feature-group">超星签到助手</h3>
+        <ul class="feature-grid">
+          <li class="feature-card card" data-reveal="card-pop" style="--i:0">
+            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M20 8v6"/><path d="M23 11h-6"/></svg></div>
+            <h3>多个账号一起盯</h3>
+            <p>保存多个超星账号，各自盯着自己的课，不用来回切换、也不用守着手机。</p>
+          </li>
+          <li class="feature-card card" data-reveal="card-pop" style="--i:1">
+            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg></div>
+            <h3>群里发通知也能发现</h3>
+            <p>除了定时刷新签到列表，还会盯着班级群消息，老师刚发出签到就能跟上。</p>
+          </li>
+          <li class="feature-card card" data-reveal="card-pop" style="--i:2">
+            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></div>
+            <h3>自动签，也能只提醒</h3>
+            <p>开着就帮你签，关掉就只提醒、不代签，自己手动签到完全不受影响。</p>
+          </li>
+          <li class="feature-card card" data-reveal="card-pop" style="--i:3">
+            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M9 15.5l2 2 4-4"/></svg></div>
+            <h3>六种签到都认识</h3>
+            <p>普通、拍照、二维码、手势、位置、签到码都能处理；位置签到还能存几个备用地点，超出范围自动换。</p>
+          </li>
+        </ul>
+
+        <h3 class="feature-group">蓝牙打卡</h3>
+        <ul class="feature-grid">
+          <li class="feature-card card" data-reveal="card-pop" style="--i:0">
+            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11L12 22V2l5.5 4.5-11 11"/></svg></div>
+            <h3>获取蓝牙信号</h3>
+            <p>先用手机 App 读一下蓝牙信标发出的蓝牙信号（可使用 nRF Connect 之类的APP），把读到的数值填进面板，桌面端就能发出一样的信号。</p>
+          </li>
+          <li class="feature-card card" data-reveal="card-pop" style="--i:1">
+            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M6 8v8"/><path d="M12 5v14"/><path d="M18 9v6"/></svg></div>
+            <h3>实时计算字节</h3>
+            <p>边填边算还能放多少字节，超出可开启扩展广播功能</p>
+          </li>
+          <li class="feature-card card" data-reveal="card-pop" style="--i:2">
+            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="16" cy="12" r="3"/></svg></div>
+            <h3>预设就是开关</h3>
+            <p>常去的教室存成一条预设，打开开关就开始发、关掉就停；同一时间只会开一条，打开新的会自动停掉旧的。</p>
+          </li>
+          <li class="feature-card card" data-reveal="card-pop" style="--i:3">
+            <div class="icon-bubble"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg></div>
+            <h3>三个系统都能用</h3>
+            <p>Windows、macOS、Linux 都能发出真实的蓝牙信号，用的是系统自带的能力，不用装驱动、不用改设置。</p>
           </li>
         </ul>
       </div>
@@ -269,7 +329,7 @@
         <div class="section-head" data-reveal="head">
           <span class="section-eyebrow">What's New</span>
           <h2 class="section-title on-dark"><span class="hl-mask"><span class="hl">v{{VERSION}}</span></span><span class="hl-mask"><span class="hl text-grad">无人值守，全面进化</span></span></h2>
-          <p class="section-sub on-dark-sub">从「帮你点」到「不用管」：5.x 系列把签到、定时与远程接管补齐了。</p>
+          <p class="section-sub on-dark-sub">从「帮你点」到「不用管」：5.x 系列把签到、打卡、定时与远程接管补齐了。</p>
         </div>
         <ul class="whatsnew-grid">
           <li class="wn-card" data-reveal="slide-alt" style="--i:0">
@@ -289,8 +349,8 @@
           </li>
           <li class="wn-card" data-reveal="slide-alt" style="--i:3">
             <span class="wn-num">04</span>
-            <h3>更新与下载更省心</h3>
-            <p>更新包支持 GitCode 镜像与多源回退，探速选取可用源后静默覆盖安装，装完即用、无需卸载。</p>
+            <h3>蓝牙打卡</h3>
+            <p>需要使用蓝牙打卡？把蓝牙信标读一次，桌面端照着发同样的信号，手机上的打卡 App 就能正常打卡。</p>
           </li>
         </ul>
       </div>
@@ -308,10 +368,11 @@
             <li data-reveal="slide-left" style="--i:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>多账号批量刷课</strong><span>浏览器多开分身，独立登录态、分组、拖拽、标签管理</span></div></li>
             <li data-reveal="slide-left" style="--i:1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>自动登录 · 验证码破解</strong><span>OCR 图形验证码 + 滑块自动识别，覆盖四大平台</span></div></li>
             <li data-reveal="slide-left" style="--i:2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>超星签到助手</strong><span>六种签到类型自动检测，位置选点、拍照上传、远程签到</span></div></li>
-            <li data-reveal="slide-left" style="--i:3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>手机远程控制</strong><span>扫码接入，手机上实时看画面、切标签页、选课、签到</span></div></li>
-            <li data-reveal="slide-left" style="--i:4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>定时任务 · 无人值守</strong><span>按实例定时拉起、跑完自动收尾，后台托盘与开机自启</span></div></li>
-            <li data-reveal="slide-left" style="--i:5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>数据安全</strong><span>配置经 AES-256-GCM 加密，密钥存放于系统密钥链，不出本机</span></div></li>
-            <li data-reveal="slide-left" style="--i:6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>开箱即用</strong><span>内置定制 Chrome，自动安装鸿鹄易学扩展</span></div></li>
+            <li data-reveal="slide-left" style="--i:3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>蓝牙打卡</strong><span>模拟 iBeacon / Eddystone / AltBeacon 广播，三端系统接口真实发射</span></div></li>
+            <li data-reveal="slide-left" style="--i:4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>手机远程控制</strong><span>扫码接入，手机上实时看画面、切标签页、选课、签到</span></div></li>
+            <li data-reveal="slide-left" style="--i:5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>定时任务 · 无人值守</strong><span>按实例定时拉起、跑完自动收尾，后台托盘与开机自启</span></div></li>
+            <li data-reveal="slide-left" style="--i:6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>数据安全</strong><span>配置经 AES-256-GCM 加密，密钥存放于系统密钥链，不出本机</span></div></li>
+            <li data-reveal="slide-left" style="--i:7"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><div><strong>开箱即用</strong><span>内置定制 Chrome，自动安装鸿鹄易学扩展</span></div></li>
           </ul>
           <div class="hero-cta">
             <a class="btn btn-primary" data-reveal="pop" style="--dl:.9s" href="#download" data-scroll>
@@ -526,14 +587,18 @@
             <p>桌面版内置超星签到助手，可保存多个账号并轮询签到活动，同时监听班级群消息；开启自动签到后检测到活动直接签到，关闭时只提醒不代签。普通、拍照、二维码、手势、位置、签到码六种类型均支持。</p>
           </details>
           <details class="faq-item" name="faq" data-reveal="faq" style="--i:4">
+            <summary>蓝牙打卡怎么用？</summary>
+            <p>桌面版自带一个「蓝牙打卡」面板：先用手机 App（nRF Connect 之类）读一下教室里的打卡设备，把读到的数值填进面板、存成预设，打开开关就会发出同样的蓝牙信号。常见的 iBeacon、Eddystone、AltBeacon 等格式都支持，Windows、macOS、Linux 都能用；个别系统的限制面板里会直接提示。</p>
+          </details>
+          <details class="faq-item" name="faq" data-reveal="faq" style="--i:5">
             <summary>我的数据安全吗？</summary>
             <p>桌面版所有配置均经 AES-256-GCM 加密存储，加密密钥保存在操作系统密钥链中；所有数据留在本机，不经过任何第三方服务器。</p>
           </details>
-          <details class="faq-item" name="faq" data-reveal="faq" style="--i:5">
+          <details class="faq-item" name="faq" data-reveal="faq" style="--i:6">
             <summary>桌面版和浏览器插件是什么关系？</summary>
             <p>插件是核心功能本体；桌面版是多开管理与无人值守的运行环境，内置了同款插件并自动安装、自动升级。只用浏览器装插件即可，需要多账号批量时再上桌面版。</p>
           </details>
-          <details class="faq-item" name="faq" data-reveal="faq" style="--i:6">
+          <details class="faq-item" name="faq" data-reveal="faq" style="--i:7">
             <summary>它是开源的吗？</summary>
             <p>是。鸿鹄易学由鸿鹄科技开发，以 MIT 协议开源，完整代码托管在 GitCode 与 GitHub，欢迎 Star 与贡献。</p>
           </details>
