@@ -61,9 +61,9 @@ export const OFFLINE_PLATFORMS: CatalogEntry[] = [
 	},
 	{
 		name: '继续教育在线学习平台',
-		url: 'https://www.chinahrt.com/',
-		description: '专业技术人员继续教育，各省站点公需课与专业课学习入口',
-		icon: 'https://www.chinahrt.com/favicon.ico'
+		url: 'https://gp.chinahrt.com/',
+		description: '专业技术人员继续教育，培训计划与公需课、专业课学习入口',
+		icon: 'https://gp.chinahrt.com/favicon.ico'
 	}
 ];
 
