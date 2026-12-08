@@ -147,9 +147,14 @@ export interface RemoteServerContext {
 	/** 触发登录脚本（后台执行，立即返回 running 状态） */
 	startAutomation(opts: { uid: string; name: string; configs?: Record<string, any> }): AutomationJob;
 	/** 重新读取课程列表 */
-	refreshCourses(opts: { uid: string; refresh?: boolean }): Promise<AutomationJob>;
+	refreshCourses(opts: {
+		uid: string;
+		refresh?: boolean;
+		planId?: string;
+		platformId?: string;
+	}): Promise<AutomationJob>;
 	/** 进入课程 */
-	enterCourse(opts: { uid: string; id: string; name?: string }): Promise<{ url: string; title: string }>;
+	enterCourse(opts: { uid: string; id: string; name?: string; url?: string }): Promise<{ url: string; title: string }>;
 	/** 读取自动化方案（每次启动自动执行的那一份，脚本密码已脱敏） */
 	getPlan(uid: string): Promise<{ plan: any; scripts: any[] }>;
 	/** 保存自动化方案（密码留空 = 保持原值） */
@@ -542,7 +547,9 @@ export class RemoteServer {
 			try {
 				const job = await this.ctx.refreshCourses({
 					uid: String(body.uid || ''),
-					refresh: body.refresh !== false
+					refresh: body.refresh !== false,
+					planId: String(body.planId || ''),
+					platformId: String(body.platformId || '')
 				});
 				res.json({ ok: true, job });
 			} catch (e) {
@@ -560,7 +567,8 @@ export class RemoteServer {
 				const data = await this.ctx.enterCourse({
 					uid: String(body.uid || ''),
 					id: String(body.id || ''),
-					name: String(body.name || '')
+					name: String(body.name || ''),
+					url: String(body.url || '')
 				});
 				res.json({ ok: true, data });
 			} catch (e) {

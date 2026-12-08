@@ -390,12 +390,17 @@ export class RemoteControlService {
 	}
 
 	/** 重新读取课程列表（登录完成后的「刷新」按钮） */
-	refreshCourses(opts: { uid: string; refresh?: boolean }): Promise<AutomationJob> {
+	refreshCourses(opts: {
+		uid: string;
+		refresh?: boolean;
+		planId?: string;
+		platformId?: string;
+	}): Promise<AutomationJob> {
 		return this.automation.refresh(opts);
 	}
 
 	/** 进入课程（进入后由桌面端扩展里的刷课脚本接管） */
-	enterCourse(opts: { uid: string; id: string; name?: string }): Promise<{ url: string; title: string }> {
+	enterCourse(opts: { uid: string; id: string; name?: string; url?: string }): Promise<{ url: string; title: string }> {
 		return this.automation.enter(opts);
 	}
 

@@ -255,7 +255,24 @@ export function writePlan(browser: Browser, plan: any): BrowserAutomation {
 	if (studyChanged && next.study.enabled && next.study.course) {
 		/** 用户刚改了要刷的课/目标：这是明确要它跑，把上一轮的暂停解掉 */
 		delete studyPaused[browser.uid];
-		queueMicrotask(() => triggerStudy(browser.uid, '保存方案'));
+		queueMicrotask(() => {
+			/**
+			 * 正在跑就不要在这里改标记
+			 *
+			 * 界面点「确定」时选课弹窗自己会立刻开跑（`runStudyNow`），写方案只是后续效果。
+			 * 这时如果重置「本次启动已触发过」的标记，等这一轮刷完调度器又会被放行，
+			 * 白白再读一遍课程、再报一次「都已刷完」。
+			 */
+			if (studyLocks[browser.uid]) return;
+			/**
+			 * 一轮刷课结束后这个标记不会自动复位，而它挡的是「同一次启动重复拉起」。
+			 * 用户刷完一轮再重新选课保存时，保留它会让保存这一刻的触发被直接挡掉，
+			 * 只能等调度器下一拍（20 秒）才动 —— 表现就是「保存了却不会立刻开始」。
+			 */
+			studyTriggered[browser.uid] = false;
+			studyAttempts[browser.uid] = 0;
+			triggerStudy(browser.uid, '保存方案');
+		});
 	}
 
 	return saved;
@@ -292,7 +309,11 @@ export function rememberCourse(browser: Browser, course: CourseLike): BrowserAut
  * 已经从选择里删掉的课，它的「已刷完」记录也一并清掉 —— 用户把课删了，
  * 留着那条记录只会在下次重新加回来时莫名其妙地跳过。
  */
-export function rememberCourses(browser: Browser, courses: CourseLike[]): BrowserAutomation {
+export function rememberCourses(
+	browser: Browser,
+	courses: CourseLike[],
+	studyPlan?: { id: string; name: string; platformId: string }
+): BrowserAutomation {
 	const plan = readPlan(browser);
 
 	const seen = new Set<string>();
@@ -316,6 +337,10 @@ export function rememberCourses(browser: Browser, courses: CourseLike[]): Browse
 
 	plan.study.courses = list;
 	plan.study.course = list[0] || null;
+	/** 继续教育记住计划：下次自动刷课要按同一个计划重读课程，不能随机挑第一个 */
+	plan.study.planId = String((studyPlan && studyPlan.id) || '');
+	plan.study.planName = String((studyPlan && studyPlan.name) || '');
+	plan.study.platformId = String((studyPlan && studyPlan.platformId) || '');
 	plan.study.done = (plan.study.done || []).filter((item) =>
 		list.some((course) => course.name === item.name && (course.platform || '') === (item.platform || ''))
 	);
@@ -548,7 +573,9 @@ async function waitAutomationDone(uid: string, timeout: number): Promise<void> {
 async function listCoursesWithRetry(
 	uid: string,
 	proc: Process,
-	attempts = 3
+	attempts = 3,
+	planId = '',
+	platformId = ''
 ): Promise<{ courses: { id: string; name: string; url: string; label?: string }[]; platform: string; hint: string }> {
 	let last: any = { courses: [], platform: '', hint: '' };
 
@@ -557,7 +584,11 @@ async function listCoursesWithRetry(
 			state: 'running',
 			message: index === 0 ? '正在读取课程列表…' : `正在读取课程列表（第 ${index + 1}/${attempts} 次）…`
 		});
-		last = await proc.callWorkerTimeout('listCourses', [{ refresh: index === 0 }], COURSE_LIST_TIMEOUT);
+		last = await proc.callWorkerTimeout(
+			'listCourses',
+			[{ refresh: index === 0, planId: planId, platformId: platformId }],
+			COURSE_LIST_TIMEOUT
+		);
 		const count = last && Array.isArray(last.courses) ? last.courses.length : 0;
 		planLog(
 			uid,
@@ -605,9 +636,13 @@ export function pendingCourses(study: BrowserAutomation['study']): AutomationCou
 async function enterCourseOnce(
 	uid: string,
 	proc: Process,
-	hit: { id: string; name: string }
+	hit: { id: string; name: string; url?: string }
 ): Promise<{ url?: string; title?: string; moved?: boolean }> {
-	const result = await proc.callWorkerTimeout('enterCourse', [{ id: hit.id, name: hit.name }], 120 * 1000);
+	const result = await proc.callWorkerTimeout(
+		'enterCourse',
+		[{ id: hit.id, name: hit.name, url: hit.url || '' }],
+		120 * 1000
+	);
 	planLog(uid, `进入课程返回：${(result && result.url) || '（无地址）'}`);
 	if (result && result.moved === false) {
 		throw new Error(`点开了课程卡片，但页面没有跳转（当前仍是：${result.url || '课程列表页'}）。可能站点改了入口。`);
@@ -808,10 +843,19 @@ async function waitCourseFinished(
 			 * 「重新进一节未完成」的重试 —— 那套只管超星的三栏目录，必然失败，
 			 * 一门课就被白白跳过了。
 			 */
-			const onStudyPage = /\/knowledge\/(cards|studentstudy)|\/mycourse\/studentstudy|#\/v_video/i.test(
-				url
-			);
+			const onStudyPage = /\/knowledge\/(cards|studentstudy)|\/mycourse\/studentstudy|#\/v_video/i.test(url);
 			if (!onStudyPage) {
+				/**
+				 * 继续教育的课程详情页是「进课后的中间态」：详情页本身没有播放器，
+				 * 由扩展的详情脚本自动跳到第一节（`#/v_video`）。
+				 *
+				 * 这里如果立刻判「不在学习页」就会去走超星那套三栏重试，
+				 * 必然失败并把整门课跳过。所以先在详情页多等一会儿，
+				 * 让它自己进节；真的等不到再按异常处理。
+				 */
+				if (/#\/v_courseDetails/i.test(url) && Date.now() - startedAt < COURSE_NO_CONTENT_MS * 2) {
+					continue;
+				}
 				planLog(uid, `${courseName}：页面不在学习页（${url.slice(0, 90) || '无地址'}），重新进课重试`);
 				return 'stuck';
 			}
@@ -887,7 +931,7 @@ export async function runStudy(uid: string, opts?: { silent?: boolean }): Promis
 		 * 课程列表只读一次：每门课按名字重新定位，中途列表重排也能对上。
 		 * 列表页被关掉/被课程页顶掉时会重读，所以这里是 `let`。
 		 */
-		let list = await listCoursesWithRetry(uid, live);
+		let list = await listCoursesWithRetry(uid, live, 3, plan.study.planId, plan.study.platformId);
 		const failures: string[] = [];
 		let finished = 0;
 
@@ -908,7 +952,7 @@ export async function runStudy(uid: string, opts?: { silent?: boolean }): Promis
 			let hit = pickCourse(list.courses || [], course);
 			if (!hit) {
 				/** 列表页可能被关掉、或列表重排过：重读一次再判定 */
-				list = await listCoursesWithRetry(uid, proc, 2).catch(() => list);
+				list = await listCoursesWithRetry(uid, proc, 2, plan.study.planId, plan.study.platformId).catch(() => list);
 				hit = pickCourse(list.courses || [], course);
 			}
 			if (!hit) {
@@ -927,7 +971,7 @@ export async function runStudy(uid: string, opts?: { silent?: boolean }): Promis
 					 * 重读一次列表（worker 会自己找回 / 重开列表页）再试一次，别让整门课直接判死。
 					 */
 					planLog(uid, `${course.name}：进课失败 ${errorText(first)}，重读课程列表后重试`);
-					list = await listCoursesWithRetry(uid, proc, 2).catch(() => list);
+					list = await listCoursesWithRetry(uid, proc, 2, plan.study.planId, plan.study.platformId).catch(() => list);
 					const again = pickCourse(list.courses || [], course);
 					if (!again) throw first;
 					hit = again;
@@ -1162,7 +1206,7 @@ async function runStudySingle(uid: string, opts?: { silent?: boolean }): Promise
 		setStatus(uid, { state: 'waiting', message: '等待登录脚本执行完成…' });
 		await waitAutomationDone(uid, AUTOMATION_TIMEOUT);
 
-		const list = await listCoursesWithRetry(uid, proc);
+		const list = await listCoursesWithRetry(uid, proc, 3, plan.study.planId, plan.study.platformId);
 
 		const hit = pickCourse(list.courses || [], course);
 		if (!hit) {
@@ -1172,7 +1216,11 @@ async function runStudySingle(uid: string, opts?: { silent?: boolean }): Promise
 		planLog(uid, `选中「${hit.name}」（${hit.id}${hit.label ? '·' + hit.label : ''}）`);
 
 		setStatus(uid, { state: 'running', message: `正在进入课程：${hit.name}`, courseName: hit.name });
-		const result = await proc.callWorkerTimeout('enterCourse', [{ id: hit.id, name: hit.name }], 120 * 1000);
+		const result = await proc.callWorkerTimeout(
+			'enterCourse',
+			[{ id: hit.id, name: hit.name, url: hit.url || '' }],
+			120 * 1000
+		);
 		planLog(uid, `进入课程返回：${(result && result.url) || '（无地址）'}`);
 
 		/**
@@ -1277,17 +1325,41 @@ export async function runStudyNow(uid: string): Promise<StudyStatus> {
 	return runStudy(uid);
 }
 
+/**
+ * 读取继续教育「我的课程」里的培训计划（第一步）
+ *
+ * 课程挂在计划下，必须先选计划再读课程；非继续教育平台返回空列表。
+ */
+export async function fetchCoursePlans(
+	uid: string,
+	opts?: { refresh?: boolean }
+): Promise<{
+	platform: string;
+	plans: { id: string; name: string; platformId: string; finished: boolean }[];
+	hint: string;
+}> {
+	const proc = Process.from(uid);
+	if (!proc) throw new Error('请先启动浏览器');
+	if (proc.status !== 'launched') throw new Error('浏览器正在启动，请稍候');
+	const refresh = !opts || opts.refresh !== false;
+	return proc.callWorkerTimeout('listCoursePlans', [{ refresh }], COURSE_LIST_TIMEOUT);
+}
+
 /** 读取课程列表供用户选择（会导航到课程页，需要浏览器已启动） */
 export async function fetchCourseList(
 	uid: string,
-	opts?: { refresh?: boolean }
+	opts?: { refresh?: boolean; planId?: string; platformId?: string }
 ): Promise<{ courses: { id: string; name: string; url: string; label?: string }[]; platform: string; hint: string }> {
 	const proc = Process.from(uid);
 	if (!proc) throw new Error('请先启动浏览器');
 	if (proc.status !== 'launched') throw new Error('浏览器正在启动，请稍候');
 
 	const refresh = !opts || opts.refresh !== false;
-	return proc.callWorkerTimeout('listCourses', [{ refresh }], COURSE_LIST_TIMEOUT);
+	return proc.callWorkerTimeout(
+		'listCourses',
+		[{ refresh, planId: opts?.planId || '', platformId: opts?.platformId || '' }],
+		COURSE_LIST_TIMEOUT
+	);
 }
 
 // ---------------------------------------------------------------- 课程内容（章节 / 作业 / 考试）
