@@ -35,19 +35,23 @@ const electronExe = firstExisting(
 	path.join(appDir, 'node_modules', 'electron', 'dist', 'electron.exe')
 );
 
-/** 在 Electron 运行时里 require keytar，确认 ABI 匹配 */
+/**
+ * 在 Electron 运行时里 require keytar，确认 ABI 匹配。
+ * 找不到 Electron 可执行文件时返回 skipped：CI 的 pnpm 不会把 Electron 二进制落到
+ * node_modules/electron/dist（electron-builder 打包时另取缓存），此时只装 Node-API 包、不做运行时校验。
+ */
 function checkKeytar() {
 	if (!fs.existsSync(electronExe)) {
-		return { ok: false, reason: `找不到 Electron 可执行文件：${electronExe}（请先 pnpm install）` };
+		return { ok: true, skipped: true };
 	}
 	const res = spawnSync(electronExe, ['-e', "require('keytar')"], {
 		cwd: root,
 		env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
 		encoding: 'utf8'
 	});
-	if (res.status === 0) return { ok: true };
+	if (res.status === 0) return { ok: true, skipped: false };
 	const detail = `${res.stderr || ''}${res.stdout || ''}`.trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ');
-	return { ok: false, reason: detail || `electron 退出码 ${res.status}` };
+	return { ok: false, skipped: false, reason: detail || `electron 退出码 ${res.status}` };
 }
 
 function installNapiPrebuild() {
@@ -60,18 +64,30 @@ function installNapiPrebuild() {
 	if (res.status !== 0) {
 		throw new Error('keytar 的 Node-API 预编译包安装失败（离线且无缓存时可手动重试本脚本）');
 	}
+	const binary = path.join(keytarDir, 'build', 'Release', 'keytar.node');
+	if (!fs.existsSync(binary)) {
+		throw new Error(`[keytar] 安装后仍找不到原生模块：${binary}`);
+	}
 }
 
 const before = checkKeytar();
-if (before.ok) {
+if (before.ok && !before.skipped) {
 	console.log('[keytar] ✅ 当前 keytar.node 可在 Electron 运行时加载，无需处理');
 } else {
-	console.log('[keytar] ⚠️ keytar.node 无法在 Electron 运行时加载，改用 Node-API 预编译包');
-	console.log('[keytar]    原因:', before.reason);
+	if (before.skipped) {
+		console.log('[keytar] 未找到 Electron 可执行文件（CI 常见），跳过运行时校验，直接安装 Node-API 预编译包');
+	} else {
+		console.log('[keytar] ⚠️ keytar.node 无法在 Electron 运行时加载，改用 Node-API 预编译包');
+		console.log('[keytar]    原因:', before.reason);
+	}
 	installNapiPrebuild();
 	const after = checkKeytar();
 	if (!after.ok) {
 		throw new Error(`[keytar] 换用 Node-API 预编译包后仍无法加载：${after.reason}`);
 	}
-	console.log('[keytar] ✅ 已切换为 Node-API 预编译包');
+	console.log(
+		after.skipped
+			? '[keytar] ✅ 已安装 Node-API 预编译包（与 Electron 版本无关，未做运行时校验）'
+			: '[keytar] ✅ 已切换为 Node-API 预编译包'
+	);
 }
