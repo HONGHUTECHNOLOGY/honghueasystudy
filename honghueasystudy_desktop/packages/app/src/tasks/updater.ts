@@ -1,7 +1,7 @@
 import { app, dialog, clipboard, shell } from 'electron';
 import { eq, gt, rcompare } from 'semver';
 import { Logger } from '../logger';
-import { join, dirname } from 'path';
+import { join, dirname, resolve } from 'path';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rm, rmSync, statSync, writeFileSync } from 'fs';
 import * as fsMod from 'fs';
 import { getCurrentWebContents, moveWindowToTop } from '../utils';
@@ -238,17 +238,13 @@ export function cleanupUpdateResidue() {
 		}
 		// 安装包临时文件：没有待安装任务、也不在下载中时才清，避免长期占用 260MB+
 		if (!pendingInstaller && !downloading) {
+			// 删之前最后补种一次基准：pending.json 丢了但安装包还在时，这里是唯一的救回机会
+			seedDiffBaseFromPending();
 			const tmp = pendingDir();
 			if (existsSync(tmp)) rm(tmp, { recursive: true, force: true }, () => {});
 		}
-		// 旧版把差分基准放在 temp 下（300MB+），迁到 userData 后顺手回收
-		const legacyBase = join(app.getPath('temp'), LEGACY_DIFF_BASE_DIR_NAME);
-		if (existsSync(legacyBase)) {
-			rm(legacyBase, { recursive: true, force: true }, (err) => {
-				if (err) logger.warn('清理旧版差分基准目录失败', err);
-				else logger.info('已回收旧版留在临时目录的差分基准');
-			});
-		}
+		// 旧版把差分基准放在 temp 下（300MB+）：先搬到 userData，再回收
+		migrateLegacyDiffBase();
 		// 基准目录按数量收敛：首次/手动安装由安装器直接写进来，没有这一步会一直滚大
 		pruneDiffBases();
 	} catch (e) {
@@ -459,6 +455,180 @@ function keepAsDiffBase(exePath: string, tag: string, blockmapPath?: string, kee
 	} catch (e) {
 		logger.warn('保留差分基准失败（下次更新会走全量）', e);
 	}
+}
+
+/**
+ * 是否已经有「与当前安装版本精确匹配、且带配套 blockmap」的基准。
+ *
+ * 用于补种/迁移前的判断：没有精确匹配的基准时，下一次更新一定退回全量下载，
+ * 才值得去临时目录里翻安装包。不打印日志 —— 调用方自己知道缺不缺。
+ */
+function hasDiffBaseForCurrent(): boolean {
+	const dir = diffBaseDir();
+	const current = app.getVersion();
+	try {
+		for (const name of readdirSync(dir)) {
+			const m = /^base-(.+)\.exe$/i.exec(name);
+			if (!m || !sameVersion(m[1], current)) continue;
+			if (existsSync(join(dir, name + '.blockmap'))) return true;
+		}
+	} catch {
+		// 目录还不存在：肯定没有
+	}
+	return false;
+}
+
+/**
+ * 把旧版留在 %TEMP%\honghu-update-base 的差分基准搬到 userData，搬完再回收。
+ *
+ * 5.12.0 及更早还放在 temp 下，而 temp 随时会被系统、磁盘清理工具或用户自己清空 ——
+ * 2026-12-08 的 5.12.0 → 5.13.0 就是这么退化成整包下载 343MB 的：前一天存的
+ * base-5.12.0.exe 已经被系统收走。升级到本版后再遇到这个目录**不能直接 rm**：
+ * 里面那份 base-<当前版本>.exe 往往是用户机器上唯一可用的差分源，删掉等于
+ * 下个版本再全量下一次。
+ *
+ * 只搬「exe + blockmap 成对」的文件：缺 blockmap 就不知道旧包里每块的偏移，
+ * 差分支路走不下去。同卷是硬链接（零拷贝），跨卷才真复制一份 343MB。
+ * 迁移失败时保留原目录，下次启动再试，绝不先删后搬。
+ */
+function migrateLegacyDiffBase() {
+	const legacy = join(app.getPath('temp'), LEGACY_DIFF_BASE_DIR_NAME);
+	if (!existsSync(legacy)) return;
+
+	/*
+	 * 已经有与当前版本精确匹配的基准就不再搬：剩下的只对「回退版本」有用，
+	 * 而跨卷时一份要真复制 343MB，启动阶段同步复制会把主线程卡住，得不偿失。
+	 */
+	if (hasDiffBaseForCurrent()) {
+		rm(legacy, { recursive: true, force: true }, (err) => {
+			if (err) logger.warn('回收旧版差分基准目录失败', err);
+			else logger.info('当前版本已有差分基准，直接回收旧版留在临时目录的副本');
+		});
+		return;
+	}
+
+	const current = app.getVersion();
+	const pairs: { exe: string; tag: string; mtime: number }[] = [];
+	try {
+		for (const name of readdirSync(legacy)) {
+			const m = /^base-(.+)\.exe$/i.exec(name);
+			if (!m) continue;
+			const exe = join(legacy, name);
+			if (!existsSync(exe + '.blockmap')) continue;
+			try {
+				pairs.push({ exe, tag: m[1], mtime: statSync(exe).mtimeMs });
+			} catch {
+				// 刚好被清理掉，忽略
+			}
+		}
+	} catch (e) {
+		logger.warn('读取旧版差分基准目录失败', e);
+		return;
+	}
+
+	if (!pairs.length) {
+		// 只有没跑完的残留（没有 blockmap），没有可搬的东西
+		rm(legacy, { recursive: true, force: true }, () => {});
+		logger.info('旧版差分基准目录里没有成套的基准包，直接回收');
+		return;
+	}
+
+	// 当前版本排最前：它才是下一次更新真正用得上的那份；其余只在名额有余时顺便带上
+	pairs.sort((a, b) => {
+		const ac = sameVersion(a.tag, current) ? 0 : 1;
+		const bc = sameVersion(b.tag, current) ? 0 : 1;
+		return ac !== bc ? ac - bc : b.mtime - a.mtime;
+	});
+
+	let moved = 0;
+	for (const p of pairs) {
+		if (moved >= DIFF_BASE_KEEP) break;
+		keepAsDiffBase(p.exe, p.tag, p.exe + '.blockmap');
+		// keepAsDiffBase 内部吞掉异常，只能靠目标文件是否存在来判断这一步成没成
+		const target = join(diffBaseDir(), `base-${p.tag}.exe`);
+		if (existsSync(target) && existsSync(target + '.blockmap')) moved++;
+		else logger.warn(`迁移差分基准失败（保留临时目录，下次启动重试）：${p.exe}`);
+	}
+
+	if (!moved) {
+		logger.warn('旧版差分基准一份都没迁成功，暂不回收临时目录');
+		return;
+	}
+	logger.info(`已把 ${moved} 份旧版差分基准从临时目录迁到 ${diffBaseDir()}`);
+	rm(legacy, { recursive: true, force: true }, (err) => {
+		if (err) logger.warn('回收旧版差分基准目录失败', err);
+		else logger.info('已回收旧版留在临时目录的差分基准');
+	});
+}
+
+/**
+ * 用临时目录里「当前版本」的安装包补种差分基准。
+ *
+ * 覆盖两条会漏掉基准的路径：
+ *   1. 安装器的 `customInstall` 自复制失败（见 build/installer.nsh，失败会写日志）；
+ *   2. pending.json 丢过（清理工具、手工删），但安装包和 blockmap 还躺在临时目录里。
+ *
+ * 必须在删临时目录之前调用。临时目录里没有当前版本的包就什么也不做 —— 不猜、
+ * 不拿别的版本的包冒充，拼装结果再被 sha256 拦下只会白费一次下载。
+ *
+ * @param excludeExe 本次即将被写入的安装包路径（updateApp 用）。硬链接出去的基准
+ *   和被下载写入的文件若是同一个 inode，下载一截断就把基准也一起毁了 —— 和
+ *   differential.ts 里「先写 .part」防的是同一件事，这里直接跳过它。
+ */
+function seedDiffBaseFromPending(excludeExe?: string) {
+	const current = app.getVersion();
+	if (hasDiffBaseForCurrent()) return;
+
+	const dir = pendingDir();
+	if (!existsSync(dir)) return;
+
+	// blockmap 必须落成这个名字才对得上（见 fetchBlockmap / pendingBlockmapOf）
+	const blockmap = pendingBlockmapOf(current);
+	if (!existsSync(blockmap)) {
+		logger.info(`临时目录里没有 ${current} 的 blockmap，无法补种差分基准`);
+		return;
+	}
+
+	const candidates: string[] = [];
+	const skip = excludeExe ? resolve(excludeExe) : '';
+	// pending.json 里的 exePath 最可信，先用它
+	try {
+		const meta = JSON.parse(readFileSync(pendingMetaPath(), 'utf8')) as PendingMeta;
+		if (meta && typeof meta.exePath === 'string' && sameVersion(meta.tag, current) && existsSync(meta.exePath)) {
+			if (resolve(meta.exePath) !== skip) candidates.push(meta.exePath);
+		}
+	} catch {
+		// 没有或坏了，退回按文件名认
+	}
+	try {
+		for (const name of readdirSync(dir)) {
+			if (!/\.exe$/i.test(name)) continue;
+			// honghueasystudy-5.13.0-setup-win-x64.exe
+			const m = /^.*?-(\d+(?:\.\d+)+?(?:-[\w.]+)?)-setup/i.exec(name);
+			if (!m || !sameVersion(m[1], current)) continue;
+			const exe = join(dir, name);
+			if (resolve(exe) === skip) continue;
+			if (!candidates.includes(exe)) candidates.push(exe);
+		}
+	} catch {
+		// 读不了就只靠 pending.json
+	}
+
+	if (!candidates.length) {
+		logger.info(`临时目录里没有 ${current} 的安装包，无法补种差分基准（下次更新会全量下载）`);
+		return;
+	}
+	candidates.sort((a, b) => {
+		try {
+			return statSync(b).mtimeMs - statSync(a).mtimeMs;
+		} catch {
+			return 0;
+		}
+	});
+
+	keepAsDiffBase(candidates[0], current, blockmap);
+	if (hasDiffBaseForCurrent()) logger.info(`已用临时目录里的 ${current} 安装包补种差分基准：${candidates[0]}`);
+	else logger.warn(`补种差分基准失败，下次更新会全量下载：${candidates[0]}`);
 }
 
 /**
@@ -909,6 +1079,13 @@ export async function updateApp(newVersion: UpdateInformationResource): Promise<
 	try {
 		downloading = true;
 		mkdirSync(dir, { recursive: true });
+		/*
+		 * 清临时目录之前先补种一次基准：里面可能还躺着「当前版本」的安装包和 blockmap
+		 * （上次下载后没用上、pending.json 丢了、安装器自复制又失败），
+		 * 而 prunePendingDir 会把它们删掉 —— 那是差分唯一的救命稻草。
+		 * 传 exePath 排除本次要写的那份，避免硬链接后下载截断把基准一起毁掉。
+		 */
+		seedDiffBaseFromPending(exePath);
 		// 保留当前版本的安装包（可能是上次中断留下的半成品），只清别的版本
 		prunePendingDir(dir, installer.name || `honghu-setup-${tag}.exe`);
 		writeFileSync(
@@ -962,6 +1139,9 @@ export async function updateApp(newVersion: UpdateInformationResource): Promise<
 		let diffDone = false;
 		let blockmapFile: string | undefined;
 		if (installer.blockmap) {
+			// 动手前再兜一次底：旧版把基准放在 temp 里、安装器自复制也可能失败，
+			// 补上了这次就还是走差分，补不上才整包下载（migrate 内部会自己判断要不要搬）
+			migrateLegacyDiffBase();
 			const base = findDiffBase();
 			if (base) {
 				blockmapFile = await fetchBlockmap(installer.blockmap, tag);
@@ -993,7 +1173,11 @@ export async function updateApp(newVersion: UpdateInformationResource): Promise<
 					}
 				}
 			} else {
-				logger.info('本地没有可用于差分的旧安装包（或缺少配套 blockmap），走全量下载');
+				// 明确写出「这一版要整包下」，日志里能直接量出代价，省得再猜差分为什么没生效
+				const fullMb = ((installer.size || 0) / 1024 / 1024).toFixed(0);
+				logger.info(
+					`本地没有与 ${app.getVersion()} 匹配的差分基准（或缺少配套 blockmap），` + `本次整包下载 ${fullMb}MB`
+				);
 			}
 		}
 

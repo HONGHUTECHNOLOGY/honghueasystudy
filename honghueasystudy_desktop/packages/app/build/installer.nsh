@@ -70,14 +70,57 @@
   ; 且客户端启动时会按数量清理，不会无限堆积。
   ; 注意 $APPDATA 指向运行安装程序的用户；若以管理员身份安装，会落到管理员配置目录，
   ; 客户端读不到（不影响安装本身）。
+  ;
+  ; 每一步都要查错误码并写日志：这段以前是「静默 try」的写法，复制/重命名失败了
+  ; 也什么都不说，只在 userData 下留一个空目录 —— 用户和开发者都只能看到
+  ; 「下次更新又是整包下载」，完全无从下手。
+  StrCpy $1 "skipped"
   ${IfNot} ${FileExists} "$APPDATA\鸿鹄易学\update-base\base-${VERSION}.exe"
-    CreateDirectory "$APPDATA\鸿鹄易学\update-base"
     ClearErrors
+    CreateDirectory "$APPDATA\鸿鹄易学\update-base"
+    ${If} ${Errors}
+      StrCpy $1 "mkdir-failed: $APPDATA\鸿鹄易学\update-base"
+      Goto hh_base_log
+    ${EndIf}
+
     ; CopyFiles 的第二个参数只能是目录，且会保留源文件名（用户下载后可能改名，
     ; 不能写死 artifactName），所以先落到目录再重命名成客户端约定的名字。
+    ; 安装包本体刚跑完、可能还被杀软/索引器短暂占用，失败重试一次再放弃。
     ${GetFileName} "$EXEPATH" $0
-    CopyFiles /SILENT "$EXEPATH" "$APPDATA\鸿鹄易学\update-base"
-    Rename "$APPDATA\鸿鹄易学\update-base\$0" "$APPDATA\鸿鹄易学\update-base\base-${VERSION}.exe"
+    StrCpy $2 0
+  hh_base_copy:
     ClearErrors
+    CopyFiles /SILENT "$EXEPATH" "$APPDATA\鸿鹄易学\update-base"
+    IfErrors hh_base_copy_retry hh_base_copy_ok
+  hh_base_copy_retry:
+    IntOp $2 $2 + 1
+    ${If} $2 < 2
+      Sleep 800
+      Goto hh_base_copy
+    ${EndIf}
+    StrCpy $1 "copy-failed: $EXEPATH"
+    Goto hh_base_log
+  hh_base_copy_ok:
+    ClearErrors
+    Rename "$APPDATA\鸿鹄易学\update-base\$0" "$APPDATA\鸿鹄易学\update-base\base-${VERSION}.exe"
+    IfErrors hh_base_rename_failed hh_base_ok
+  hh_base_rename_failed:
+    ; 拷过来的名字客户端不认，留着只是白占一份安装包的空间
+    Delete "$APPDATA\鸿鹄易学\update-base\$0"
+    StrCpy $1 "rename-failed: $0"
+    Goto hh_base_log
+  hh_base_ok:
+    StrCpy $1 "ok"
   ${EndIf}
+
+hh_base_log:
+  ; 追加到同一份安装日志：客户端日志里看不到安装器这一段，出问题时只有这里能定位
+  ClearErrors
+  FileOpen $R8 "$TEMP\honghu-update\nsis-install.log" a
+  IfErrors hh_base_log_done
+    FileWrite $R8 "diff-base: $1$\r$\n"
+    FileWrite $R8 "$\r$\n"
+    FileClose $R8
+  hh_base_log_done:
+  ClearErrors
 !macroend
