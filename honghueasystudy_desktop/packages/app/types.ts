@@ -14,6 +14,18 @@ export type {
 } from './src/signin/core/types';
 export type { CheckResult } from './src/signin/manager';
 
+/** 蓝牙打卡（BLE 广播模拟）类型 */
+export type {
+	BleAdvertConfig,
+	BleCapabilities,
+	BlePlatform,
+	BlePreviewResult,
+	BleSection,
+	BleState,
+	BleStatus,
+	BleTemplate
+} from './src/bluetooth/types';
+
 export { ScriptWorker };
 
 export interface UserScripts {

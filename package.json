@@ -28,7 +28,8 @@
 		"pub:minor": "npm version minor && pnpm build:core && npm publish",
 		"pub:major": "npm version major && pnpm build:core && npm publish",
 		"changelog:simplify": "gulp -f ./scripts/simplify_changelog.js",
-		"test": "tsx tests/resolver.test.ts"
+		"test": "tsx tests/resolver.test.ts",
+		"test:ble": "tsx tests/ble-payload.test.ts"
 	},
 	"devDependencies": {
 		"@html-eslint/eslint-plugin": "^0.15.0",

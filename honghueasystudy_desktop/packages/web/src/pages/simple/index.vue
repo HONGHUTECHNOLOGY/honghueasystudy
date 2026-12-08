@@ -196,6 +196,14 @@
 				>
 					<AnswerConfigPanel />
 				</div>
+
+				<!-- 蓝牙打卡（BLE 广播模拟） -->
+				<div
+					v-show="state.activeTab === 'bluetooth'"
+					class="panel-in"
+				>
+					<BlePanel />
+				</div>
 			</div>
 		</div>
 	</CommonEditActionDropdown>
@@ -219,6 +227,7 @@ import { lang } from '../../store/index';
 import UsageAlertCollapse from '../../components/UsageAlertCollapse.vue';
 import ScriptsPage from '../../components/ScriptsPage.vue';
 import SigninPanel from '../../components/signin/SigninPanel.vue';
+import BlePanel from '../../components/bluetooth/BlePanel.vue';
 import EnvironmentAlert from '../../components/EnvironmentAlert.vue';
 
 /**
@@ -245,6 +254,7 @@ const state = reactive({
 const tabs = computed(() => [
 	{ key: 'browsers', label: '浏览器', icon: 'web', badge: allBrowsers.value.length || '' },
 	{ key: 'signin', label: '签到', icon: 'fact_check', badge: '' },
+	{ key: 'bluetooth', label: '蓝牙打卡', icon: 'bluetooth', badge: '' },
 	{ key: 'scripts', label: '脚本', icon: 'code', badge: '' },
 	{ key: 'setting', label: '软件设置', icon: 'settings', badge: '' },
 	{ key: 'answer', label: '题库与 AI', icon: 'quiz', badge: '' }

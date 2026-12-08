@@ -93,6 +93,21 @@ export const config = reactive({
 						icon: 'quiz',
 						title: '题库与 AI 配置'
 					}
+				},
+				{
+					/**
+					 * 蓝牙打卡
+					 *
+					 * 和「签到助手」「题库与 AI 配置」同级：专业模式侧边栏 + 简洁模式顶部页签两个入口。
+					 * 真实发射 BLE 广播，由主进程的 WinRT / CoreBluetooth / BlueZ 后端完成。
+					 */
+					name: 'bluetooth',
+					path: 'bluetooth',
+					component: () => import('@/pages/bluetooth/index.vue'),
+					meta: {
+						icon: 'bluetooth',
+						title: '蓝牙打卡'
+					}
 				}
 			]
 		},

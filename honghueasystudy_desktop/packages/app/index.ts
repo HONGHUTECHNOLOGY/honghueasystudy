@@ -20,6 +20,7 @@ import { initOcr } from './src/tasks/init.ocr';
 import { store } from './src/store';
 import { initAesKey } from './src/crypto';
 import { initRemoteControl, remoteControl } from './src/tasks/remote-control';
+import * as bluetooth from './src/bluetooth';
 import { hideToTray, initTray } from './src/tasks/tray';
 import { initGpuGuard, isGpuAccelerationEnabled, reportGpuStatus } from './src/tasks/gpu.guard';
 import { Logger } from './src/logger';
@@ -256,5 +257,12 @@ process.on('exit', () => {
 		remoteControl.dispose();
 	} catch (e) {
 		console.error('清理远程控制服务失败', e);
+	}
+
+	try {
+		// 必须带 force：exit 之后定时器不会再跑，只能直接杀掉广播辅助进程
+		bluetooth.dispose(true);
+	} catch (e) {
+		console.error('清理蓝牙广播进程失败', e);
 	}
 });

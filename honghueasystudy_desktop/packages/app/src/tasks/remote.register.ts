@@ -25,6 +25,8 @@ import { remoteControl } from './remote-control';
 import * as signin from '../signin';
 import type { SigninAccountConfig, SigninActivity } from '../signin/core/types';
 import type { PerformSignOptions } from '../signin/core/sign';
+import * as bluetooth from '../bluetooth';
+import type { BleAdvertConfig } from '../bluetooth/types';
 
 export type RawAutomationScript = Pick<AutomationScript, 'configs' | 'name' | 'recommend'>;
 
@@ -264,7 +266,15 @@ const methods = {
 	signinStopMonitor: (id: string) => signin.stopMonitor(id),
 	signinChoosePhoto: () => signin.choosePhoto(),
 	signinGetLogs: (id?: string, limit?: number) => signin.getLogs(id, limit),
-	signinClearLogs: (id?: string) => signin.clearLogs(id)
+	signinClearLogs: (id?: string) => signin.clearLogs(id),
+
+	// ------------------------------------------------------------ 蓝牙打卡（BLE 广播模拟）
+	// 同 remote 通道的限制：扁平方法名，统一 ble* 前缀。
+	bleGetSupport: () => bluetooth.getSupport(),
+	blePreview: (config: BleAdvertConfig) => bluetooth.preview(config),
+	bleStart: (config: BleAdvertConfig) => bluetooth.startAdvertising(config),
+	bleStop: () => bluetooth.stopAdvertising(),
+	bleGetState: () => bluetooth.getState()
 };
 
 export type RemoteMethods = typeof methods;

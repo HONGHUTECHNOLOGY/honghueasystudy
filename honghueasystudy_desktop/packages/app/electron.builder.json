@@ -27,6 +27,13 @@
       "filter": [
         "**/*"
       ]
+    },
+    {
+      "from": "resources/bluetooth",
+      "to": "bluetooth",
+      "filter": [
+        "**/*"
+      ]
     }
   ],
   "copyright": "Copyright © 2021 ${author}",
@@ -64,6 +71,13 @@
         "filter": [
           "cloudflared*"
         ]
+      },
+      {
+        "from": "../../bin/bluetooth/win-${arch}/",
+        "to": "bin/bluetooth",
+        "filter": [
+          "hhble.exe"
+        ]
       }
     ]
   },
@@ -77,6 +91,9 @@
     ],
     "identity": null,
     "category": "public.app-category.productivity",
+    "extendInfo": {
+      "NSBluetoothAlwaysUsageDescription": "用于模拟蓝牙信标广播（蓝牙打卡）"
+    },
     "extraResources": [
       {
         "from": "../../bin/chrome/mac-${arch}/",
@@ -97,6 +114,13 @@
         "to": "bin/cloudflared",
         "filter": [
           "cloudflared*"
+        ]
+      },
+      {
+        "from": "../../bin/bluetooth/mac-${arch}/",
+        "to": "bin/bluetooth",
+        "filter": [
+          "hhble-mac"
         ]
       }
     ]
