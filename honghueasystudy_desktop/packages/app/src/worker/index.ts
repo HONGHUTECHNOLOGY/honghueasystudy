@@ -1605,8 +1605,12 @@ export class ScriptWorker {
 
 		const pages = this.browser.pages().filter((item) => !item.isClosed());
 		const platformPages = pages.filter((item) => !!detectCoursePlatform(item.url()));
-		/** 真·学习页：老版 `/mycourse/studentstudy` 与新版 `/knowledge/cards`、`/knowledge/studentstudy` */
-		const isStudyUrl = (url: string) => /\/mycourse\/studentstudy|\/knowledge\/(cards|studentstudy)/i.test(url);
+		/**
+		 * 真·学习页：超星老版 `/mycourse/studentstudy` 与新版 `/knowledge/cards`、
+		 * `/knowledge/studentstudy`；继续教育是 hash 路由 `#/v_video`。
+		 */
+		const isStudyUrl = (url: string) =>
+			/\/mycourse\/studentstudy|\/knowledge\/(cards|studentstudy)|#\/v_video/i.test(url);
 		/**
 		 * 选页顺序：学习页 → 自动化落地页 → 任意平台页
 		 *
@@ -1633,6 +1637,16 @@ export class ScriptWorker {
 		let atLastChapter = false;
 		for (const frame of frames) {
 			const detail = await frame
+				/**
+				 * 注意：这里**不能写 `async`**
+				 *
+				 * tsc 的 target 是 es2016，`async/await` 会被降级成 `__awaiter` + `__generator`，
+				 * 而这两个 helper 只定义在 worker 模块里，序列化到页面后是 `undefined` ——
+				 * evaluate 一进去就抛 `__generator is not defined`，被下面的 `catch` 吞掉，
+				 * 结果就是「目录恒为 0，完成 -1，剩余 -1」，桌面端永远判不出进度。
+				 *
+				 * 要异步就返回 Promise 链（`then` 是运行时 API，不会被降级）。
+				 */
 				.evaluate(() => {
 					const norm = (v: any) =>
 						String(v === null || v === undefined ? '' : v)
@@ -1686,23 +1700,113 @@ export class ScriptWorker {
 							if (pending <= 0 && (/icon_yiwanc|icon_Completed/.test(cls) || /已完成/.test(name))) done += 1;
 						}
 					}
+					/**
+					 * 继续教育（chinahrt）：目录在 `.video-catalog .catalog-list p`，
+					 * 当前节是 `p.active`。它没有超星那种「每条挂剩余任务点」的标记，
+					 * 所以按「当前节之前的都算已完成」估算 —— 顺序刷课成立；
+					 * 万一用户乱序点播，最终仍以脚本上报的 `course-finished` 为准。
+					 */
+					if (!total) {
+						const nodes = Array.from(document.querySelectorAll('.video-catalog .catalog-list p'));
+						if (nodes.length) {
+							const activeIndex = nodes.findIndex((el) => el.classList.contains('active'));
+							total = nodes.length;
+							done = activeIndex > 0 ? activeIndex : 0;
+						}
+					}
+
+					/**
+					 * 继续教育：再用接口把 `done` 换成精确值
+					 *
+					 * 只靠 `p.active` 的下标估算，最后一节的 done 最多只能到 `total - 1`，
+					 * `remaining` 永远不为 0 —— 桌面端就永远判不出「这门课学完了」，
+					 * 批量刷课会一直挂在这一门上。
+					 *
+					 * `courseDetail` 里每节都带 `studyProcess`（0-100），≥100 就是学完了，
+					 * 直接数它。数据源和脚本上报 `course-finished` 用的是同一份，不会打架。
+					 *
+					 * 只在顶层页发：hash 里有 `courseId` 才是顶层 SPA，播放器 iframe
+					 * 是另一个域，路径根本不存在，发了也是白费一轮。
+					 */
+					/** 组装结果：同步分支和异步分支都要用 */
+					const collect = () => {
+						const active = document.querySelector('#prev_tab li.active, .prev_ul li.active');
+						let id = '';
+						try {
+							id = new URL(location.href).searchParams.get('chapterId') || '';
+						} catch (e) {
+							id = '';
+						}
+						/** 继续教育的章节参数在 hash 里（`#/v_video?...&sectionId=xxx`） */
+						if (!id) {
+							try {
+								const hashNow = String(location.hash || '');
+								id = new URLSearchParams(hashNow.slice(hashNow.indexOf('?') + 1)).get('sectionId') || '';
+							} catch (e) {
+								id = '';
+							}
+						}
+						return {
+							total,
+							done,
+							remaining: total - done,
+							activeTask: norm(active && active.textContent).slice(0, 20),
+							chapterId: id,
+							atLastChapter: !!lastChapterId && !!id && id === lastChapterId
+						};
+					};
+
 					if (!total) return null;
 
-					const active = document.querySelector('#prev_tab li.active, .prev_ul li.active');
-					let id = '';
-					try {
-						id = new URL(location.href).searchParams.get('chapterId') || '';
-					} catch (e) {
-						id = '';
-					}
-					return {
-						total,
-						done,
-						remaining: total - done,
-						activeTask: norm(active && active.textContent).slice(0, 20),
-						chapterId: id,
-						atLastChapter: !!lastChapterId && !!id && id === lastChapterId
-					};
+					/**
+					 * 继续教育：用接口把 `done` 换成精确值
+					 *
+					 * 只靠 `p.active` 的下标估算，最后一节的 done 最多只能到 `total - 1`，
+					 * `remaining` 永远不为 0 —— 桌面端就永远判不出「这门课学完了」。
+					 *
+					 * `courseDetail` 里每节都带 `studyProcess`（0-100），≥100 就是学完了，
+					 * 直接数它。数据源和脚本上报 `course-finished` 用的是同一份，不会打架。
+					 *
+					 * 只在顶层页发：hash 里有 `courseId` 才是顶层 SPA，播放器 iframe
+					 * 是另一个域，路径根本不存在，发了也是白费一轮。
+					 *
+					 * 这里必须写 Promise 链而不是 `await`：`async` 会被降级成 helper，
+					 * 那些 helper 不在页面里（见函数头部说明）。
+					 */
+					const hash = String(location.hash || '');
+					const qIndex = hash.indexOf('?');
+					const hashParams = new URLSearchParams(qIndex >= 0 ? hash.slice(qIndex + 1) : '');
+					const courseId = hashParams.get('courseId') || '';
+					if (!courseId) return collect();
+
+					const token = sessionStorage.getItem('jwtToken') || '';
+					const qs = new URLSearchParams({
+						courseId: courseId,
+						trainplanId: hashParams.get('trainplanId') || '',
+						platformId: hashParams.get('platformId') || sessionStorage.getItem('platformId') || '',
+						t: String(Date.now())
+					});
+
+					return fetch('/gp6/lms/stu/course/courseDetail?' + qs.toString(), {
+						credentials: 'include',
+						headers: token ? { hrttoken: token } : {}
+					})
+						.then((response) => response.json())
+						.then((res) => {
+							const chapterList =
+								(res && res.data && res.data.course && res.data.course.chapter_list) || [];
+							const sections: any[] = [];
+							for (const chapter of chapterList) {
+								for (const section of chapter.section_list || []) sections.push(section);
+							}
+							if (sections.length) {
+								total = sections.length;
+								done = sections.filter((item: any) => Number(item && item.studyProcess) >= 100).length;
+							}
+							/** 接口不通就保留上面按目录下标估的值 */
+							return collect();
+						})
+						.catch(() => collect());
 				})
 				.catch(() => null);
 			if (!detail) continue;
@@ -1795,7 +1899,10 @@ export class ScriptWorker {
 		/** 学习页：`studentstudy` 与 `knowledge/cards`，这两类关掉就等于退出这门课 */
 		const isStudyTab = (url: string) =>
 			!!detectCoursePlatform(url) &&
-			(/\/mycourse\/studentstudy/i.test(url) || /\/knowledge\/(cards|studentstudy)/i.test(url));
+			(/\/mycourse\/studentstudy/i.test(url) ||
+				/\/knowledge\/(cards|studentstudy)/i.test(url) ||
+				/** 继续教育：`#/v_video` 就是它的学习页 */
+				/#\/v_video/i.test(url));
 		const isCourseHome = (url: string) => !!detectCoursePlatform(url) && isCoursePageUrl(url);
 
 		let closed = 0;
@@ -1815,7 +1922,24 @@ export class ScriptWorker {
 				 */
 				const platform = detectCoursePlatform(url);
 				if (platform && platform.listUrl) {
-					await page.goto(platform.listUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => undefined);
+					/**
+					 * 继续教育的选课列表地址必须带 `trainplanId`，静态 listUrl 拼不出来 ——
+					 * 拿手上这张课程页的 `trainplanId` 现拼一个，否则会被导航回「我的课程」
+					 * 计划页，那里没有课程卡片，扩展脚本也接不上。
+					 */
+					let target = platform.listUrl;
+					if (platform.id === 'chinahrt') {
+						try {
+							const q = new URLSearchParams(String(url).split('?')[1] || '');
+							const trainplanId = q.get('trainplanId') || '';
+							if (trainplanId) {
+								target =
+									'https://gp.chinahrt.com/index.html#/v_selected_course?' +
+									new URLSearchParams({ trainplanId, platformId: q.get('platformId') || '' }).toString();
+							}
+						} catch {}
+					}
+					await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => undefined);
 					closedUrls.push(`导航回列表：${url.slice(0, 60)}`);
 					closed += 1;
 				}
@@ -2102,8 +2226,30 @@ export class ScriptWorker {
 		 * 不能等到「抽不到」再点 —— 首页的课表 / 推荐位偶尔也能抽出几门假课程，
 		 * 一旦抽到就跳过点击，表现就是一直停在首页、一门课都进不去。
 		 */
+		/**
+		 * 判定出的平台和眼前这一页对不上时，先换一张同平台的标签
+		 *
+		 * 「记住的平台 / Cookie 推断」两道兜底都可能和用户实际开着的页面不一致
+		 * （浏览器里留着上一个平台的旧标签，用户其实在新平台上）。后面几步都会
+		 * `goto(listUrl)`，不先换页就会把用户正看着的那一页导航到旧平台，
+		 * 表现就是「我明明开着新平台课程页，怎么跳到超星登录页了」。
+		 */
+		if (platform) page = await this.ensurePageOnPlatform(page, platform);
+
 		if (platform && platform.id === 'chaoxing') {
 			page = await this.openChaoxingCourseList(page);
+			platform = detectCoursePlatform(safePageUrl(page)) || platform;
+		}
+
+		/**
+		 * 继续教育：课程挂在培训计划下面，`listUrl` 只能落到计划列表
+		 *
+		 * 计划页（`#/v_trainplan_list`）上一张课程卡片都没有，必须再进一层
+		 * `#/v_selected_course?trainplanId=…` 才能抽到课。不接这一步，
+		 * 「选择要刷的课程」永远读到 0 门。
+		 */
+		if (platform && platform.id === 'chinahrt') {
+			page = await this.openChinahrtCourseList(page);
 			platform = detectCoursePlatform(safePageUrl(page)) || platform;
 		}
 
@@ -2353,7 +2499,36 @@ export class ScriptWorker {
 	}
 
 	/**
-	 * 把超星浏览器带到「课程」列表上（每次读课程前都走一遍）
+	 * 让手上这张标签属于判定出的平台，不属于就另开一张
+	 *
+	 * 「记住的平台 / Cookie 推断」两道兜底都可能和用户眼前这一页对不上：浏览器里
+	 * 留着上一个平台的旧标签，用户其实在用新平台。后面的步骤会 `goto(listUrl)`，
+	 * 不先换页就会把用户正看着的那一页导航到旧平台。
+	 *
+	 * 空白页 / 启动页没有内容可丢，仍复用，免得平白多出一个标签。
+	 */
+	private async ensurePageOnPlatform(
+		page: Page,
+		platform: { label: string; match: RegExp }
+	): Promise<Page> {
+		if (!this.browser) return page;
+
+		const url = safePageUrl(page);
+		/** 空白页 / 启动页：没有别的内容可丢，直接复用，免得平白多出一个标签 */
+		if (!/^https?:/i.test(url)) return page;
+		/** 已经在这一页所属平台的域名下：正常复用 */
+		if (platform.match.test(hostOfUrl(url))) return page;
+
+		const opened = await this.browser.newPage().catch(() => null);
+		if (!opened) return page;
+
+		this.info(`[远程] 当前页不属于${platform.label}，另开标签读取：${url.slice(0, 60)}`);
+		this.automationPage = opened;
+		return opened;
+	}
+
+	/**
+	 * 超星：先落到个人空间，再点侧边栏的「课程」菜单
 	 *
 	 * 1. 已经在课程列表页（`mycourse/studentcourse`）：直接返回，不必再点；
 	 * 2. 正在学习页（`studentstudy`）：同样不动 —— 那是正在刷课，导航走会打断；
@@ -2379,6 +2554,107 @@ export class ScriptWorker {
 		}
 
 		await this.clickCourseEntry(page);
+		return page;
+	}
+
+	/**
+	 * 继续教育：进入「培训计划」下的选课列表
+	 *
+	 * 它的 `listUrl` 只能写「我的课程」（`#/v_trainplan_list`：培训计划列表），
+	 * 那一页上没有任何课程卡片；真正的课程列表是
+	 * `#/v_selected_course?trainplanId=…&platformId=…`，而 `trainplanId` 是动态 id，
+	 * 静态地址拼不出来 —— 只能先取计划再进。
+	 *
+	 * 走接口而不是点 DOM：计划卡片的入口文案各站不同（立即选课 / 继续学习 /
+	 * 查看详情），点错就落到介绍页；接口拿到 id 直接改 hash 最稳。
+	 *
+	 * 顺带用 `selected_course` 探一下计划里到底有没有课：有些计划只是报了名、
+	 * 一门课都没选，进去是空列表，白等一轮渲染。多个计划时取第一个「有课」的。
+	 */
+	private async openChinahrtCourseList(page: Page): Promise<Page> {
+		const currentUrl = safePageUrl(page);
+		/** 已经站在选课列表上：什么都不用做，更不要动用户正看着的页面 */
+		if (/#\/v_selected_course/i.test(currentUrl)) return page;
+
+		/**
+		 * 正在刷课（`#/v_video`）或在课程详情页（`#/v_courseDetails`）：一律不动
+		 *
+		 * 这里哪怕只改 hash 也会让播放器重新加载，等于把正在播的视频打断。
+		 * 交给调用方去抽当前页，抽不到就提示用户回课程列表即可。
+		 */
+		if (/#\/v_(video|courseDetails)/i.test(currentUrl)) return page;
+
+		const planUrl = 'https://gp.chinahrt.com/index.html#/v_trainplan_list';
+		if (!/(^|\.)chinahrt\.com$/i.test(hostOfUrl(safePageUrl(page)))) {
+			this.info(`[远程] 打开继续教育「我的课程」：${planUrl}`);
+			await page.goto(planUrl, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => undefined);
+			await page.bringToFront().catch(() => undefined);
+			/** 前端路由 + 计划接口都是异步的，给一拍的渲染时间 */
+			await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+		}
+
+		const plan = await page
+			.evaluate(async () => {
+				const readToken = () => {
+					try {
+						return sessionStorage.getItem('jwtToken') || '';
+					} catch (e) {
+						return '';
+					}
+				};
+				const token = readToken();
+				const headers: { [key: string]: string } = token ? { hrttoken: token } : {};
+				const getJson = async (url: string) => {
+					try {
+						return await fetch(url, { credentials: 'include', headers: headers }).then((r) => r.json());
+					} catch (e) {
+						return null;
+					}
+				};
+
+				const planRes = await getJson('/gp6/lms/stu/trainplan/list?isFinish=0&t=' + Date.now());
+				const plans = (planRes && planRes.data && planRes.data.listData) || [];
+				for (const item of plans.slice(0, 5)) {
+					const trainplanId = String((item && item.id) || '');
+					if (!trainplanId) continue;
+					const platformId = String((item && (item.platform_id || item.platformId)) || '');
+					const qs = new URLSearchParams({
+						trainplanId: trainplanId,
+						platformId: platformId,
+						curPage: '1',
+						pageSize: '100',
+						selectCourseClassId: '',
+						classType: '',
+						learnFinish: '',
+						sortField: '1',
+						sortType: 'DESC',
+						t: String(Date.now())
+					});
+					const listRes = await getJson(
+						'/gp6/lms/stu/trainplanCourseHandle/selected_course?' + qs.toString()
+					);
+					const list = (listRes && listRes.data && listRes.data.courseStudyList) || [];
+					if (list.length) return { trainplanId: trainplanId, platformId: platformId };
+				}
+				return null;
+			})
+			.catch(() => null);
+
+		if (!plan) {
+			this.info('[远程] 继续教育：没有找到已选课的计划，停在「我的课程」');
+			return page;
+		}
+
+		const hash =
+			'#/v_selected_course?' +
+			new URLSearchParams({ trainplanId: plan.trainplanId, platformId: plan.platformId }).toString();
+		this.info(`[远程] 进入继续教育选课列表：${plan.trainplanId}`);
+		/** 只改 hash：同站前端路由，不需要整页刷新，也不会弹新标签 */
+		await page.evaluate((h: string) => {
+			location.hash = h;
+		}, hash).catch(() => undefined);
+		await page.bringToFront().catch(() => undefined);
+		await new Promise<void>((resolve) => setTimeout(resolve, 2500));
 		return page;
 	}
 
@@ -2569,7 +2845,16 @@ export class ScriptWorker {
 			 * Playwright 的真实鼠标点击会被它拦下并一直重试到超时。
 			 * 先探一次是否被遮挡：被遮挡就直接派发 click，省掉几秒空等。
 			 */
-			const covered = await handle!
+			/**
+			 * 有些站点的卡片整体不可点，入口只在卡片内的一块区域
+			 * （继续教育：点中心会落在进度条上，那里没有任何 click 监听）
+			 */
+			const areaSelector = CARD_CLICK_AREA[detectCoursePlatform(page.url())?.id || ''];
+			const area = areaSelector ? await handle!.$(areaSelector).catch(() => null) : null;
+			/** 有专属点击区域就点它，否则点卡片本身 */
+			const clickTarget = area || handle!;
+
+			const covered = await clickTarget
 				.evaluate((el) => {
 					const box = (el as HTMLElement).getBoundingClientRect();
 					const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
@@ -2579,11 +2864,11 @@ export class ScriptWorker {
 
 			if (covered) {
 				this.warn('[远程] 课程卡片被透明层遮挡，改用脚本派发点击');
-				await handle!.evaluate((el) => (el as HTMLElement).click()).catch(() => {});
+				await clickTarget.evaluate((el) => (el as HTMLElement).click()).catch(() => {});
 			} else {
-				await handle!
+				await clickTarget
 					.click({ timeout: 3000 })
-					.catch(() => handle!.evaluate((el) => (el as HTMLElement).click()).catch(() => {}));
+					.catch(() => clickTarget.evaluate((el) => (el as HTMLElement).click()).catch(() => {}));
 			}
 			await page.waitForTimeout(3000);
 
@@ -3350,7 +3635,20 @@ const COURSE_PLATFORMS = [
 		listUrl: 'https://onlineweb.zhihuishu.com/onlinestuh5'
 	},
 	{ id: 'zjy', label: '职教云', match: /(^|\.)zjy2\.icve\.com\.cn$/i, listUrl: 'https://zjy2.icve.com.cn/study/index' },
-	{ id: 'icve', label: '智慧职教', match: /(^|\.)icve\.com\.cn$/i, listUrl: 'https://mooc.icve.com.cn/cms/' }
+	{ id: 'icve', label: '智慧职教', match: /(^|\.)icve\.com\.cn$/i, listUrl: 'https://mooc.icve.com.cn/cms/' },
+	{
+		id: 'chinahrt',
+		label: '继续教育在线学习平台',
+		/**
+		 * 各省站点共用 chinahrt.com（宁夏是 gp.chinahrt.com）。
+		 *
+		 * `listUrl` 只能落到「我的课程」：真正的选课列表地址必须带 `trainplanId`，
+		 * 静态地址拼不出来。课程列表的读取因此依赖「当前页就在选课列表」——
+		 * 扩展脚本那边会自己从计划页点进选课列表，桌面端的自动化只要认得出平台即可。
+		 */
+		match: /(^|\.)chinahrt\.com$/i,
+		listUrl: 'https://gp.chinahrt.com/index.html#/v_trainplan_list'
+	}
 ];
 
 export function detectCoursePlatform(url: string): (typeof COURSE_PLATFORMS)[number] | undefined {
@@ -3376,6 +3674,15 @@ function normalizeUrl(url: string): string {
 function safePageUrl(page: Page): string {
 	try {
 		return page.isClosed() ? '' : page.url();
+	} catch {
+		return '';
+	}
+}
+
+/** URL → 主机名（小写）。取不到返回空串，用于「这一页是不是那个平台的」判定 */
+function hostOfUrl(url: string): string {
+	try {
+		return new URL(String(url || '')).hostname.toLowerCase();
 	} catch {
 		return '';
 	}
@@ -3438,12 +3745,37 @@ export function isLoginPageUrl(url: string): boolean {
  * 于是每次启动都变成「明明登录了，却只读到几门不相干的课」。
  * 识别出来后跳过首页，按 `listUrl` 打开真正的课程列表再抽。
  */
+/**
+ * 卡片整体不可点的站点：真正的入口在卡片内的某一块区域
+ *
+ * 继续教育的课程卡片是「封面图 + 进度条 + 标题 + 学时」的竖排，进课入口挂在
+ * 封面图上的悬浮层（`span.bg`，`@click="goCourseDetail(...)"`）。
+ * 卡片高约 280，封面只占上面 147：点卡片中心正好落在进度条上，而进度条和它的
+ * 祖先都没有 click 监听 —— 表现就是「点了半天一点反应都没有」。
+ */
+const CARD_CLICK_AREA: { [platform: string]: string } = {
+	chinahrt: 'p.pr'
+};
+
 export function isPlatformHomeUrl(url: string): boolean {
 	const text = String(url || '');
 	if (!/^https?:/i.test(text)) return false;
 	try {
-		const path = new URL(text).pathname;
-		return path === '/' || /^\/index\.html?$/i.test(path);
+		const u = new URL(text);
+		const path = u.pathname;
+		if (path !== '/' && !/^\/index\.html?$/i.test(path)) return false;
+		/**
+		 * hash 路由的 SPA 要连 hash 一起看
+		 *
+		 * 继续教育（`gp.chinahrt.com/index.html#/v_selected_course?…`）所有页面的
+		 * pathname 都是 `/index.html`，只看 pathname 会把**课程列表页也当成首页**：
+		 * 于是「先抽当前页」这一步被跳过，直接导航去 `listUrl` 再抽 —— 而它的
+		 * `listUrl` 只是计划列表，结果永远是「识别到 0 门课程」。
+		 *
+		 * 只有 hash 里没有具体路由（`#` / `#/`）才算首页。
+		 */
+		const hashPath = u.hash.replace(/^#/, '').split('?')[0];
+		return hashPath === '' || hashPath === '/';
 	} catch {
 		return false;
 	}
@@ -3480,7 +3812,9 @@ export function isBookmarksPageUrl(url: string, serverPort?: number): boolean {
 export function isCoursePageUrl(url: string): boolean {
 	if (!/^https?:/i.test(String(url || ''))) return false;
 	if (/\/mycourse\/studentstudy/i.test(url)) return false;
-	return /\/mycourse\/(stu|studentcourse)(\?|$)/i.test(url);
+	/** 继续教育的学习页不算课程主页（它上面没有目录/作业/考试那排菜单） */
+	if (/#\/v_video/i.test(url)) return false;
+	return /\/mycourse\/(stu|studentcourse)(\?|$)/i.test(url) || /#\/v_courseDetails/i.test(url);
 }
 
 /**
@@ -3889,7 +4223,9 @@ export function extractCoursesInPage(arg: { platform: string }): {
 			// eslint-disable-next-line max-len
 			/(onlinestuh5|studyspace|studyvideoh5|studyplush5|fusioncourseh5|studywisdomh5|smartcoursestudent|ai-smart-course-student-pro|singleCourse)/i,
 		zjy: /(zjy2\.icve\.com\.cn\/study)/i,
-		icve: /(icve\.com\.cn\/(cms|course)|courseInfo)/i
+		icve: /(icve\.com\.cn\/(cms|course)|courseInfo)/i,
+		/** 继续教育：hash 路由，课程页 `#/v_courseDetails`、学习页 `#/v_video`、列表 `#/v_selected_course` */
+		chinahrt: /#\/v_(video|courseDetails|selected_course)/i
 	};
 
 	/** 导航 / 操作类文案，永远不是课程名 */
@@ -4032,6 +4368,17 @@ export function extractCoursesInPage(arg: { platform: string }): {
 			name: '.course-name',
 			label: '',
 			url: '.course-info a[href]'
+		},
+		{
+			/**
+			 * 继续教育选课列表：`.course-list > ul > li` 一张卡，课程名是 `h3`。
+			 * 卡片上没有 `<a>`，点卡片由 Vue 打开详情页，所以走「点标记节点」那条路。
+			 * 学时 / 讲师在 `p.hourbox` 里，别当成课程名。
+			 */
+			host: /(^|\.)chinahrt\.com$/i,
+			card: '.course-list li',
+			name: 'h3',
+			label: ''
 		}
 	];
 

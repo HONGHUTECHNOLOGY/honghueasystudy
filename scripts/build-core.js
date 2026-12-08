@@ -90,8 +90,16 @@ async function createUserJs() {
 
 	/** @return {import('../packages/utils').CreateOptions} */
 	const createOptions = () => {
-		const { CXProject, ZHSProject, ZJYProject, IcveMoocProject, ICourseProject, YKTProject } = hh;
-		const projectList = [CXProject, ZHSProject, ZJYProject, IcveMoocProject, ICourseProject, YKTProject]
+		const { CXProject, ZHSProject, ZJYProject, IcveMoocProject, ICourseProject, YKTProject, ChinahrtProject } = hh;
+		const projectList = [
+			CXProject,
+			ZHSProject,
+			ZJYProject,
+			IcveMoocProject,
+			ICourseProject,
+			YKTProject,
+			ChinahrtProject
+		]
 			.map((s) => `【${s.name}】`)
 			.join(' ');
 

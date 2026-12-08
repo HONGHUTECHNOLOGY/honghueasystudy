@@ -23,7 +23,9 @@ const PLATFORM_HOST_RULES: { id: string; test: RegExp }[] = [
 	{ id: 'zjy', test: /(^|\.)zjy2\.icve\.com\.cn$/i },
 	{ id: 'icve', test: /(^|\.)icve\.com\.cn$/i },
 	{ id: 'fifedu', test: /(^|\.)fifedu\.com$/i },
-	{ id: 'yuketang', test: /(^|\.)(yuketang\.cn|yuketang\.com|yuketang\.ai)$/i }
+	{ id: 'yuketang', test: /(^|\.)(yuketang\.cn|yuketang\.com|yuketang\.ai)$/i },
+	// 继续教育在线学习平台：各省站点共用 gp./videoadmin. 等子域，必须归成同一平台
+	{ id: 'chinahrt', test: /(^|\.)chinahrt\.com$/i }
 ];
 
 /** URL → 主机名（小写），取不到返回空串 */

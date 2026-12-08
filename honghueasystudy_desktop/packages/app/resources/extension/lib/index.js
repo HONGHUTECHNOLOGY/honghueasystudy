@@ -6383,7 +6383,8 @@ ${options.note}`;
             IcveMoocProject.scripts.study.matches,
             ZJYProject.scripts.study.matches,
             LabsafeProject.scripts.study.matches,
-            FIFProject.scripts.study.matches
+            FIFProject.scripts.study.matches,
+            ChinahrtProject.scripts.study.matches
           ].flat().map((m) => Array.isArray(m) ? m[1] : m);
           const url = window.location.href;
           const match = matches2.some((regex) => {
@@ -6417,6 +6418,7 @@ ${options.note}`;
           const currentStudyScript = [
             LabsafeProject.scripts.study,
             FIFProject.scripts.study,
+            [ChinahrtProject.scripts.courseDetail, ChinahrtProject.scripts.study],
             YoocProject.scripts.exam,
             [CXProject.scripts.studyDispatcher, CXProject.scripts.study],
             CXProject.scripts.work,
@@ -18009,7 +18011,7 @@ ${options.note}`;
     state2.open = open;
   };
   var typr_js = Typr;
-  function reportCourseFinished() {
+  function reportCourseFinished$1() {
     try {
       emitExtensionEvent(EXT_SYNC_EVENTS.COURSE_FINISHED, {
         course: (document.title || "").trim().slice(0, 120),
@@ -20735,7 +20737,7 @@ ${lines}`;
         } else {
           if (CXAnalyses.isFinishedAllChapters()) {
             content = "全部任务点已完成！";
-            reportCourseFinished();
+            reportCourseFinished$1();
           } else {
             content = "已经抵达最后一个章节！但仍然有任务点未完成，请手动切换至未完成的章节。";
           }
@@ -20788,7 +20790,7 @@ ${lines}`;
           }).map((el) => el.element.parentElement);
           if (elements2.length === 0) {
             const content = "全部任务点已完成！";
-            reportCourseFinished();
+            reportCourseFinished$1();
             lib.$modal.alert({ content });
             CommonProject.scripts.settings.methods.notificationBySetting(content, {
               duration: 0,
@@ -28300,7 +28302,7 @@ ${lines}`;
     }
     return false;
   }
-  async function waitVideo(timeout = 25e3) {
+  async function waitVideo$1(timeout = 25e3) {
     const start2 = Date.now();
     while (Date.now() - start2 < timeout) {
       const media = document.querySelector("video");
@@ -28327,7 +28329,7 @@ ${lines}`;
       await playMedia(() => media.play());
   }
   async function playOneVideo(rate, vol, mode) {
-    const media = await waitVideo();
+    const media = await waitVideo$1();
     if (!media) {
       lib.$message.error("未找到视频播放器，请确认当前资源已加载完成");
       return false;
@@ -34316,6 +34318,552 @@ ${lines.join("\n")}`);
       })
     }
   });
+  const PLAN_URL = /chinahrt\.com\/.*#\/v_trainplan_list/;
+  const COURSE_LIST_URL = /chinahrt\.com\/.*#\/v_selected_course/;
+  const DETAIL_URL = /chinahrt\.com\/.*#\/v_courseDetails/;
+  const STUDY_URL = /chinahrt\.com\/.*#\/v_video/;
+  const PLAYER_URL = /^https?:\/\/videoadmin\.chinahrt\.com\/videoPlay/;
+  const PLAYER_ERROR_URL = /^https?:\/\/videoadmin\.chinahrt\.com\/error\.html/;
+  const MSG_CONFIG = "hh-config";
+  const MSG_HOLD = "hh-hold";
+  const MSG_ERROR = "hh-error";
+  const MSG_ENDED = "hh-ended";
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function hashQuery() {
+    const i = location.hash.indexOf("?");
+    return new URLSearchParams(i >= 0 ? location.hash.slice(i + 1) : "");
+  }
+  async function fetchSections(courseId, trainplanId, platformId) {
+    var _a, _b;
+    const token = sessionStorage.getItem("jwtToken") || "";
+    const qs = new URLSearchParams({
+      courseId,
+      trainplanId,
+      platformId: platformId || sessionStorage.getItem("platformId") || "",
+      t: String(Date.now())
+    });
+    const res = await fetch("/gp6/lms/stu/course/courseDetail?" + qs.toString(), {
+      headers: token ? { hrttoken: token } : {},
+      credentials: "include"
+    }).then((r) => r.json());
+    const chapters = ((_b = (_a = res == null ? void 0 : res.data) == null ? void 0 : _a.course) == null ? void 0 : _b.chapter_list) || [];
+    const list = [];
+    for (const chapter of chapters) {
+      for (const section of chapter.section_list || [])
+        list.push(section);
+    }
+    return list;
+  }
+  const isSectionDone = (s) => Number(s.studyProcess || 0) >= 100;
+  const LAST_SECTION_KEY = "chinahrt.lastSection";
+  const LAST_COURSE_KEY = "chinahrt.lastCourse";
+  function readLast(key) {
+    try {
+      const raw = sessionStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+  function writeLast(key, id) {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ id, at: Date.now() }));
+    } catch {
+    }
+  }
+  const isRecent = (last, id, ms) => !!last && last.id === id && Date.now() - last.at < ms;
+  function findSectionVm() {
+    var _a;
+    let root2 = null;
+    try {
+      root2 = ((_a = document.querySelector("#app")) == null ? void 0 : _a.__vue__) || null;
+    } catch {
+      root2 = null;
+    }
+    if (!root2)
+      return null;
+    const seen = /* @__PURE__ */ new Set();
+    const stack = [root2];
+    while (stack.length) {
+      const vm = stack.pop();
+      if (!vm || seen.has(vm))
+        continue;
+      seen.add(vm);
+      const data = vm.$data;
+      if (data && typeof data.sectionId === "string" && data.sectionId)
+        return vm;
+      for (const child of vm.$children || [])
+        stack.push(child);
+    }
+    return null;
+  }
+  function currentSectionId() {
+    var _a, _b;
+    try {
+      const live = (_b = (_a = findSectionVm()) == null ? void 0 : _a.$data) == null ? void 0 : _b.sectionId;
+      if (typeof live === "string" && live)
+        return live;
+    } catch {
+    }
+    return hashQuery().get("sectionId") || "";
+  }
+  function applySection(nextId) {
+    const vm = findSectionVm();
+    if (vm && typeof vm.openVideoBySectionId === "function") {
+      try {
+        vm.openVideoBySectionId(nextId);
+        return "vm";
+      } catch (e) {
+        $console.warn("调用平台换节接口失败，退回整页刷新：" + (e == null ? void 0 : e.message));
+      }
+    }
+    const q = hashQuery();
+    q.set("sectionId", nextId);
+    location.hash = "#/v_video?" + q.toString();
+    location.reload();
+    return "reload";
+  }
+  function currentCourseName() {
+    var _a;
+    const selectors = [".video-catalog .catalog .ul > a", ".course-name", ".course-detail h2", ".course-detail h3"];
+    for (const selector of selectors) {
+      const text = (((_a = document.querySelector(selector)) == null ? void 0 : _a.innerText) || "").replace(/\s+/g, " ").trim();
+      if (text.length >= 4 && text.length <= 60)
+        return text;
+    }
+    return (document.title || "").trim().slice(0, 120);
+  }
+  function reportCourseFinished() {
+    try {
+      emitExtensionEvent(EXT_SYNC_EVENTS.COURSE_FINISHED, {
+        course: currentCourseName(),
+        url: location.href
+      });
+    } catch (e) {
+      $console.warn("上报课程完成事件失败：" + ((e == null ? void 0 : e.message) || e));
+    }
+  }
+  function enterSection(courseId, trainplanId, platformId, section) {
+    const qs = new URLSearchParams({
+      courseId,
+      trainplanId,
+      platformId: platformId || sessionStorage.getItem("platformId") || "",
+      sectionId: section.id,
+      sectionName: section.name
+    });
+    location.hash = "#/v_video?" + qs.toString();
+  }
+  async function goNextSection() {
+    const q = hashQuery();
+    const courseId = q.get("courseId") || "";
+    const trainplanId = q.get("trainplanId") || "";
+    const platformId = q.get("platformId") || sessionStorage.getItem("platformId") || "";
+    const curSectionId = currentSectionId();
+    if (!courseId || !trainplanId || !curSectionId)
+      return "failed";
+    const token = sessionStorage.getItem("jwtToken") || "";
+    let data = null;
+    try {
+      const res = await fetch(
+        "/gp6/lms/stu/course/getNextSection?" + new URLSearchParams({ courseId, trainplanId, platformId, curSectionId, t: String(Date.now()) }),
+        { headers: token ? { hrttoken: token } : {}, credentials: "include" }
+      ).then((r) => r.json());
+      data = res == null ? void 0 : res.data;
+    } catch (e) {
+      $console.warn("获取下一节失败：" + (e == null ? void 0 : e.message));
+      return "failed";
+    }
+    if (!data)
+      return "failed";
+    const nextId = String(data.nextSectionId || "");
+    if (!nextId || nextId === "-1" || nextId === curSectionId) {
+      const needManual = !!(data.needAppraise || data.naireId);
+      let allOthersDone = false;
+      try {
+        const sections2 = await fetchSections(courseId, trainplanId, platformId);
+        const others = sections2.filter((s) => s.id !== curSectionId);
+        allOthersDone = others.length > 0 && others.every(isSectionDone);
+      } catch {
+      }
+      if (needManual) {
+        lib.$message.warn("本课程已学完，还需完成课程评估/问卷（做完可手动返回课程列表）");
+        $console.log("课程已学完，等待用户完成评估/问卷");
+        return "finished";
+      }
+      if (!allOthersDone) {
+        lib.$message.warn("已到最后一节，但目录里仍有未完成的章节，请检查目录");
+        return "finished";
+      }
+      reportCourseFinished();
+      lib.$message.success("本课程已学完，3 秒后返回课程列表");
+      $console.log("本课程已学完：" + currentCourseName());
+      setTimeout(() => {
+        location.hash = "#/v_selected_course?" + new URLSearchParams({ trainplanId, platformId }).toString();
+      }, 3e3);
+      return "finished";
+    }
+    const sections = await fetchSections(courseId, trainplanId, platformId).catch(() => []);
+    const next2 = sections.find((s) => s.id === nextId);
+    $console.log("平台没有自动换节，脚本接管：" + ((next2 == null ? void 0 : next2.name) || nextId));
+    applySection(nextId);
+    return "switched";
+  }
+  const isChinahrtOrigin = (origin) => {
+    try {
+      return /(^|\.)chinahrt\.com$/i.test(new URL(origin).hostname);
+    } catch {
+      return false;
+    }
+  };
+  function waitVideo(timeout = 3e4) {
+    return new Promise((resolve, reject) => {
+      const start2 = Date.now();
+      const timer = setInterval(() => {
+        const video = document.querySelector("video");
+        if (video && video.readyState >= 1) {
+          clearInterval(timer);
+          resolve(video);
+        } else if (Date.now() - start2 > timeout) {
+          clearInterval(timer);
+          reject(new Error("播放器加载超时"));
+        }
+      }, 500);
+    });
+  }
+  function startPlayerGuard() {
+    let holdUntil = 0;
+    const config2 = { mute: true, autoPlay: true };
+    let ready = false;
+    window.addEventListener("message", (e) => {
+      if (!isChinahrtOrigin(e.origin))
+        return;
+      const data = e.data || {};
+      if (data.code === MSG_CONFIG) {
+        if (typeof data.mute === "boolean")
+          config2.mute = data.mute;
+        if (typeof data.autoPlay === "boolean")
+          config2.autoPlay = data.autoPlay;
+      } else if (data.code === MSG_HOLD) {
+        holdUntil = Date.now() + (Number(data.ms) || 6e4);
+      }
+    });
+    const log = (msg2) => {
+      try {
+        $console.log(msg2);
+      } catch {
+        console.log("[鸿鹄易学] " + msg2);
+      }
+    };
+    waitVideo(6e4).then(() => {
+      ready = true;
+      log("播放器已就绪，开始守护（1 倍速、自动续播）");
+    }).catch(() => {
+      log("播放器迟迟没有出现，继续等待…");
+    });
+    const endedBound = /* @__PURE__ */ new WeakSet();
+    setInterval(() => {
+      const video = document.querySelector("video");
+      if (!video)
+        return;
+      if (video.muted !== config2.mute)
+        video.muted = config2.mute;
+      if (!endedBound.has(video)) {
+        endedBound.add(video);
+        video.addEventListener("ended", () => {
+          window.parent.postMessage({ code: MSG_ENDED }, "*");
+        });
+      }
+      if (Date.now() < holdUntil)
+        return;
+      if (config2.autoPlay && video.paused && !video.ended) {
+        video.play().catch(() => {
+        });
+      }
+      if (!ready && video.readyState >= 1) {
+        ready = true;
+        log("播放器已就绪，开始守护（1 倍速、自动续播）");
+      }
+    }, 3e3);
+  }
+  const ChinahrtProject = lib.Project.create({
+    name: "继续教育在线学习平台",
+    domains: ["chinahrt.com"],
+    scripts: {
+      guide: new lib.Script({
+        name: "使用提示",
+        matches: [["我的课程", PLAN_URL]],
+        namespace: "chinahrt.guide",
+        configs: {
+          notes: {
+            defaultValue: lib.$ui.notes([
+              "点击「继续学习」进入课程，脚本会自动打开第一个未学完的章节",
+              "本平台禁止倍速与快进，请保持 1 倍速；脚本不会为你改速度",
+              "弹出人脸识别时脚本会暂停，请手动完成验证后继续",
+              "学习期间请保持页面在前台，切屏可能被平台判定异常"
+            ]).outerHTML
+          }
+        },
+        oncomplete() {
+          CommonProject.scripts.render.methods.pin(this);
+        }
+      }),
+      courseList: new lib.Script({
+        name: "继续教育-课程列表",
+        matches: [["选课列表", COURSE_LIST_URL]],
+        namespace: "chinahrt.course.list",
+        configs: {
+          autoEnterCourse: {
+            label: "自动进入未学完课程（无桌面端时可开）",
+            attrs: { type: "checkbox" },
+            defaultValue: false
+          },
+          notes: {
+            defaultValue: lib.$ui.notes([
+              "默认关闭：批量刷课由桌面端统一调度（选择要刷的课程 / 定时批量）",
+              "没有桌面端、只用扩展时，勾上它可以自己一门门往下刷",
+              "按接口里的 learnPercent 挑选第一门未学完的课程",
+              "直播课（ifLive）会被跳过，直播无法后台播放"
+            ]).outerHTML
+          }
+        },
+        async oncomplete() {
+          var _a;
+          CommonProject.scripts.render.methods.pin(this);
+          if (!this.cfg.autoEnterCourse)
+            return;
+          const q = hashQuery();
+          const trainplanId = q.get("trainplanId") || "";
+          const platformId = q.get("platformId") || sessionStorage.getItem("platformId") || "";
+          if (!trainplanId)
+            return;
+          await sleep(2e3);
+          const token = sessionStorage.getItem("jwtToken") || "";
+          const qs = new URLSearchParams({
+            trainplanId,
+            platformId,
+            curPage: "1",
+            pageSize: "100",
+            selectCourseClassId: "",
+            classType: "",
+            learnFinish: "",
+            sortField: "1",
+            sortType: "DESC",
+            t: String(Date.now())
+          });
+          let list = [];
+          for (let i = 0; i < 3 && !list.length; i++) {
+            try {
+              const res = await fetch("/gp6/lms/stu/trainplanCourseHandle/selected_course?" + qs.toString(), {
+                headers: token ? { hrttoken: token } : {},
+                credentials: "include"
+              }).then((r) => r.json());
+              list = ((_a = res == null ? void 0 : res.data) == null ? void 0 : _a.courseStudyList) || [];
+            } catch (e) {
+              $console.warn("读取课程列表失败，重试…");
+            }
+            if (!list.length)
+              await sleep(1e3);
+          }
+          if (!list.length) {
+            lib.$message.warn("没有读到课程列表，请稍后手动进入");
+            return;
+          }
+          const pending = list.filter((c) => Number(c.learnPercent || 0) < 100 && !c.ifLive);
+          if (!pending.length) {
+            lib.$message.success("该计划下的课程都已学完");
+            return;
+          }
+          const last = readLast(LAST_COURSE_KEY);
+          const target = pending.find((c) => !isRecent(last, c.courseId, 5 * 60 * 1e3));
+          if (!target) {
+            lib.$message.warn("刚学完的课程进度还没同步，稍后再试");
+            return;
+          }
+          writeLast(LAST_COURSE_KEY, target.courseId);
+          $console.log("自动进入课程：" + target.courseName);
+          location.hash = "#/v_courseDetails?" + new URLSearchParams({
+            courseId: target.courseId,
+            trainplanId,
+            platformId,
+            fromPage: "selected"
+          }).toString();
+        }
+      }),
+      courseDetail: new lib.Script({
+        name: "继续教育-课程详情",
+        matches: [["课程详情", DETAIL_URL]],
+        namespace: "chinahrt.course.detail",
+        configs: {
+          autoEnter: {
+            label: "自动进入未学章节",
+            attrs: { type: "checkbox" },
+            defaultValue: true
+          }
+        },
+        async oncomplete() {
+          CommonProject.scripts.render.methods.pin(this);
+          if (!this.cfg.autoEnter)
+            return;
+          const q = hashQuery();
+          const courseId = q.get("courseId") || "";
+          const trainplanId = q.get("trainplanId") || "";
+          const platformId = q.get("platformId") || sessionStorage.getItem("platformId") || "";
+          if (!courseId || !trainplanId)
+            return;
+          let sections = [];
+          for (let i = 0; i < 8 && !sections.length; i++) {
+            try {
+              sections = await fetchSections(courseId, trainplanId, platformId);
+            } catch (e) {
+              $console.warn("读取课程目录失败，重试…");
+            }
+            if (!sections.length)
+              await sleep(800);
+          }
+          if (!sections.length) {
+            lib.$message.warn("没有读到课程目录，请确认课程已选中");
+            return;
+          }
+          const pending = sections.filter((s) => !isSectionDone(s));
+          if (!pending.length) {
+            lib.$message.success("本课程已学完，返回课程列表");
+            reportCourseFinished();
+            location.hash = "#/v_selected_course?" + new URLSearchParams({ trainplanId, platformId }).toString();
+            return;
+          }
+          const last = readLast(LAST_SECTION_KEY);
+          const next2 = pending.find((s) => !isRecent(last, s.id, 3 * 60 * 1e3));
+          if (!next2) {
+            lib.$message.warn("本节进度尚未同步，等几分钟再继续");
+            return;
+          }
+          writeLast(LAST_SECTION_KEY, next2.id);
+          $console.log("自动进入章节：" + (next2.name || ""));
+          enterSection(courseId, trainplanId, platformId, next2);
+        }
+      }),
+      study: new lib.Script({
+        name: "继续教育-视频学习",
+        matches: [["视频学习页", STUDY_URL]],
+        namespace: "chinahrt.study",
+        configs: {
+          mute: {
+            label: "静音播放",
+            attrs: { type: "checkbox" },
+            defaultValue: true
+          },
+          autoPlay: {
+            label: "自动播放（暂停后自动恢复）",
+            attrs: { type: "checkbox" },
+            defaultValue: true
+          },
+          notes: {
+            defaultValue: lib.$ui.notes([
+              "进度由平台播放器自己上报，脚本只负责让它一直播",
+              "平台会检测快进，脚本不会修改倍速或拖动进度",
+              "播放器提示「请勿通过插件快进」时说明被风控，请手动重新进入本节",
+              "人脸识别弹窗需要你本人完成，脚本会暂停 3 分钟等你"
+            ]).outerHTML
+          }
+        },
+        oncomplete() {
+          CommonProject.scripts.render.methods.pin(this);
+          const getIframe = () => document.querySelector(".video-container iframe");
+          const syncConfig = () => {
+            var _a, _b;
+            (_b = (_a = getIframe()) == null ? void 0 : _a.contentWindow) == null ? void 0 : _b.postMessage(
+              { code: MSG_CONFIG, mute: !!this.cfg.mute, autoPlay: !!this.cfg.autoPlay },
+              "*"
+            );
+          };
+          const holdPlayer = (ms) => {
+            var _a, _b;
+            (_b = (_a = getIframe()) == null ? void 0 : _a.contentWindow) == null ? void 0 : _b.postMessage({ code: MSG_HOLD, ms }, "*");
+          };
+          let endedTimer = null;
+          let disposed = false;
+          const watchEnded = () => {
+            if (endedTimer || disposed)
+              return;
+            const sectionId = currentSectionId();
+            endedTimer = setTimeout(async () => {
+              if (disposed || currentSectionId() !== sectionId) {
+                endedTimer = null;
+                return;
+              }
+              await sleep(6e3);
+              if (disposed || currentSectionId() !== sectionId) {
+                endedTimer = null;
+                return;
+              }
+              endedTimer = null;
+              try {
+                await goNextSection();
+              } catch (e) {
+                $console.warn("换节失败：" + ((e == null ? void 0 : e.message) || e));
+              }
+            }, 8e3);
+          };
+          syncConfig();
+          this.onConfigChange("mute", syncConfig);
+          this.onConfigChange("autoPlay", syncConfig);
+          const syncTimer = setInterval(syncConfig, 5e3);
+          window.addEventListener("message", (e) => {
+            if (!isChinahrtOrigin(e.origin))
+              return;
+            const data = e.data || {};
+            if (data.code === MSG_ERROR) {
+              holdPlayer(5 * 60 * 1e3);
+              lib.$message.error("播放器被平台拦截：" + (data.message || "未知原因") + "。请手动重新进入本节。");
+              $console.error("播放器风控：" + (data.message || "未知原因"));
+              return;
+            }
+            if (data.code === MSG_ENDED) {
+              watchEnded();
+              return;
+            }
+            const inner = data.data;
+            if (!inner || typeof inner !== "object")
+              return;
+            if (inner.code === "snap") {
+              holdPlayer(3 * 60 * 1e3);
+              lib.$message.warn("平台要求人脸识别，脚本已暂停，请手动完成验证");
+              $console.warn("触发人脸识别，暂停自动播放");
+            } else if (inner.code === "end") {
+              $console.log("本节播放完成，等待平台自动切换下一节…");
+              watchEnded();
+            }
+          });
+          this.onbeforeunload = () => {
+            disposed = true;
+            clearInterval(syncTimer);
+            if (endedTimer)
+              clearTimeout(endedTimer);
+            return void 0;
+          };
+        }
+      }),
+      player: new lib.Script({
+        name: "继续教育-播放器",
+        hideInPanel: true,
+        matches: [
+          ["播放器", PLAYER_URL],
+          ["播放器异常", PLAYER_ERROR_URL]
+        ],
+        namespace: "chinahrt.player",
+        onstart() {
+          if (PLAYER_ERROR_URL.test(location.href)) {
+            const message2 = new URLSearchParams(location.search).get("m") || "播放器加载失败";
+            window.parent.postMessage({ code: MSG_ERROR, message: message2 }, "*");
+            return;
+          }
+          if (!PLAYER_URL.test(location.href))
+            return;
+          startPlayerGuard();
+        }
+      })
+    }
+  });
   function definedProjects() {
     return [
       ZHSProject,
@@ -34328,6 +34876,7 @@ ${lines.join("\n")}`);
       LabsafeProject,
       FIFProject,
       YoocProject,
+      ChinahrtProject,
       CommonProject,
       BackgroundProject
     ];
@@ -34341,6 +34890,7 @@ ${lines.join("\n")}`);
   exports2.AnswerWrapperParser = AnswerWrapperParser;
   exports2.BackgroundProject = BackgroundProject;
   exports2.CXProject = CXProject;
+  exports2.ChinahrtProject = ChinahrtProject;
   exports2.CommonProject = CommonProject;
   exports2.CustomHonghuWorker = CustomHonghuWorker;
   exports2.FIFProject = FIFProject;
