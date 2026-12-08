@@ -18,7 +18,7 @@ import {
 import semver_gt from 'semver/functions/gt';
 import semver_valid from 'semver/functions/valid';
 import { CommonProject } from './common';
-import { CXProject, definedProjects, FIFProject, ICourseProject, IcveMoocProject, LabsafeProject, YKTProject, YoocProject, ZHSProject, ZJYProject } from '..';
+import { ChinahrtProject, CXProject, definedProjects, FIFProject, ICourseProject, IcveMoocProject, LabsafeProject, YKTProject, YoocProject, ZHSProject, ZJYProject } from '..';
 import { RenderScript } from '../render';
 import { SearchInfosElement } from '../elements/search.infos';
 import { $render } from '../utils/render';
@@ -839,7 +839,8 @@ export const BackgroundProject = Project.create({
 					IcveMoocProject.scripts.study.matches,
 					ZJYProject.scripts.study.matches,
 					LabsafeProject.scripts.study.matches,
-					FIFProject.scripts.study.matches
+					FIFProject.scripts.study.matches,
+					ChinahrtProject.scripts.study.matches
 				]
 					.flat()
 					.map((m) => (Array.isArray(m) ? m[1] : m));
@@ -880,6 +881,7 @@ export const BackgroundProject = Project.create({
 					// 放在最前：域名精确匹配，不会影响其它平台，但能保证「学习」快捷页指向本平台的学习脚本
 					LabsafeProject.scripts.study,
 					FIFProject.scripts.study,
+					[ChinahrtProject.scripts.courseDetail, ChinahrtProject.scripts.study],
 					YoocProject.scripts.exam,
 					[CXProject.scripts.studyDispatcher, CXProject.scripts.study],
 					CXProject.scripts.work,

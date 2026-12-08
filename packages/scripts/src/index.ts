@@ -11,6 +11,7 @@ import { UnipusProject } from './projects/unipus';
 import { LabsafeProject } from './projects/labsafe';
 import { FIFProject } from './projects/fifedu';
 import { YoocProject } from './projects/yooc';
+import { ChinahrtProject } from './projects/chinahrt';
 
 /** 导出所有的鸿鹄易学核心模块 */
 export * from '@honghu/core';
@@ -29,6 +30,7 @@ export { UnipusProject } from './projects/unipus';
 export { LabsafeProject } from './projects/labsafe';
 export { FIFProject } from './projects/fifedu';
 export { YoocProject } from './projects/yooc';
+export { ChinahrtProject } from './projects/chinahrt';
 export { RenderScript } from './render';
 
 export function definedProjects(): Project[] {
@@ -43,6 +45,7 @@ export function definedProjects(): Project[] {
 		LabsafeProject,
 		FIFProject,
 		YoocProject,
+		ChinahrtProject,
 		CommonProject,
 		BackgroundProject
 	];

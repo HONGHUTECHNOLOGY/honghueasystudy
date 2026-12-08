@@ -724,7 +724,15 @@ async function waitCourseFinished(
 		 * 也不能把没刷完的课记成已完成。
 		 */
 		if (state.courseFinished) {
-			if (remain <= 0) {
+			/**
+			 * 目录必须真的读到了才认这条事件
+			 *
+			 * `remaining = -1` 是「目录没读到」，不是「剩余 0 节」。以前拿 `remain <= 0`
+			 * 一把梭，目录一读不到就退化成「事件一上报立刻判完成」—— 表现就是
+			 * 「一个视频刚放完就跳下一门」，而那门课其实还有别的视频没刷。
+			 */
+			const chaptersRead = !!state.chapters && state.chapters.total > 0;
+			if (chaptersRead && remain <= 0) {
 				planLog(
 					uid,
 					`${courseName}：扩展上报「课程已完成」（目录 ${state.chapters.done}/${state.chapters.total} 节），立即收工`
@@ -734,7 +742,12 @@ async function waitCourseFinished(
 			/** 5 秒一问，冲突说明最多每分钟记一次，否则日志面板会被刷屏 */
 			if (Date.now() - lastConflictLog > 60 * 1000) {
 				lastConflictLog = Date.now();
-				planLog(uid, `${courseName}：扩展上报已完成，但目录还剩 ${remain} 节未完成，先按常规判据继续观察`);
+				planLog(
+					uid,
+					chaptersRead
+						? `${courseName}：扩展上报已完成，但目录还剩 ${remain} 节未完成，先按常规判据继续观察`
+						: `${courseName}：扩展上报已完成，但章节目录没读到，不敢认，继续观察`
+				);
 			}
 		}
 
@@ -786,7 +799,18 @@ async function waitCourseFinished(
 			if (Date.now() - startedAt < COURSE_NO_CONTENT_MS) continue;
 
 			const url = state.url || '';
-			const onStudyPage = /\/knowledge\/(cards|studentstudy)|\/mycourse\/studentstudy/i.test(url);
+			/**
+			 * 学习页的 URL 特征
+			 *
+			 * 超星：`/mycourse/studentstudy`、`/knowledge/cards`、`/knowledge/studentstudy`；
+			 * 继续教育：hash 路由 `#/v_video`。
+			 * 漏掉继续教育这一条，它的学习页会被判成「不在学习页」，于是走
+			 * 「重新进一节未完成」的重试 —— 那套只管超星的三栏目录，必然失败，
+			 * 一门课就被白白跳过了。
+			 */
+			const onStudyPage = /\/knowledge\/(cards|studentstudy)|\/mycourse\/studentstudy|#\/v_video/i.test(
+				url
+			);
 			if (!onStudyPage) {
 				planLog(uid, `${courseName}：页面不在学习页（${url.slice(0, 90) || '无地址'}），重新进课重试`);
 				return 'stuck';

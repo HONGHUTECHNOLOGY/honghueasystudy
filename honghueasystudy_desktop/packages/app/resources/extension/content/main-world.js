@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="e011a228-3d31-4e65-b8b5-c4c42c87231f";
+var __HH_BRIDGE_KEY__="e15a4a51-ff01-432d-96f7-2e3a998cd967";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -286,7 +286,7 @@ var __ocs_sandbox__=__ocsCreateSandbox();
 	'use strict';
 
 	/* ===== 1/4 resources（构建生成） ===== */
-var __HH_RESOURCES__ = {"version":"5.11.1","metadata":{"name":"鸿鹄易学","version":"5.11.1","description":"鸿鹄易学 - 在线网络课程辅助工具","author":"enncy","license":"MIT","namespace":"https://honghueasystudy","homepage":"https://easystudy.honghutech.eu.org","source":"https://easystudy.honghutech.eu.org","icon":"https://easystudy.honghutech.eu.org/assets/img/icon.png","run-at":"document-start"},"resources":{"STYLE":"/** 默认字体 */\r\n/** 输入框默认边距 */\r\nul,\r\nol {\r\n  line-height: 26px;\r\n  padding-left: 22px;\r\n  margin: 0px;\r\n}\r\na {\r\n  color: #1890ff;\r\n}\r\nhr {\r\n  border-style: solid;\r\n  border-color: #63636346;\r\n  border-width: 0px;\r\n  border-bottom: 1px solid #63636346;\r\n  margin-block-start: 1em;\r\n  margin-block-end: 1em;\r\n}\r\n.base-style-active-form-control {\r\n  border: 1px solid #ffffff00;\r\n}\r\n.base-style-active-form-control:focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\n.base-style-active-form-control:focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\n.base-style-active-form-control:hover {\r\n  background-color: #ebeef4;\r\n}\r\n.base-style-input {\r\n  outline: none;\r\n  border: 1px solid #ffffff00;\r\n  padding: 2px 8px;\r\n  margin: 0px;\r\n  background-color: #eef2f7;\r\n  border-radius: 2px;\r\n  color: black;\r\n}\r\n.base-style-input::placeholder {\r\n  color: #bababa;\r\n}\r\n.base-style-switch {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  width: fit-content;\r\n  min-width: 48px;\r\n  height: 20px;\r\n  border-radius: 100px;\r\n  display: flex;\r\n  align-items: center;\r\n  padding: 2px 4px;\r\n  transition: all 0.2s ease-in-out;\r\n  width: auto;\r\n  background: gainsboro;\r\n}\r\n.base-style-switch:checked {\r\n  background: #1890ff;\r\n}\r\n.base-style-switch:disabled {\r\n  background-color: #f7f7f78b;\r\n}\r\n.base-style-switch:checked::before {\r\n  transform: translate(24px, 0px);\r\n}\r\n.base-style-switch::before {\r\n  background-color: #fff;\r\n  border-radius: 9px;\r\n  box-shadow: 0 2px 4px #00230b33;\r\n  width: 14px;\r\n  height: 14px;\r\n  content: '';\r\n}\r\n.base-style-button {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  background-color: white;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n}\r\n.base-style-button:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\n.base-style-button + .base-style-button {\r\n  margin-left: 12px;\r\n}\r\n.base-style-button:hover {\r\n  background-color: #7abbff24;\r\n}\r\n.base-style-button.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\n.base-style-button:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\n.base-style-button.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\n.base-style-button:disabled:active {\r\n  box-shadow: none;\r\n}\r\n.base-style-button-secondary {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n  color: gray;\r\n  background-color: white;\r\n  border: 1px solid #dcdcdc;\r\n}\r\n.base-style-button-secondary:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\n.base-style-button-secondary + .base-style-button-secondary {\r\n  margin-left: 12px;\r\n}\r\n.base-style-button-secondary:hover {\r\n  background-color: #7abbff24;\r\n}\r\n.base-style-button-secondary.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\n.base-style-button-secondary:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\n.base-style-button-secondary.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\n.base-style-button-secondary:disabled:active {\r\n  box-shadow: none;\r\n}\r\ncontainer-element.hidden {\r\n  display: none;\r\n}\r\ncontainer-element.minimize {\r\n  min-width: unset;\r\n}\r\ncontainer-element {\r\n  position: fixed;\r\n  top: 10%;\r\n  left: 10%;\r\n  z-index: 99999;\r\n  text-align: left;\r\n  min-width: 300px;\r\n  -webkit-font-smoothing: antialiased;\r\n  -moz-osx-font-smoothing: grayscale;\r\n  color: #636363;\r\n  box-shadow: 0 0 24px -12px #3f3f3f;\r\n  border-radius: 8px;\r\n  letter-spacing: 0.5px;\r\n  border: 1px solid #c1c1c1;\r\n}\r\nheader-element {\r\n  display: flex;\r\n  align-items: center;\r\n  background-color: white;\r\n  border-radius: 8px 8px 0px 0px;\r\n  user-select: none;\r\n  padding: 4px;\r\n  padding-bottom: 0px;\r\n}\r\nheader-element .extra-menu-bar {\r\n  width: 100%;\r\n  padding: 4px;\r\n  padding-bottom: 0px;\r\n  margin-top: 4px;\r\n  border-top: 1px solid #e8e8e8;\r\n  /** 默认隐藏，一直到需要激活的时候再更改 */\r\n  display: none;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n  color: gray;\r\n  background-color: white;\r\n  border: 1px solid #dcdcdc;\r\n  padding-bottom: 2px;\r\n  margin-bottom: 0px;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link + header-element .extra-menu-bar .script-panel-link {\r\n  margin-left: 12px;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link:hover {\r\n  background-color: #7abbff24;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link:disabled:active {\r\n  box-shadow: none;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link.active {\r\n  background-color: #1890ff1a;\r\n  border-color: #1890ff;\r\n  color: #1890ff;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link + .script-panel-link {\r\n  margin-left: 4px;\r\n}\r\nheader-element .profile {\r\n  flex: 1;\r\n  cursor: move;\r\n}\r\nheader-element .switch:hover,\r\nheader-element .dropdown:hover {\r\n  background-color: #f3f3f3;\r\n}\r\nheader-element .close:hover {\r\n  background-color: #ff000038;\r\n}\r\nheader-element .switch,\r\nheader-element .close {\r\n  cursor: pointer;\r\n}\r\nheader-element .dropdown {\r\n  line-height: 24px;\r\n  text-decoration: underline;\r\n}\r\nheader-element .switch,\r\nheader-element .close,\r\nheader-element .profile {\r\n  display: inline-flex;\r\n  align-items: center;\r\n  padding: 0px 8px;\r\n}\r\n.logo {\r\n  width: 18px;\r\n  height: 18px;\r\n  cursor: pointer;\r\n}\r\n.project-selector {\r\n  display: flex;\r\n  align-items: center;\r\n}\r\n.project-selector select {\r\n  background: #ffffff00;\r\n  border-radius: 4px;\r\n  border: 1px solid #63636346;\r\n  padding: 4px;\r\n}\r\n.project-selector.expand-all {\r\n  display: none;\r\n}\r\n.body {\r\n  overflow: auto;\r\n  width: auto;\r\n  height: 100%;\r\n}\r\nscript-panel-element {\r\n  display: block;\r\n  background-color: white;\r\n  border-radius: 0px 0px 8px 8px;\r\n  padding: 0px 8px 12px 8px;\r\n  overflow: auto;\r\n}\r\nscript-panel-element .script-panel-body {\r\n  padding: 0px 8px;\r\n}\r\nscript-panel-element + script-panel-element {\r\n  margin-top: 12px;\r\n}\r\n.card + .card {\r\n  margin-top: 12px;\r\n}\r\n.card {\r\n  background-color: white;\r\n  border-radius: 2px;\r\n  padding: 0px 8px;\r\n}\r\n.notes {\r\n  background: #0099ff0e;\r\n  border-left: 4px solid #0099ff65;\r\n  width: -webkit-fill-available;\r\n  margin: 0px 8px;\r\n  line-height: 26px;\r\n  letter-spacing: 1px;\r\n}\r\n.secondary {\r\n  font-size: 12px;\r\n  color: #8b8b8b;\r\n}\r\n.tooltip-container {\r\n  z-index: 99999999999999;\r\n  margin: 12px 0px 0px 12px;\r\n  padding: 4px;\r\n  color: black;\r\n  background: #f0f0f0;\r\n  box-shadow: 0px 0px 4px #949494;\r\n  position: fixed;\r\n  white-space: normal;\r\n  max-width: 200px;\r\n  height: auto;\r\n  border-radius: 2px;\r\n  line-height: 18px;\r\n}\r\n.configs-container.lock {\r\n  filter: blur(1px);\r\n  user-select: none;\r\n  -webkit-user-select: none;\r\n  -moz-user-select: none;\r\n  -ms-user-select: none;\r\n}\r\n.configs-container .lock-wrapper {\r\n  cursor: not-allowed !important;\r\n  border-radius: 4px;\r\n  position: absolute;\r\n  left: 0px;\r\n  z-index: 1;\r\n  display: inline-flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n}\r\n.configs-container .lock-message {\r\n  background-color: #ffffff7d;\r\n  border-radius: 4px;\r\n  box-shadow: 0px 0px 12px #6a6a6a98;\r\n  padding: 2px;\r\n}\r\n.configs {\r\n  display: table;\r\n  background: #e1e1e107;\r\n  width: -webkit-fill-available;\r\n}\r\n.configs .configs-body {\r\n  display: table-row-group;\r\n}\r\n.configs .configs-body config-element + config-element label {\r\n  padding-top: 4px;\r\n}\r\n.configs .configs-body config-element + config-element .config-wrapper {\r\n  padding-top: 4px;\r\n}\r\n.configs .configs-body config-element {\r\n  width: 100%;\r\n  display: table-row;\r\n  line-height: 26px;\r\n}\r\n.configs .configs-body config-element label {\r\n  white-space: nowrap;\r\n  color: #4e5969;\r\n  display: table-cell;\r\n  padding-right: 12px;\r\n  text-align: left;\r\n  vertical-align: top;\r\n  margin-right: 12px;\r\n}\r\n.configs .configs-body config-element .config-wrapper {\r\n  display: table-cell;\r\n  vertical-align: middle;\r\n  /** check box 的样式 */\r\n}\r\n.configs .configs-body config-element .config-wrapper select {\r\n  outline: none;\r\n  border: none;\r\n  border: 1px solid #e4e4e4;\r\n  border-radius: 4px;\r\n  padding: 2px 8px;\r\n  border: 1px solid #ffffff00;\r\n}\r\n.configs .configs-body config-element .config-wrapper select:focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\n.configs .configs-body config-element .config-wrapper select:focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\n.configs .configs-body config-element .config-wrapper select:hover {\r\n  background-color: #ebeef4;\r\n}\r\n.configs .configs-body config-element .config-wrapper textarea {\r\n  padding: 2px 8px;\r\n  outline: none;\r\n  border: none;\r\n  border: 1px solid #ffffff00;\r\n}\r\n.configs .configs-body config-element .config-wrapper textarea:focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\n.configs .configs-body config-element .config-wrapper textarea:focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\n.configs .configs-body config-element .config-wrapper textarea:hover {\r\n  background-color: #ebeef4;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button']) {\r\n  outline: none;\r\n  padding: 2px 8px;\r\n  margin: 0px;\r\n  background-color: #eef2f7;\r\n  border-radius: 2px;\r\n  color: black;\r\n  border: 1px solid #ffffff00;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button'])::placeholder {\r\n  color: #bababa;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button']):focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button']):focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button']):hover {\r\n  background-color: #ebeef4;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='range'] {\r\n  padding: 0px;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button'] {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  background-color: white;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button']:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button'] + .configs .configs-body config-element .config-wrapper input[type='button'] {\r\n  margin-left: 12px;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button']:hover {\r\n  background-color: #7abbff24;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button'].danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button']:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button'].danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button']:disabled:active {\r\n  box-shadow: none;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox'] {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  width: fit-content;\r\n  min-width: 48px;\r\n  height: 20px;\r\n  border-radius: 100px;\r\n  display: flex;\r\n  align-items: center;\r\n  padding: 2px 4px;\r\n  transition: all 0.2s ease-in-out;\r\n  width: auto;\r\n  background: gainsboro;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox']:checked {\r\n  background: #1890ff;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox']:disabled {\r\n  background-color: #f7f7f78b;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox']:checked::before {\r\n  transform: translate(24px, 0px);\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox']::before {\r\n  background-color: #fff;\r\n  border-radius: 9px;\r\n  box-shadow: 0 2px 4px #00230b33;\r\n  width: 14px;\r\n  height: 14px;\r\n  content: '';\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='checkbox'], [type='radio']),\r\n.configs .configs-body config-element .config-wrapper textarea,\r\n.configs .configs-body config-element .config-wrapper select {\r\n  width: -webkit-fill-available;\r\n  font-size: inherit;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox'],\r\n.configs .configs-body config-element .config-wrapper input[type='radio'],\r\n.configs .configs-body config-element .config-wrapper input[type='range'] {\r\n  accent-color: #0e8ee2;\r\n}\r\n.configs .configs-body config-element .config-wrapper > *:not(.tooltip) {\r\n  background-color: #eef2f7;\r\n  border-radius: 2px;\r\n  color: black;\r\n  float: right;\r\n}\r\n.configs .configs-body config-element .config-wrapper > *:disabled {\r\n  cursor: not-allowed;\r\n  background-color: #f7f7f78b;\r\n}\r\n.message-container {\r\n  margin-bottom: 4px;\r\n  position: absolute;\r\n  bottom: 100%;\r\n  left: 50%;\r\n  width: 100%;\r\n  transform: translate(-50%, 0px);\r\n  min-width: 300px;\r\n}\r\n.message-container message-element {\r\n  display: flex;\r\n  border-radius: 4px;\r\n  padding: 4px 12px;\r\n  margin-bottom: 4px;\r\n}\r\n.message-container message-element .message-content-container {\r\n  margin-right: 8px;\r\n  flex: auto;\r\n}\r\n.message-container message-element .message-text {\r\n  letter-spacing: 1px;\r\n  font-weight: bold;\r\n}\r\n.message-container message-element .message-closer {\r\n  width: 18px;\r\n  min-width: 18px;\r\n  cursor: pointer;\r\n  background-color: #ffffffb3;\r\n  color: #a1a1a1;\r\n  border-radius: 100%;\r\n  text-align: center;\r\n  height: 18px;\r\n  vertical-align: middle;\r\n  font-size: 12px;\r\n}\r\n.message-container message-element.error {\r\n  background-color: #ffe6e6;\r\n  color: #c70208;\r\n  border: 1px solid #ff6b6ded;\r\n}\r\n.message-container message-element.info {\r\n  background-color: #c9e7ff;\r\n  color: #004d95;\r\n  border: 1px solid #1890ff69;\r\n}\r\n.message-container message-element.success {\r\n  background-color: #e8ffe0;\r\n  color: #3e8d0d;\r\n  border: 1px solid #6fd91d;\r\n}\r\n.message-container message-element.warn {\r\n  background-color: #ffefc8;\r\n  color: #9b7400;\r\n  border: 1px solid #ffc107;\r\n}\r\nmodal-element {\r\n  position: absolute;\r\n  top: 50%;\r\n  left: 50%;\r\n  background-color: white;\r\n  border-radius: 4px;\r\n  box-shadow: 0px 0px 24px -12px black;\r\n  border: 1px solid #929292;\r\n  height: fit-content;\r\n  transform: translate(-50%, -50%);\r\n  padding: 12px 18px 18px 18px;\r\n  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;\r\n  z-index: 99999999999;\r\n  line-height: 24px;\r\n}\r\nmodal-element .modal-profile {\r\n  zoom: 0.9;\r\n  color: #969696;\r\n  user-select: none;\r\n  margin-bottom: 4px;\r\n}\r\nmodal-element .modal-title {\r\n  font-size: 18px;\r\n  font-weight: bold;\r\n  user-select: none;\r\n}\r\nmodal-element .modal-body {\r\n  margin: 12px 0px;\r\n  overflow: auto;\r\n}\r\nmodal-element .modal-footer {\r\n  display: flex;\r\n  white-space: nowrap;\r\n  justify-content: end;\r\n  align-items: end;\r\n}\r\nmodal-element .modal-footer > * + * {\r\n  margin-left: 12px;\r\n}\r\nmodal-element .modal-input {\r\n  outline: none;\r\n  padding: 2px 8px;\r\n  margin: 0px;\r\n  background-color: #eef2f7;\r\n  border-radius: 2px;\r\n  color: black;\r\n  border: 1px solid #ffffff00;\r\n  width: -webkit-fill-available;\r\n}\r\nmodal-element .modal-input::placeholder {\r\n  color: #bababa;\r\n}\r\nmodal-element .modal-input:focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\nmodal-element .modal-input:focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\nmodal-element .modal-input:hover {\r\n  background-color: #ebeef4;\r\n}\r\nmodal-element .modal-cancel-button {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n  color: gray;\r\n  background-color: white;\r\n  border: 1px solid #dcdcdc;\r\n}\r\nmodal-element .modal-cancel-button:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\nmodal-element .modal-cancel-button + modal-element .modal-cancel-button {\r\n  margin-left: 12px;\r\n}\r\nmodal-element .modal-cancel-button:hover {\r\n  background-color: #7abbff24;\r\n}\r\nmodal-element .modal-cancel-button.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\nmodal-element .modal-cancel-button:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\nmodal-element .modal-cancel-button.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\nmodal-element .modal-cancel-button:disabled:active {\r\n  box-shadow: none;\r\n}\r\nmodal-element .modal-confirm-button {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  background-color: white;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n}\r\nmodal-element .modal-confirm-button:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\nmodal-element .modal-confirm-button + modal-element .modal-confirm-button {\r\n  margin-left: 12px;\r\n}\r\nmodal-element .modal-confirm-button:hover {\r\n  background-color: #7abbff24;\r\n}\r\nmodal-element .modal-confirm-button.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\nmodal-element .modal-confirm-button:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\nmodal-element .modal-confirm-button.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\nmodal-element .modal-confirm-button:disabled:active {\r\n  box-shadow: none;\r\n}\r\nmodal-element.alert .modal-input,\r\nmodal-element.alert .modal-cancel-button {\r\n  display: none;\r\n}\r\nmodal-element.alert .modal-confirm-button {\r\n  margin: 0;\r\n}\r\nmodal-element.prompt .modal-input,\r\nmodal-element.prompt .modal-cancel-button,\r\nmodal-element.prompt .modal-confirm-button {\r\n  display: block;\r\n}\r\nmodal-element.confirm .modal-input {\r\n  display: none;\r\n}\r\n.modal-wrapper {\r\n  width: 100%;\r\n  height: 100%;\r\n  z-index: 9999;\r\n  position: fixed;\r\n  top: 0px;\r\n  left: 0px;\r\n  z-index: 9999999;\r\n  background-color: rgba(0, 0, 0, 0.265);\r\n  color: #636363;\r\n  font: 14px Menlo, Monaco, Consolas, 'Courier New', monospace;\r\n}\r\n.pointer {\r\n  cursor: pointer;\r\n}\r\n.separator {\r\n  display: flex;\r\n  align-items: center;\r\n  text-align: center;\r\n  padding: 4px 0px 8px 0px;\r\n}\r\n.separator::before,\r\n.separator::after {\r\n  content: '';\r\n  flex: 1;\r\n  border-bottom: 1px solid #63636346;\r\n}\r\n.separator:not(:empty)::before {\r\n  margin-right: 0.25em;\r\n}\r\n.separator:not(:empty)::after {\r\n  margin-left: 0.25em;\r\n}\r\ncontainer-element.minimize .body,\r\ncontainer-element.minimize header-element .dropdown,\r\ncontainer-element.minimize .footer {\r\n  display: none;\r\n}\r\ncontainer-element.minimize header-element {\r\n  padding: 8px;\r\n  border-radius: 8px;\r\n  box-shadow: 0px 0px 24px -12px black;\r\n}\r\n.user-guide > li {\r\n  padding: 4px 0px;\r\n}\r\n.search-infos-num {\r\n  width: 26px;\r\n  margin: 2px;\r\n  height: 20px;\r\n  border-radius: 4px;\r\n  display: inline-block;\r\n  background-color: white;\r\n  text-align: center;\r\n  cursor: pointer;\r\n  border: 1px solid #b6b6b6;\r\n}\r\n.search-infos-num.requested {\r\n  border: 1px solid #63b4ff;\r\n  color: #63b4ff;\r\n}\r\n.search-infos-num.active {\r\n  background-color: #127de1 !important;\r\n  color: white;\r\n}\r\n.search-infos-num.error {\r\n  border: 1px solid #ff8789ed;\r\n  background-color: #ff6b6ded;\r\n  color: white;\r\n}\r\n.search-infos-num.finish {\r\n  background-color: #63b4ff;\r\n  border: 1px solid #63b4ff;\r\n  color: white;\r\n}\r\nsearch-infos-element {\r\n  display: block;\r\n  overflow: auto;\r\n}\r\nsearch-infos-element .search-result {\r\n  margin-bottom: 12px;\r\n  padding-left: 12px;\r\n}\r\nsearch-infos-element .search-result .question {\r\n  font-weight: bold;\r\n  max-height: 200px;\r\n  overflow: auto;\r\n}\r\nsearch-infos-element .search-result .answer {\r\n  color: #7c7c7c;\r\n}\r\nsearch-infos-element .search-result .answer code {\r\n  border-bottom: 1px solid #dcdcdc;\r\n  padding: 2px 0px;\r\n  border-radius: 2px;\r\n  margin: 4px;\r\n  line-height: 22px;\r\n}\r\nsearch-infos-element .search-result .answer code + code {\r\n  margin-left: 4px;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag {\r\n  padding: 2px 6px;\r\n  border-radius: 2px;\r\n  font-size: 12px;\r\n  cursor: pointer;\r\n  margin-right: 6px;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag + .search-result-answer-tag {\r\n  margin-left: 4px;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.blue {\r\n  background-color: #e6f7ff;\r\n  border: 1px solid #91d5ff;\r\n  color: #1890ff;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.green {\r\n  background-color: #f6ffed;\r\n  border: 1px solid #b7eb8f;\r\n  color: #52c41a;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.gray {\r\n  background-color: #fafafa;\r\n  border: 1px solid #d9d9d9;\r\n  color: #595959;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.red {\r\n  background-color: #fff1f0;\r\n  border: 1px solid #ffa39e;\r\n  color: #ff4d4f;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.yellow {\r\n  background-color: #fffbe6;\r\n  border: 1px solid #ffe58f;\r\n  color: #faad14;\r\n}\r\nsearch-infos-element .search-result-question-type {\r\n  background-color: #e6f7ff;\r\n  border: 1px solid #91d5ff;\r\n  color: #1890ff;\r\n  margin-right: 8px;\r\n  padding: 0px 4px;\r\n  border-radius: 4px;\r\n}\r\n/* 联网搜索痕迹：折叠摘要默认可见，展开是检索词与来源链接 */\r\nsearch-infos-element .search-result .search-web-info {\r\n  margin-top: 4px;\r\n  font-size: 12px;\r\n  line-height: 1.6;\r\n  color: #7c7c7c;\r\n}\r\nsearch-infos-element .search-result .search-web-info > summary {\r\n  cursor: pointer;\r\n  color: #1890ff;\r\n  outline: none;\r\n  user-select: none;\r\n}\r\nsearch-infos-element .search-result .search-web-queries {\r\n  margin-top: 2px;\r\n  padding-left: 14px;\r\n}\r\nsearch-infos-element .search-result .search-web-sources {\r\n  display: flex;\r\n  flex-direction: column;\r\n  gap: 2px;\r\n  margin-top: 2px;\r\n  padding-left: 14px;\r\n  max-height: 160px;\r\n  overflow: auto;\r\n}\r\nsearch-infos-element .search-result .search-web-sources a {\r\n  color: #1890ff;\r\n  text-decoration: none;\r\n  word-break: break-all;\r\n}\r\nsearch-infos-element .search-result .search-web-sources a:hover {\r\n  text-decoration: underline;\r\n}\r\nsearch-infos-element .error {\r\n  color: #ff6b6ded;\r\n  display: inline-block;\r\n  padding-left: 12px;\r\n}\r\n.copy,\r\n.question-title-extra-btn {\r\n  margin-left: 4px;\r\n  padding: 2px 4px;\r\n  border-radius: 2px;\r\n  box-shadow: 0 0 4px #b1b1b1;\r\n  cursor: pointer !important;\r\n  font-weight: normal;\r\n  font-size: 12px;\r\n}\r\n.work-result-question-container {\r\n  position: absolute;\r\n  width: 400px;\r\n  left: -100%;\r\n  top: 0px;\r\n  background: white;\r\n  border: 1px solid #cbcbcb;\r\n  border-radius: 4px;\r\n  box-shadow: 0px 0px 12px #d1cfcf;\r\n  padding: 12px;\r\n}\r\n.work-result-question-container .close-search-result {\r\n  font-size: 12px;\r\n  margin-left: 8px;\r\n  text-decoration: underline;\r\n  color: gray;\r\n  cursor: pointer;\r\n}\r\n.work-result-list {\r\n  max-height: 400px;\r\n  overflow: auto;\r\n  margin: 12px 0px;\r\n  padding: 6px;\r\n  border: 1px solid #e1e1e1;\r\n  border-radius: 4px;\r\n}\r\n.search-info-title {\r\n  border: 1px solid #e1e1e1;\r\n  border-radius: 4px;\r\n  padding: 8px 12px;\r\n  margin-bottom: 12px;\r\n  line-height: 20px;\r\n  overflow: auto;\r\n}\r\n.search-info-title .title-content {\r\n  max-height: 200px;\r\n  overflow: auto;\r\n}\r\n.search-info-details {\r\n  margin-left: 4px;\r\n}\r\n.console {\r\n  max-height: 300px;\r\n  max-width: 400px;\r\n  overflow: auto;\r\n  background-color: #292929;\r\n  padding: 12px 6px;\r\n  color: #ececec;\r\n  font-size: 12px;\r\n}\r\n.console .item {\r\n  padding: 3px 0px;\r\n  border-radius: 2px;\r\n}\r\n.console .item .time {\r\n  color: #757575;\r\n}\r\n.console .item .info {\r\n  background-color: #2196f3a3;\r\n}\r\n.console .item .warn {\r\n  background-color: #ffc107db;\r\n}\r\n.console .item .error {\r\n  background-color: #f36c71cc;\r\n}\r\n.console .item .debug,\r\n.console .item .log {\r\n  background-color: #9e9e9ec4;\r\n}\r\n.console *::selection {\r\n  background-color: #ffffff6b;\r\n}\r\n.markdown {\r\n  max-width: 400px;\r\n  max-height: 50vh;\r\n  overflow: auto;\r\n}\r\n.markdown code {\r\n  padding: 2px 4px;\r\n  background-color: #f0f0f0;\r\n  border-radius: 6px;\r\n  font-size: 12px;\r\n}\r\n.markdown blockquote {\r\n  padding: 4px 4px 4px 12px;\r\n  margin: 0px;\r\n  color: #b5b5b5;\r\n  border-left: #ababab 2px solid;\r\n}\r\n.markdown blockquote p {\r\n  margin: 0px;\r\n}\r\n.markdown h1,\r\n.markdown h2,\r\n.markdown h3,\r\n.markdown h4,\r\n.markdown h5,\r\n.markdown h6,\r\n.markdown p {\r\n  margin: 8px 0px;\r\n}\r\n.dropdown {\r\n  position: relative;\r\n  display: inline-block;\r\n}\r\n.dropdown.active .dropdown-trigger-element {\r\n  color: #1890ff;\r\n}\r\n.dropdown-trigger-element {\r\n  cursor: pointer;\r\n}\r\n.dropdown-content {\r\n  display: none;\r\n  position: absolute;\r\n  background-color: #ffffff;\r\n  overflow: auto;\r\n  box-shadow: 0px 8px 16px 0px #00000033;\r\n  z-index: 1;\r\n  border-radius: 4px;\r\n  padding: 8px 12px;\r\n  min-width: 120px;\r\n}\r\n.dropdown-content.show {\r\n  display: block;\r\n}\r\n.dropdown-content {\r\n  cursor: pointer;\r\n  z-index: 999;\r\n}\r\n.dropdown-content .dropdown-option {\r\n  padding-left: 4px;\r\n  white-space: nowrap;\r\n}\r\n.dropdown-content .dropdown-option:hover {\r\n  background-color: #f3f3f3;\r\n}\r\n.dropdown-content .dropdown-option.active {\r\n  background-color: #1890ff1a;\r\n  color: #1890ff;\r\n}\r\n.space {\r\n  display: inline-flex;\r\n}\r\n.config-details {\r\n  animation: fade-in 0.5s;\r\n}\r\n.config-details label {\r\n  padding-left: 12px;\r\n}\r\n.alert-info-wrapper {\r\n  margin-bottom: 8px;\r\n}\r\n.alert-info-wrapper .result-info {\r\n  padding: 12px;\r\n  text-align: center;\r\n  border-radius: 6px;\r\n}\r\n.alert-info-wrapper .unresolved {\r\n  color: #a1a1a1;\r\n  background-color: #f7f7f7;\r\n}\r\n.alert-info-wrapper .no-answer {\r\n  color: #a1a1a1;\r\n  background-color: #f7f7f7;\r\n}\r\n.alert-info-wrapper .error {\r\n  color: #ff4d4f;\r\n  background-color: #fff1f0;\r\n}\r\nmessage-element {\r\n  animation: show 0.5s;\r\n}\r\nscript-panel-element > div,\r\nscript-panel-link,\r\ncontainer-element,\r\nmodal-element {\r\n  animation: fade-in 0.3s;\r\n}\r\n@keyframes show {\r\n  0% {\r\n    transform: translateY(20px);\r\n    opacity: 0;\r\n  }\r\n  100% {\r\n    transform: translateY(0);\r\n    opacity: 1;\r\n  }\r\n}\r\n@keyframes fade-in {\r\n  0% {\r\n    opacity: 0;\r\n  }\r\n  100% {\r\n    opacity: 1;\r\n  }\r\n}\r\n@keyframes fade-out {\r\n  0% {\r\n    opacity: 1;\r\n  }\r\n  100% {\r\n    opacity: 0;\r\n  }\r\n}\r\n.checkbox-label {\r\n  display: inline-block !important;\r\n  position: relative;\r\n  cursor: pointer;\r\n  font-size: 16px;\r\n  color: #2c3e50;\r\n}\r\n/* 隐藏原始复选框 */\r\n.checkbox-input {\r\n  position: absolute;\r\n  opacity: 0;\r\n  width: 0;\r\n  height: 0;\r\n}\r\n/* 自定义按钮样式 */\r\n.checkbox-label::after {\r\n  content: '';\r\n  display: inline-block;\r\n  border-radius: 50%;\r\n  transition: all 0.1s ease;\r\n  position: relative;\r\n  margin-left: 4px;\r\n  vertical-align: middle;\r\n}\r\n/* 向下箭头（未选中状态） */\r\n.checkbox-label::before {\r\n  content: '🔽';\r\n  position: absolute;\r\n  width: 0;\r\n  height: 0;\r\n  right: 8px;\r\n  transition: all 0.1s ease;\r\n  z-index: 2;\r\n}\r\n/* 向上箭头（选中状态） */\r\n.checked .checkbox-label::before {\r\n  content: '🔼';\r\n}\r\n/* ==================== Apple Design Style Override ==================== */\r\ncontainer-element,\r\ncontainer-element * {\r\n  font-family: -apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"SF Pro Display\",\r\n    \"Helvetica Neue\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif !important;\r\n  letter-spacing: 0 !important;\r\n}\r\ncontainer-element {\r\n  background: rgba(255, 255, 255, 0.86) !important;\r\n  backdrop-filter: saturate(180%) blur(24px) !important;\r\n  -webkit-backdrop-filter: saturate(180%) blur(24px) !important;\r\n  border: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n  border-radius: 14px !important;\r\n  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06) !important;\r\n  color: #1d1d1f !important;\r\n}\r\nheader-element {\r\n  background: transparent !important;\r\n  border-radius: 14px 14px 0 0 !important;\r\n  padding: 10px 12px 8px !important;\r\n  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n}\r\nheader-element .extra-menu-bar {\r\n  gap: 4px !important;\r\n}\r\nheader-element .extra-menu-bar button {\r\n  background: transparent !important;\r\n  border: none !important;\r\n  border-radius: 7px !important;\r\n  padding: 5px 12px !important;\r\n  font-size: 13px !important;\r\n  font-weight: 500 !important;\r\n  color: #1d1d1f !important;\r\n  transition: background 0.15s ease !important;\r\n}\r\nheader-element .extra-menu-bar button:hover {\r\n  background: rgba(0, 0, 0, 0.06) !important;\r\n}\r\nheader-element .extra-menu-bar button.active {\r\n  background: #007aff !important;\r\n  color: #fff !important;\r\n}\r\nheader-element .profile {\r\n  font-weight: 600 !important;\r\n  font-size: 14px !important;\r\n  color: #1d1d1f !important;\r\n}\r\n.base-style-button {\r\n  background: #007aff !important;\r\n  color: #fff !important;\r\n  border: none !important;\r\n  border-radius: 8px !important;\r\n  padding: 7px 16px !important;\r\n  font-size: 13px !important;\r\n  font-weight: 500 !important;\r\n  cursor: pointer !important;\r\n  transition: background 0.15s ease, transform 0.1s ease !important;\r\n}\r\n.base-style-button:hover {\r\n  background: #0066d6 !important;\r\n}\r\n.base-style-button:active {\r\n  transform: scale(0.97) !important;\r\n}\r\n.base-style-button-secondary {\r\n  background: rgba(0, 0, 0, 0.05) !important;\r\n  color: #1d1d1f !important;\r\n  border: none !important;\r\n  border-radius: 8px !important;\r\n  padding: 6px 14px !important;\r\n  font-size: 13px !important;\r\n  font-weight: 500 !important;\r\n  cursor: pointer !important;\r\n  transition: background 0.15s ease !important;\r\n}\r\n.base-style-button-secondary:hover {\r\n  background: rgba(0, 0, 0, 0.1) !important;\r\n}\r\n.base-style-active-form-control,\r\n.base-style-input {\r\n  border: 1px solid rgba(0, 0, 0, 0.1) !important;\r\n  border-radius: 8px !important;\r\n  background: #fff !important;\r\n  padding: 7px 10px !important;\r\n  font-size: 13px !important;\r\n  color: #1d1d1f !important;\r\n  transition: border-color 0.2s ease, box-shadow 0.2s ease !important;\r\n  outline: none !important;\r\n}\r\n.base-style-active-form-control:focus,\r\n.base-style-input:focus {\r\n  border-color: #007aff !important;\r\n  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.16) !important;\r\n  background: #fff !important;\r\n}\r\n.base-style-active-form-control:hover,\r\n.base-style-input:hover {\r\n  background: #fff !important;\r\n}\r\n.card {\r\n  background: #fff !important;\r\n  border: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n  border-radius: 12px !important;\r\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;\r\n}\r\n.configs-container {\r\n  border: none !important;\r\n  box-shadow: none !important;\r\n}\r\n.notes {\r\n  color: #6e6e73 !important;\r\n  line-height: 1.6 !important;\r\n}\r\n.secondary {\r\n  color: #6e6e73 !important;\r\n}\r\n.separator {\r\n  border-color: rgba(0, 0, 0, 0.06) !important;\r\n}\r\n.dropdown-content {\r\n  border-radius: 10px !important;\r\n  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;\r\n  border: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n  overflow: hidden !important;\r\n}\r\n.dropdown-option {\r\n  border-radius: 6px !important;\r\n  transition: background 0.12s ease !important;\r\n}\r\n.dropdown-option:hover {\r\n  background: rgba(0, 0, 0, 0.05) !important;\r\n}\r\n.dropdown-option.active {\r\n  background: #007aff !important;\r\n  color: #fff !important;\r\n}\r\n.modal-wrapper {\r\n  border-radius: 14px !important;\r\n  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.18) !important;\r\n  border: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n}\r\n.message-container {\r\n  gap: 6px !important;\r\n}\r\n/* 面板留白 */\r\nscript-panel-element {\r\n  padding: 4px 2px !important;\r\n}\r\n/* 滚动条苹果风格 */\r\ncontainer-element ::-webkit-scrollbar {\r\n  width: 8px !important;\r\n  height: 8px !important;\r\n}\r\ncontainer-element ::-webkit-scrollbar-thumb {\r\n  background: rgba(0, 0, 0, 0.18) !important;\r\n  border-radius: 4px !important;\r\n}\r\ncontainer-element ::-webkit-scrollbar-thumb:hover {\r\n  background: rgba(0, 0, 0, 0.3) !important;\r\n}\r\ncontainer-element ::-webkit-scrollbar-track {\r\n  background: transparent !important;\r\n}\r\n/* ==================== Silky Animations ==================== */\r\ncontainer-element {\r\n  scroll-behavior: smooth !important;\r\n}\r\ncontainer-element * {\r\n  scroll-behavior: smooth !important;\r\n}\r\n@keyframes hh-panel-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateY(10px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0);\r\n  }\r\n}\r\n@keyframes hh-card-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateY(8px) scale(0.99);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0) scale(1);\r\n  }\r\n}\r\n@keyframes hh-modal-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: scale(0.9) translateY(12px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: scale(1) translateY(0);\r\n  }\r\n}\r\n@keyframes hh-dropdown-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: scaleY(0.92) translateY(-6px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: scaleY(1) translateY(0);\r\n  }\r\n}\r\n@keyframes hh-msg-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateX(24px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateX(0);\r\n  }\r\n}\r\n@keyframes hh-cfg-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateY(6px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0);\r\n  }\r\n}\r\nscript-panel-element {\r\n  animation: hh-panel-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n}\r\n.base-style-button {\r\n  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1),\r\n    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease !important;\r\n  will-change: transform !important;\r\n}\r\n.base-style-button:hover {\r\n  transform: translateY(-1px) !important;\r\n  box-shadow: 0 4px 14px rgba(0, 122, 255, 0.28) !important;\r\n}\r\n.base-style-button:active {\r\n  transform: scale(0.95) !important;\r\n  transition: transform 0.08s ease !important;\r\n}\r\n.base-style-button-secondary {\r\n  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1),\r\n    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n  will-change: transform !important;\r\n}\r\n.base-style-button-secondary:hover {\r\n  transform: translateY(-1px) !important;\r\n}\r\n.base-style-button-secondary:active {\r\n  transform: scale(0.95) !important;\r\n  transition: transform 0.08s ease !important;\r\n}\r\nheader-element .extra-menu-bar button {\r\n  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease,\r\n    transform 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n}\r\nheader-element .extra-menu-bar button:active {\r\n  transform: scale(0.92) !important;\r\n}\r\n.base-style-active-form-control,\r\n.base-style-input {\r\n  transition: border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),\r\n    box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease !important;\r\n}\r\n.card {\r\n  animation: hh-card-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both !important;\r\n}\r\n.modal-wrapper {\r\n  animation: hh-modal-in 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) !important;\r\n}\r\n.dropdown-content {\r\n  animation: hh-dropdown-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n  transform-origin: top center !important;\r\n}\r\n.message-container > * {\r\n  animation: hh-msg-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n}\r\n.configs-container > * {\r\n  animation: hh-cfg-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both !important;\r\n}\r\n.configs-container > *:nth-child(1) {\r\n  animation-delay: 0s !important;\r\n}\r\n.configs-container > *:nth-child(2) {\r\n  animation-delay: 0.05s !important;\r\n}\r\n.configs-container > *:nth-child(3) {\r\n  animation-delay: 0.1s !important;\r\n}\r\n.configs-container > *:nth-child(4) {\r\n  animation-delay: 0.15s !important;\r\n}\r\n.configs-container > *:nth-child(5) {\r\n  animation-delay: 0.2s !important;\r\n}\r\n.configs-container > *:nth-child(6) {\r\n  animation-delay: 0.25s !important;\r\n}\r\n.configs-container > *:nth-child(7) {\r\n  animation-delay: 0.3s !important;\r\n}\r\n.configs-container > *:nth-child(8) {\r\n  animation-delay: 0.35s !important;\r\n}\r\n.base-style-switch {\r\n  transition: background 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;\r\n}\r\n.base-style-switch::before {\r\n  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;\r\n}\r\na {\r\n  transition: color 0.2s ease, opacity 0.2s ease !important;\r\n}\r\n.dropdown-option {\r\n  transition: background 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;\r\n}\r\n"}};
+var __HH_RESOURCES__ = {"version":"5.12.0","metadata":{"name":"鸿鹄易学","version":"5.12.0","description":"鸿鹄易学 - 在线网络课程辅助工具","author":"enncy","license":"MIT","namespace":"https://honghueasystudy","homepage":"https://easystudy.honghutech.eu.org","source":"https://easystudy.honghutech.eu.org","icon":"https://easystudy.honghutech.eu.org/assets/img/icon.png","run-at":"document-start"},"resources":{"STYLE":"/** 默认字体 */\r\n/** 输入框默认边距 */\r\nul,\r\nol {\r\n  line-height: 26px;\r\n  padding-left: 22px;\r\n  margin: 0px;\r\n}\r\na {\r\n  color: #1890ff;\r\n}\r\nhr {\r\n  border-style: solid;\r\n  border-color: #63636346;\r\n  border-width: 0px;\r\n  border-bottom: 1px solid #63636346;\r\n  margin-block-start: 1em;\r\n  margin-block-end: 1em;\r\n}\r\n.base-style-active-form-control {\r\n  border: 1px solid #ffffff00;\r\n}\r\n.base-style-active-form-control:focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\n.base-style-active-form-control:focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\n.base-style-active-form-control:hover {\r\n  background-color: #ebeef4;\r\n}\r\n.base-style-input {\r\n  outline: none;\r\n  border: 1px solid #ffffff00;\r\n  padding: 2px 8px;\r\n  margin: 0px;\r\n  background-color: #eef2f7;\r\n  border-radius: 2px;\r\n  color: black;\r\n}\r\n.base-style-input::placeholder {\r\n  color: #bababa;\r\n}\r\n.base-style-switch {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  width: fit-content;\r\n  min-width: 48px;\r\n  height: 20px;\r\n  border-radius: 100px;\r\n  display: flex;\r\n  align-items: center;\r\n  padding: 2px 4px;\r\n  transition: all 0.2s ease-in-out;\r\n  width: auto;\r\n  background: gainsboro;\r\n}\r\n.base-style-switch:checked {\r\n  background: #1890ff;\r\n}\r\n.base-style-switch:disabled {\r\n  background-color: #f7f7f78b;\r\n}\r\n.base-style-switch:checked::before {\r\n  transform: translate(24px, 0px);\r\n}\r\n.base-style-switch::before {\r\n  background-color: #fff;\r\n  border-radius: 9px;\r\n  box-shadow: 0 2px 4px #00230b33;\r\n  width: 14px;\r\n  height: 14px;\r\n  content: '';\r\n}\r\n.base-style-button {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  background-color: white;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n}\r\n.base-style-button:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\n.base-style-button + .base-style-button {\r\n  margin-left: 12px;\r\n}\r\n.base-style-button:hover {\r\n  background-color: #7abbff24;\r\n}\r\n.base-style-button.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\n.base-style-button:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\n.base-style-button.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\n.base-style-button:disabled:active {\r\n  box-shadow: none;\r\n}\r\n.base-style-button-secondary {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n  color: gray;\r\n  background-color: white;\r\n  border: 1px solid #dcdcdc;\r\n}\r\n.base-style-button-secondary:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\n.base-style-button-secondary + .base-style-button-secondary {\r\n  margin-left: 12px;\r\n}\r\n.base-style-button-secondary:hover {\r\n  background-color: #7abbff24;\r\n}\r\n.base-style-button-secondary.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\n.base-style-button-secondary:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\n.base-style-button-secondary.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\n.base-style-button-secondary:disabled:active {\r\n  box-shadow: none;\r\n}\r\ncontainer-element.hidden {\r\n  display: none;\r\n}\r\ncontainer-element.minimize {\r\n  min-width: unset;\r\n}\r\ncontainer-element {\r\n  position: fixed;\r\n  top: 10%;\r\n  left: 10%;\r\n  z-index: 99999;\r\n  text-align: left;\r\n  min-width: 300px;\r\n  -webkit-font-smoothing: antialiased;\r\n  -moz-osx-font-smoothing: grayscale;\r\n  color: #636363;\r\n  box-shadow: 0 0 24px -12px #3f3f3f;\r\n  border-radius: 8px;\r\n  letter-spacing: 0.5px;\r\n  border: 1px solid #c1c1c1;\r\n}\r\nheader-element {\r\n  display: flex;\r\n  align-items: center;\r\n  background-color: white;\r\n  border-radius: 8px 8px 0px 0px;\r\n  user-select: none;\r\n  padding: 4px;\r\n  padding-bottom: 0px;\r\n}\r\nheader-element .extra-menu-bar {\r\n  width: 100%;\r\n  padding: 4px;\r\n  padding-bottom: 0px;\r\n  margin-top: 4px;\r\n  border-top: 1px solid #e8e8e8;\r\n  /** 默认隐藏，一直到需要激活的时候再更改 */\r\n  display: none;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n  color: gray;\r\n  background-color: white;\r\n  border: 1px solid #dcdcdc;\r\n  padding-bottom: 2px;\r\n  margin-bottom: 0px;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link + header-element .extra-menu-bar .script-panel-link {\r\n  margin-left: 12px;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link:hover {\r\n  background-color: #7abbff24;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link:disabled:active {\r\n  box-shadow: none;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link.active {\r\n  background-color: #1890ff1a;\r\n  border-color: #1890ff;\r\n  color: #1890ff;\r\n}\r\nheader-element .extra-menu-bar .script-panel-link + .script-panel-link {\r\n  margin-left: 4px;\r\n}\r\nheader-element .profile {\r\n  flex: 1;\r\n  cursor: move;\r\n}\r\nheader-element .switch:hover,\r\nheader-element .dropdown:hover {\r\n  background-color: #f3f3f3;\r\n}\r\nheader-element .close:hover {\r\n  background-color: #ff000038;\r\n}\r\nheader-element .switch,\r\nheader-element .close {\r\n  cursor: pointer;\r\n}\r\nheader-element .dropdown {\r\n  line-height: 24px;\r\n  text-decoration: underline;\r\n}\r\nheader-element .switch,\r\nheader-element .close,\r\nheader-element .profile {\r\n  display: inline-flex;\r\n  align-items: center;\r\n  padding: 0px 8px;\r\n}\r\n.logo {\r\n  width: 18px;\r\n  height: 18px;\r\n  cursor: pointer;\r\n}\r\n.project-selector {\r\n  display: flex;\r\n  align-items: center;\r\n}\r\n.project-selector select {\r\n  background: #ffffff00;\r\n  border-radius: 4px;\r\n  border: 1px solid #63636346;\r\n  padding: 4px;\r\n}\r\n.project-selector.expand-all {\r\n  display: none;\r\n}\r\n.body {\r\n  overflow: auto;\r\n  width: auto;\r\n  height: 100%;\r\n}\r\nscript-panel-element {\r\n  display: block;\r\n  background-color: white;\r\n  border-radius: 0px 0px 8px 8px;\r\n  padding: 0px 8px 12px 8px;\r\n  overflow: auto;\r\n}\r\nscript-panel-element .script-panel-body {\r\n  padding: 0px 8px;\r\n}\r\nscript-panel-element + script-panel-element {\r\n  margin-top: 12px;\r\n}\r\n.card + .card {\r\n  margin-top: 12px;\r\n}\r\n.card {\r\n  background-color: white;\r\n  border-radius: 2px;\r\n  padding: 0px 8px;\r\n}\r\n.notes {\r\n  background: #0099ff0e;\r\n  border-left: 4px solid #0099ff65;\r\n  width: -webkit-fill-available;\r\n  margin: 0px 8px;\r\n  line-height: 26px;\r\n  letter-spacing: 1px;\r\n}\r\n.secondary {\r\n  font-size: 12px;\r\n  color: #8b8b8b;\r\n}\r\n.tooltip-container {\r\n  z-index: 99999999999999;\r\n  margin: 12px 0px 0px 12px;\r\n  padding: 4px;\r\n  color: black;\r\n  background: #f0f0f0;\r\n  box-shadow: 0px 0px 4px #949494;\r\n  position: fixed;\r\n  white-space: normal;\r\n  max-width: 200px;\r\n  height: auto;\r\n  border-radius: 2px;\r\n  line-height: 18px;\r\n}\r\n.configs-container.lock {\r\n  filter: blur(1px);\r\n  user-select: none;\r\n  -webkit-user-select: none;\r\n  -moz-user-select: none;\r\n  -ms-user-select: none;\r\n}\r\n.configs-container .lock-wrapper {\r\n  cursor: not-allowed !important;\r\n  border-radius: 4px;\r\n  position: absolute;\r\n  left: 0px;\r\n  z-index: 1;\r\n  display: inline-flex;\r\n  align-items: center;\r\n  justify-content: center;\r\n}\r\n.configs-container .lock-message {\r\n  background-color: #ffffff7d;\r\n  border-radius: 4px;\r\n  box-shadow: 0px 0px 12px #6a6a6a98;\r\n  padding: 2px;\r\n}\r\n.configs {\r\n  display: table;\r\n  background: #e1e1e107;\r\n  width: -webkit-fill-available;\r\n}\r\n.configs .configs-body {\r\n  display: table-row-group;\r\n}\r\n.configs .configs-body config-element + config-element label {\r\n  padding-top: 4px;\r\n}\r\n.configs .configs-body config-element + config-element .config-wrapper {\r\n  padding-top: 4px;\r\n}\r\n.configs .configs-body config-element {\r\n  width: 100%;\r\n  display: table-row;\r\n  line-height: 26px;\r\n}\r\n.configs .configs-body config-element label {\r\n  white-space: nowrap;\r\n  color: #4e5969;\r\n  display: table-cell;\r\n  padding-right: 12px;\r\n  text-align: left;\r\n  vertical-align: top;\r\n  margin-right: 12px;\r\n}\r\n.configs .configs-body config-element .config-wrapper {\r\n  display: table-cell;\r\n  vertical-align: middle;\r\n  /** check box 的样式 */\r\n}\r\n.configs .configs-body config-element .config-wrapper select {\r\n  outline: none;\r\n  border: none;\r\n  border: 1px solid #e4e4e4;\r\n  border-radius: 4px;\r\n  padding: 2px 8px;\r\n  border: 1px solid #ffffff00;\r\n}\r\n.configs .configs-body config-element .config-wrapper select:focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\n.configs .configs-body config-element .config-wrapper select:focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\n.configs .configs-body config-element .config-wrapper select:hover {\r\n  background-color: #ebeef4;\r\n}\r\n.configs .configs-body config-element .config-wrapper textarea {\r\n  padding: 2px 8px;\r\n  outline: none;\r\n  border: none;\r\n  border: 1px solid #ffffff00;\r\n}\r\n.configs .configs-body config-element .config-wrapper textarea:focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\n.configs .configs-body config-element .config-wrapper textarea:focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\n.configs .configs-body config-element .config-wrapper textarea:hover {\r\n  background-color: #ebeef4;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button']) {\r\n  outline: none;\r\n  padding: 2px 8px;\r\n  margin: 0px;\r\n  background-color: #eef2f7;\r\n  border-radius: 2px;\r\n  color: black;\r\n  border: 1px solid #ffffff00;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button'])::placeholder {\r\n  color: #bababa;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button']):focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button']):focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='button']):hover {\r\n  background-color: #ebeef4;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='range'] {\r\n  padding: 0px;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button'] {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  background-color: white;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button']:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button'] + .configs .configs-body config-element .config-wrapper input[type='button'] {\r\n  margin-left: 12px;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button']:hover {\r\n  background-color: #7abbff24;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button'].danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button']:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button'].danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='button']:disabled:active {\r\n  box-shadow: none;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox'] {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  width: fit-content;\r\n  min-width: 48px;\r\n  height: 20px;\r\n  border-radius: 100px;\r\n  display: flex;\r\n  align-items: center;\r\n  padding: 2px 4px;\r\n  transition: all 0.2s ease-in-out;\r\n  width: auto;\r\n  background: gainsboro;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox']:checked {\r\n  background: #1890ff;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox']:disabled {\r\n  background-color: #f7f7f78b;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox']:checked::before {\r\n  transform: translate(24px, 0px);\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox']::before {\r\n  background-color: #fff;\r\n  border-radius: 9px;\r\n  box-shadow: 0 2px 4px #00230b33;\r\n  width: 14px;\r\n  height: 14px;\r\n  content: '';\r\n}\r\n.configs .configs-body config-element .config-wrapper input:not([type='checkbox'], [type='radio']),\r\n.configs .configs-body config-element .config-wrapper textarea,\r\n.configs .configs-body config-element .config-wrapper select {\r\n  width: -webkit-fill-available;\r\n  font-size: inherit;\r\n}\r\n.configs .configs-body config-element .config-wrapper input[type='checkbox'],\r\n.configs .configs-body config-element .config-wrapper input[type='radio'],\r\n.configs .configs-body config-element .config-wrapper input[type='range'] {\r\n  accent-color: #0e8ee2;\r\n}\r\n.configs .configs-body config-element .config-wrapper > *:not(.tooltip) {\r\n  background-color: #eef2f7;\r\n  border-radius: 2px;\r\n  color: black;\r\n  float: right;\r\n}\r\n.configs .configs-body config-element .config-wrapper > *:disabled {\r\n  cursor: not-allowed;\r\n  background-color: #f7f7f78b;\r\n}\r\n.message-container {\r\n  margin-bottom: 4px;\r\n  position: absolute;\r\n  bottom: 100%;\r\n  left: 50%;\r\n  width: 100%;\r\n  transform: translate(-50%, 0px);\r\n  min-width: 300px;\r\n}\r\n.message-container message-element {\r\n  display: flex;\r\n  border-radius: 4px;\r\n  padding: 4px 12px;\r\n  margin-bottom: 4px;\r\n}\r\n.message-container message-element .message-content-container {\r\n  margin-right: 8px;\r\n  flex: auto;\r\n}\r\n.message-container message-element .message-text {\r\n  letter-spacing: 1px;\r\n  font-weight: bold;\r\n}\r\n.message-container message-element .message-closer {\r\n  width: 18px;\r\n  min-width: 18px;\r\n  cursor: pointer;\r\n  background-color: #ffffffb3;\r\n  color: #a1a1a1;\r\n  border-radius: 100%;\r\n  text-align: center;\r\n  height: 18px;\r\n  vertical-align: middle;\r\n  font-size: 12px;\r\n}\r\n.message-container message-element.error {\r\n  background-color: #ffe6e6;\r\n  color: #c70208;\r\n  border: 1px solid #ff6b6ded;\r\n}\r\n.message-container message-element.info {\r\n  background-color: #c9e7ff;\r\n  color: #004d95;\r\n  border: 1px solid #1890ff69;\r\n}\r\n.message-container message-element.success {\r\n  background-color: #e8ffe0;\r\n  color: #3e8d0d;\r\n  border: 1px solid #6fd91d;\r\n}\r\n.message-container message-element.warn {\r\n  background-color: #ffefc8;\r\n  color: #9b7400;\r\n  border: 1px solid #ffc107;\r\n}\r\nmodal-element {\r\n  position: absolute;\r\n  top: 50%;\r\n  left: 50%;\r\n  background-color: white;\r\n  border-radius: 4px;\r\n  box-shadow: 0px 0px 24px -12px black;\r\n  border: 1px solid #929292;\r\n  height: fit-content;\r\n  transform: translate(-50%, -50%);\r\n  padding: 12px 18px 18px 18px;\r\n  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;\r\n  z-index: 99999999999;\r\n  line-height: 24px;\r\n}\r\nmodal-element .modal-profile {\r\n  zoom: 0.9;\r\n  color: #969696;\r\n  user-select: none;\r\n  margin-bottom: 4px;\r\n}\r\nmodal-element .modal-title {\r\n  font-size: 18px;\r\n  font-weight: bold;\r\n  user-select: none;\r\n}\r\nmodal-element .modal-body {\r\n  margin: 12px 0px;\r\n  overflow: auto;\r\n}\r\nmodal-element .modal-footer {\r\n  display: flex;\r\n  white-space: nowrap;\r\n  justify-content: end;\r\n  align-items: end;\r\n}\r\nmodal-element .modal-footer > * + * {\r\n  margin-left: 12px;\r\n}\r\nmodal-element .modal-input {\r\n  outline: none;\r\n  padding: 2px 8px;\r\n  margin: 0px;\r\n  background-color: #eef2f7;\r\n  border-radius: 2px;\r\n  color: black;\r\n  border: 1px solid #ffffff00;\r\n  width: -webkit-fill-available;\r\n}\r\nmodal-element .modal-input::placeholder {\r\n  color: #bababa;\r\n}\r\nmodal-element .modal-input:focus {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n}\r\nmodal-element .modal-input:focus:not([type='checkbox'], [type='radio']) {\r\n  border: 1px solid #0e8de290;\r\n  box-shadow: 0px 0px 4px #0e8de252;\r\n  background-color: white !important;\r\n}\r\nmodal-element .modal-input:hover {\r\n  background-color: #ebeef4;\r\n}\r\nmodal-element .modal-cancel-button {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n  color: gray;\r\n  background-color: white;\r\n  border: 1px solid #dcdcdc;\r\n}\r\nmodal-element .modal-cancel-button:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\nmodal-element .modal-cancel-button + modal-element .modal-cancel-button {\r\n  margin-left: 12px;\r\n}\r\nmodal-element .modal-cancel-button:hover {\r\n  background-color: #7abbff24;\r\n}\r\nmodal-element .modal-cancel-button.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\nmodal-element .modal-cancel-button:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\nmodal-element .modal-cancel-button.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\nmodal-element .modal-cancel-button:disabled:active {\r\n  box-shadow: none;\r\n}\r\nmodal-element .modal-confirm-button {\r\n  appearance: none;\r\n  -moz-appearance: none;\r\n  -webkit-appearance: none;\r\n  border-radius: 4px;\r\n  background-color: white;\r\n  border: 1px solid #2c92ff;\r\n  color: #409eff;\r\n  cursor: pointer !important;\r\n  margin-bottom: 4px;\r\n}\r\nmodal-element .modal-confirm-button:active {\r\n  box-shadow: 0px 0px 8px #0e8de2a5;\r\n}\r\nmodal-element .modal-confirm-button + modal-element .modal-confirm-button {\r\n  margin-left: 12px;\r\n}\r\nmodal-element .modal-confirm-button:hover {\r\n  background-color: #7abbff24;\r\n}\r\nmodal-element .modal-confirm-button.danger:hover {\r\n  background-color: #ffdede86;\r\n}\r\nmodal-element .modal-confirm-button:disabled {\r\n  background-color: white;\r\n  border: 1px solid #c0c0c0;\r\n  color: #aeaeae;\r\n  cursor: not-allowed;\r\n}\r\nmodal-element .modal-confirm-button.danger {\r\n  color: #f36669;\r\n  border-color: #dd5a5d;\r\n}\r\nmodal-element .modal-confirm-button:disabled:active {\r\n  box-shadow: none;\r\n}\r\nmodal-element.alert .modal-input,\r\nmodal-element.alert .modal-cancel-button {\r\n  display: none;\r\n}\r\nmodal-element.alert .modal-confirm-button {\r\n  margin: 0;\r\n}\r\nmodal-element.prompt .modal-input,\r\nmodal-element.prompt .modal-cancel-button,\r\nmodal-element.prompt .modal-confirm-button {\r\n  display: block;\r\n}\r\nmodal-element.confirm .modal-input {\r\n  display: none;\r\n}\r\n.modal-wrapper {\r\n  width: 100%;\r\n  height: 100%;\r\n  z-index: 9999;\r\n  position: fixed;\r\n  top: 0px;\r\n  left: 0px;\r\n  z-index: 9999999;\r\n  background-color: rgba(0, 0, 0, 0.265);\r\n  color: #636363;\r\n  font: 14px Menlo, Monaco, Consolas, 'Courier New', monospace;\r\n}\r\n.pointer {\r\n  cursor: pointer;\r\n}\r\n.separator {\r\n  display: flex;\r\n  align-items: center;\r\n  text-align: center;\r\n  padding: 4px 0px 8px 0px;\r\n}\r\n.separator::before,\r\n.separator::after {\r\n  content: '';\r\n  flex: 1;\r\n  border-bottom: 1px solid #63636346;\r\n}\r\n.separator:not(:empty)::before {\r\n  margin-right: 0.25em;\r\n}\r\n.separator:not(:empty)::after {\r\n  margin-left: 0.25em;\r\n}\r\ncontainer-element.minimize .body,\r\ncontainer-element.minimize header-element .dropdown,\r\ncontainer-element.minimize .footer {\r\n  display: none;\r\n}\r\ncontainer-element.minimize header-element {\r\n  padding: 8px;\r\n  border-radius: 8px;\r\n  box-shadow: 0px 0px 24px -12px black;\r\n}\r\n.user-guide > li {\r\n  padding: 4px 0px;\r\n}\r\n.search-infos-num {\r\n  width: 26px;\r\n  margin: 2px;\r\n  height: 20px;\r\n  border-radius: 4px;\r\n  display: inline-block;\r\n  background-color: white;\r\n  text-align: center;\r\n  cursor: pointer;\r\n  border: 1px solid #b6b6b6;\r\n}\r\n.search-infos-num.requested {\r\n  border: 1px solid #63b4ff;\r\n  color: #63b4ff;\r\n}\r\n.search-infos-num.active {\r\n  background-color: #127de1 !important;\r\n  color: white;\r\n}\r\n.search-infos-num.error {\r\n  border: 1px solid #ff8789ed;\r\n  background-color: #ff6b6ded;\r\n  color: white;\r\n}\r\n.search-infos-num.finish {\r\n  background-color: #63b4ff;\r\n  border: 1px solid #63b4ff;\r\n  color: white;\r\n}\r\nsearch-infos-element {\r\n  display: block;\r\n  overflow: auto;\r\n}\r\nsearch-infos-element .search-result {\r\n  margin-bottom: 12px;\r\n  padding-left: 12px;\r\n}\r\nsearch-infos-element .search-result .question {\r\n  font-weight: bold;\r\n  max-height: 200px;\r\n  overflow: auto;\r\n}\r\nsearch-infos-element .search-result .answer {\r\n  color: #7c7c7c;\r\n}\r\nsearch-infos-element .search-result .answer code {\r\n  border-bottom: 1px solid #dcdcdc;\r\n  padding: 2px 0px;\r\n  border-radius: 2px;\r\n  margin: 4px;\r\n  line-height: 22px;\r\n}\r\nsearch-infos-element .search-result .answer code + code {\r\n  margin-left: 4px;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag {\r\n  padding: 2px 6px;\r\n  border-radius: 2px;\r\n  font-size: 12px;\r\n  cursor: pointer;\r\n  margin-right: 6px;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag + .search-result-answer-tag {\r\n  margin-left: 4px;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.blue {\r\n  background-color: #e6f7ff;\r\n  border: 1px solid #91d5ff;\r\n  color: #1890ff;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.green {\r\n  background-color: #f6ffed;\r\n  border: 1px solid #b7eb8f;\r\n  color: #52c41a;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.gray {\r\n  background-color: #fafafa;\r\n  border: 1px solid #d9d9d9;\r\n  color: #595959;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.red {\r\n  background-color: #fff1f0;\r\n  border: 1px solid #ffa39e;\r\n  color: #ff4d4f;\r\n}\r\nsearch-infos-element .search-result .search-result-answer-tag.yellow {\r\n  background-color: #fffbe6;\r\n  border: 1px solid #ffe58f;\r\n  color: #faad14;\r\n}\r\nsearch-infos-element .search-result-question-type {\r\n  background-color: #e6f7ff;\r\n  border: 1px solid #91d5ff;\r\n  color: #1890ff;\r\n  margin-right: 8px;\r\n  padding: 0px 4px;\r\n  border-radius: 4px;\r\n}\r\n/* 联网搜索痕迹：折叠摘要默认可见，展开是检索词与来源链接 */\r\nsearch-infos-element .search-result .search-web-info {\r\n  margin-top: 4px;\r\n  font-size: 12px;\r\n  line-height: 1.6;\r\n  color: #7c7c7c;\r\n}\r\nsearch-infos-element .search-result .search-web-info > summary {\r\n  cursor: pointer;\r\n  color: #1890ff;\r\n  outline: none;\r\n  user-select: none;\r\n}\r\nsearch-infos-element .search-result .search-web-queries {\r\n  margin-top: 2px;\r\n  padding-left: 14px;\r\n}\r\nsearch-infos-element .search-result .search-web-sources {\r\n  display: flex;\r\n  flex-direction: column;\r\n  gap: 2px;\r\n  margin-top: 2px;\r\n  padding-left: 14px;\r\n  max-height: 160px;\r\n  overflow: auto;\r\n}\r\nsearch-infos-element .search-result .search-web-sources a {\r\n  color: #1890ff;\r\n  text-decoration: none;\r\n  word-break: break-all;\r\n}\r\nsearch-infos-element .search-result .search-web-sources a:hover {\r\n  text-decoration: underline;\r\n}\r\nsearch-infos-element .error {\r\n  color: #ff6b6ded;\r\n  display: inline-block;\r\n  padding-left: 12px;\r\n}\r\n.copy,\r\n.question-title-extra-btn {\r\n  margin-left: 4px;\r\n  padding: 2px 4px;\r\n  border-radius: 2px;\r\n  box-shadow: 0 0 4px #b1b1b1;\r\n  cursor: pointer !important;\r\n  font-weight: normal;\r\n  font-size: 12px;\r\n}\r\n.work-result-question-container {\r\n  position: absolute;\r\n  width: 400px;\r\n  left: -100%;\r\n  top: 0px;\r\n  background: white;\r\n  border: 1px solid #cbcbcb;\r\n  border-radius: 4px;\r\n  box-shadow: 0px 0px 12px #d1cfcf;\r\n  padding: 12px;\r\n}\r\n.work-result-question-container .close-search-result {\r\n  font-size: 12px;\r\n  margin-left: 8px;\r\n  text-decoration: underline;\r\n  color: gray;\r\n  cursor: pointer;\r\n}\r\n.work-result-list {\r\n  max-height: 400px;\r\n  overflow: auto;\r\n  margin: 12px 0px;\r\n  padding: 6px;\r\n  border: 1px solid #e1e1e1;\r\n  border-radius: 4px;\r\n}\r\n.search-info-title {\r\n  border: 1px solid #e1e1e1;\r\n  border-radius: 4px;\r\n  padding: 8px 12px;\r\n  margin-bottom: 12px;\r\n  line-height: 20px;\r\n  overflow: auto;\r\n}\r\n.search-info-title .title-content {\r\n  max-height: 200px;\r\n  overflow: auto;\r\n}\r\n.search-info-details {\r\n  margin-left: 4px;\r\n}\r\n.console {\r\n  max-height: 300px;\r\n  max-width: 400px;\r\n  overflow: auto;\r\n  background-color: #292929;\r\n  padding: 12px 6px;\r\n  color: #ececec;\r\n  font-size: 12px;\r\n}\r\n.console .item {\r\n  padding: 3px 0px;\r\n  border-radius: 2px;\r\n}\r\n.console .item .time {\r\n  color: #757575;\r\n}\r\n.console .item .info {\r\n  background-color: #2196f3a3;\r\n}\r\n.console .item .warn {\r\n  background-color: #ffc107db;\r\n}\r\n.console .item .error {\r\n  background-color: #f36c71cc;\r\n}\r\n.console .item .debug,\r\n.console .item .log {\r\n  background-color: #9e9e9ec4;\r\n}\r\n.console *::selection {\r\n  background-color: #ffffff6b;\r\n}\r\n.markdown {\r\n  max-width: 400px;\r\n  max-height: 50vh;\r\n  overflow: auto;\r\n}\r\n.markdown code {\r\n  padding: 2px 4px;\r\n  background-color: #f0f0f0;\r\n  border-radius: 6px;\r\n  font-size: 12px;\r\n}\r\n.markdown blockquote {\r\n  padding: 4px 4px 4px 12px;\r\n  margin: 0px;\r\n  color: #b5b5b5;\r\n  border-left: #ababab 2px solid;\r\n}\r\n.markdown blockquote p {\r\n  margin: 0px;\r\n}\r\n.markdown h1,\r\n.markdown h2,\r\n.markdown h3,\r\n.markdown h4,\r\n.markdown h5,\r\n.markdown h6,\r\n.markdown p {\r\n  margin: 8px 0px;\r\n}\r\n.dropdown {\r\n  position: relative;\r\n  display: inline-block;\r\n}\r\n.dropdown.active .dropdown-trigger-element {\r\n  color: #1890ff;\r\n}\r\n.dropdown-trigger-element {\r\n  cursor: pointer;\r\n}\r\n.dropdown-content {\r\n  display: none;\r\n  position: absolute;\r\n  background-color: #ffffff;\r\n  overflow: auto;\r\n  box-shadow: 0px 8px 16px 0px #00000033;\r\n  z-index: 1;\r\n  border-radius: 4px;\r\n  padding: 8px 12px;\r\n  min-width: 120px;\r\n}\r\n.dropdown-content.show {\r\n  display: block;\r\n}\r\n.dropdown-content {\r\n  cursor: pointer;\r\n  z-index: 999;\r\n}\r\n.dropdown-content .dropdown-option {\r\n  padding-left: 4px;\r\n  white-space: nowrap;\r\n}\r\n.dropdown-content .dropdown-option:hover {\r\n  background-color: #f3f3f3;\r\n}\r\n.dropdown-content .dropdown-option.active {\r\n  background-color: #1890ff1a;\r\n  color: #1890ff;\r\n}\r\n.space {\r\n  display: inline-flex;\r\n}\r\n.config-details {\r\n  animation: fade-in 0.5s;\r\n}\r\n.config-details label {\r\n  padding-left: 12px;\r\n}\r\n.alert-info-wrapper {\r\n  margin-bottom: 8px;\r\n}\r\n.alert-info-wrapper .result-info {\r\n  padding: 12px;\r\n  text-align: center;\r\n  border-radius: 6px;\r\n}\r\n.alert-info-wrapper .unresolved {\r\n  color: #a1a1a1;\r\n  background-color: #f7f7f7;\r\n}\r\n.alert-info-wrapper .no-answer {\r\n  color: #a1a1a1;\r\n  background-color: #f7f7f7;\r\n}\r\n.alert-info-wrapper .error {\r\n  color: #ff4d4f;\r\n  background-color: #fff1f0;\r\n}\r\nmessage-element {\r\n  animation: show 0.5s;\r\n}\r\nscript-panel-element > div,\r\nscript-panel-link,\r\ncontainer-element,\r\nmodal-element {\r\n  animation: fade-in 0.3s;\r\n}\r\n@keyframes show {\r\n  0% {\r\n    transform: translateY(20px);\r\n    opacity: 0;\r\n  }\r\n  100% {\r\n    transform: translateY(0);\r\n    opacity: 1;\r\n  }\r\n}\r\n@keyframes fade-in {\r\n  0% {\r\n    opacity: 0;\r\n  }\r\n  100% {\r\n    opacity: 1;\r\n  }\r\n}\r\n@keyframes fade-out {\r\n  0% {\r\n    opacity: 1;\r\n  }\r\n  100% {\r\n    opacity: 0;\r\n  }\r\n}\r\n.checkbox-label {\r\n  display: inline-block !important;\r\n  position: relative;\r\n  cursor: pointer;\r\n  font-size: 16px;\r\n  color: #2c3e50;\r\n}\r\n/* 隐藏原始复选框 */\r\n.checkbox-input {\r\n  position: absolute;\r\n  opacity: 0;\r\n  width: 0;\r\n  height: 0;\r\n}\r\n/* 自定义按钮样式 */\r\n.checkbox-label::after {\r\n  content: '';\r\n  display: inline-block;\r\n  border-radius: 50%;\r\n  transition: all 0.1s ease;\r\n  position: relative;\r\n  margin-left: 4px;\r\n  vertical-align: middle;\r\n}\r\n/* 向下箭头（未选中状态） */\r\n.checkbox-label::before {\r\n  content: '🔽';\r\n  position: absolute;\r\n  width: 0;\r\n  height: 0;\r\n  right: 8px;\r\n  transition: all 0.1s ease;\r\n  z-index: 2;\r\n}\r\n/* 向上箭头（选中状态） */\r\n.checked .checkbox-label::before {\r\n  content: '🔼';\r\n}\r\n/* ==================== Apple Design Style Override ==================== */\r\ncontainer-element,\r\ncontainer-element * {\r\n  font-family: -apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"SF Pro Display\",\r\n    \"Helvetica Neue\", \"PingFang SC\", \"Microsoft YaHei\", system-ui, sans-serif !important;\r\n  letter-spacing: 0 !important;\r\n}\r\ncontainer-element {\r\n  background: rgba(255, 255, 255, 0.86) !important;\r\n  backdrop-filter: saturate(180%) blur(24px) !important;\r\n  -webkit-backdrop-filter: saturate(180%) blur(24px) !important;\r\n  border: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n  border-radius: 14px !important;\r\n  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06) !important;\r\n  color: #1d1d1f !important;\r\n}\r\nheader-element {\r\n  background: transparent !important;\r\n  border-radius: 14px 14px 0 0 !important;\r\n  padding: 10px 12px 8px !important;\r\n  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n}\r\nheader-element .extra-menu-bar {\r\n  gap: 4px !important;\r\n}\r\nheader-element .extra-menu-bar button {\r\n  background: transparent !important;\r\n  border: none !important;\r\n  border-radius: 7px !important;\r\n  padding: 5px 12px !important;\r\n  font-size: 13px !important;\r\n  font-weight: 500 !important;\r\n  color: #1d1d1f !important;\r\n  transition: background 0.15s ease !important;\r\n}\r\nheader-element .extra-menu-bar button:hover {\r\n  background: rgba(0, 0, 0, 0.06) !important;\r\n}\r\nheader-element .extra-menu-bar button.active {\r\n  background: #007aff !important;\r\n  color: #fff !important;\r\n}\r\nheader-element .profile {\r\n  font-weight: 600 !important;\r\n  font-size: 14px !important;\r\n  color: #1d1d1f !important;\r\n}\r\n.base-style-button {\r\n  background: #007aff !important;\r\n  color: #fff !important;\r\n  border: none !important;\r\n  border-radius: 8px !important;\r\n  padding: 7px 16px !important;\r\n  font-size: 13px !important;\r\n  font-weight: 500 !important;\r\n  cursor: pointer !important;\r\n  transition: background 0.15s ease, transform 0.1s ease !important;\r\n}\r\n.base-style-button:hover {\r\n  background: #0066d6 !important;\r\n}\r\n.base-style-button:active {\r\n  transform: scale(0.97) !important;\r\n}\r\n.base-style-button-secondary {\r\n  background: rgba(0, 0, 0, 0.05) !important;\r\n  color: #1d1d1f !important;\r\n  border: none !important;\r\n  border-radius: 8px !important;\r\n  padding: 6px 14px !important;\r\n  font-size: 13px !important;\r\n  font-weight: 500 !important;\r\n  cursor: pointer !important;\r\n  transition: background 0.15s ease !important;\r\n}\r\n.base-style-button-secondary:hover {\r\n  background: rgba(0, 0, 0, 0.1) !important;\r\n}\r\n.base-style-active-form-control,\r\n.base-style-input {\r\n  border: 1px solid rgba(0, 0, 0, 0.1) !important;\r\n  border-radius: 8px !important;\r\n  background: #fff !important;\r\n  padding: 7px 10px !important;\r\n  font-size: 13px !important;\r\n  color: #1d1d1f !important;\r\n  transition: border-color 0.2s ease, box-shadow 0.2s ease !important;\r\n  outline: none !important;\r\n}\r\n.base-style-active-form-control:focus,\r\n.base-style-input:focus {\r\n  border-color: #007aff !important;\r\n  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.16) !important;\r\n  background: #fff !important;\r\n}\r\n.base-style-active-form-control:hover,\r\n.base-style-input:hover {\r\n  background: #fff !important;\r\n}\r\n.card {\r\n  background: #fff !important;\r\n  border: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n  border-radius: 12px !important;\r\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;\r\n}\r\n.configs-container {\r\n  border: none !important;\r\n  box-shadow: none !important;\r\n}\r\n.notes {\r\n  color: #6e6e73 !important;\r\n  line-height: 1.6 !important;\r\n}\r\n.secondary {\r\n  color: #6e6e73 !important;\r\n}\r\n.separator {\r\n  border-color: rgba(0, 0, 0, 0.06) !important;\r\n}\r\n.dropdown-content {\r\n  border-radius: 10px !important;\r\n  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;\r\n  border: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n  overflow: hidden !important;\r\n}\r\n.dropdown-option {\r\n  border-radius: 6px !important;\r\n  transition: background 0.12s ease !important;\r\n}\r\n.dropdown-option:hover {\r\n  background: rgba(0, 0, 0, 0.05) !important;\r\n}\r\n.dropdown-option.active {\r\n  background: #007aff !important;\r\n  color: #fff !important;\r\n}\r\n.modal-wrapper {\r\n  border-radius: 14px !important;\r\n  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.18) !important;\r\n  border: 1px solid rgba(0, 0, 0, 0.06) !important;\r\n}\r\n.message-container {\r\n  gap: 6px !important;\r\n}\r\n/* 面板留白 */\r\nscript-panel-element {\r\n  padding: 4px 2px !important;\r\n}\r\n/* 滚动条苹果风格 */\r\ncontainer-element ::-webkit-scrollbar {\r\n  width: 8px !important;\r\n  height: 8px !important;\r\n}\r\ncontainer-element ::-webkit-scrollbar-thumb {\r\n  background: rgba(0, 0, 0, 0.18) !important;\r\n  border-radius: 4px !important;\r\n}\r\ncontainer-element ::-webkit-scrollbar-thumb:hover {\r\n  background: rgba(0, 0, 0, 0.3) !important;\r\n}\r\ncontainer-element ::-webkit-scrollbar-track {\r\n  background: transparent !important;\r\n}\r\n/* ==================== Silky Animations ==================== */\r\ncontainer-element {\r\n  scroll-behavior: smooth !important;\r\n}\r\ncontainer-element * {\r\n  scroll-behavior: smooth !important;\r\n}\r\n@keyframes hh-panel-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateY(10px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0);\r\n  }\r\n}\r\n@keyframes hh-card-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateY(8px) scale(0.99);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0) scale(1);\r\n  }\r\n}\r\n@keyframes hh-modal-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: scale(0.9) translateY(12px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: scale(1) translateY(0);\r\n  }\r\n}\r\n@keyframes hh-dropdown-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: scaleY(0.92) translateY(-6px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: scaleY(1) translateY(0);\r\n  }\r\n}\r\n@keyframes hh-msg-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateX(24px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateX(0);\r\n  }\r\n}\r\n@keyframes hh-cfg-in {\r\n  from {\r\n    opacity: 0;\r\n    transform: translateY(6px);\r\n  }\r\n  to {\r\n    opacity: 1;\r\n    transform: translateY(0);\r\n  }\r\n}\r\nscript-panel-element {\r\n  animation: hh-panel-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n}\r\n.base-style-button {\r\n  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1),\r\n    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease !important;\r\n  will-change: transform !important;\r\n}\r\n.base-style-button:hover {\r\n  transform: translateY(-1px) !important;\r\n  box-shadow: 0 4px 14px rgba(0, 122, 255, 0.28) !important;\r\n}\r\n.base-style-button:active {\r\n  transform: scale(0.95) !important;\r\n  transition: transform 0.08s ease !important;\r\n}\r\n.base-style-button-secondary {\r\n  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1),\r\n    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n  will-change: transform !important;\r\n}\r\n.base-style-button-secondary:hover {\r\n  transform: translateY(-1px) !important;\r\n}\r\n.base-style-button-secondary:active {\r\n  transform: scale(0.95) !important;\r\n  transition: transform 0.08s ease !important;\r\n}\r\nheader-element .extra-menu-bar button {\r\n  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease,\r\n    transform 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n}\r\nheader-element .extra-menu-bar button:active {\r\n  transform: scale(0.92) !important;\r\n}\r\n.base-style-active-form-control,\r\n.base-style-input {\r\n  transition: border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),\r\n    box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease !important;\r\n}\r\n.card {\r\n  animation: hh-card-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both !important;\r\n}\r\n.modal-wrapper {\r\n  animation: hh-modal-in 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) !important;\r\n}\r\n.dropdown-content {\r\n  animation: hh-dropdown-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n  transform-origin: top center !important;\r\n}\r\n.message-container > * {\r\n  animation: hh-msg-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;\r\n}\r\n.configs-container > * {\r\n  animation: hh-cfg-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both !important;\r\n}\r\n.configs-container > *:nth-child(1) {\r\n  animation-delay: 0s !important;\r\n}\r\n.configs-container > *:nth-child(2) {\r\n  animation-delay: 0.05s !important;\r\n}\r\n.configs-container > *:nth-child(3) {\r\n  animation-delay: 0.1s !important;\r\n}\r\n.configs-container > *:nth-child(4) {\r\n  animation-delay: 0.15s !important;\r\n}\r\n.configs-container > *:nth-child(5) {\r\n  animation-delay: 0.2s !important;\r\n}\r\n.configs-container > *:nth-child(6) {\r\n  animation-delay: 0.25s !important;\r\n}\r\n.configs-container > *:nth-child(7) {\r\n  animation-delay: 0.3s !important;\r\n}\r\n.configs-container > *:nth-child(8) {\r\n  animation-delay: 0.35s !important;\r\n}\r\n.base-style-switch {\r\n  transition: background 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;\r\n}\r\n.base-style-switch::before {\r\n  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;\r\n}\r\na {\r\n  transition: color 0.2s ease, opacity 0.2s ease !important;\r\n}\r\n.dropdown-option {\r\n  transition: background 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;\r\n}\r\n"}};
 
 	/* ===== 2/4 GM API polyfill ===== */
 /* 鸿鹄易学 · GM API polyfill
@@ -7093,7 +7093,8 @@ ${options.note}`;
             IcveMoocProject.scripts.study.matches,
             ZJYProject.scripts.study.matches,
             LabsafeProject.scripts.study.matches,
-            FIFProject.scripts.study.matches
+            FIFProject.scripts.study.matches,
+            ChinahrtProject.scripts.study.matches
           ].flat().map((m) => Array.isArray(m) ? m[1] : m);
           const url = window.location.href;
           const match = matches2.some((regex) => {
@@ -7127,6 +7128,7 @@ ${options.note}`;
           const currentStudyScript = [
             LabsafeProject.scripts.study,
             FIFProject.scripts.study,
+            [ChinahrtProject.scripts.courseDetail, ChinahrtProject.scripts.study],
             YoocProject.scripts.exam,
             [CXProject.scripts.studyDispatcher, CXProject.scripts.study],
             CXProject.scripts.work,
@@ -18719,7 +18721,7 @@ ${options.note}`;
     state2.open = open;
   };
   var typr_js = Typr;
-  function reportCourseFinished() {
+  function reportCourseFinished$1() {
     try {
       emitExtensionEvent(EXT_SYNC_EVENTS.COURSE_FINISHED, {
         course: (document.title || "").trim().slice(0, 120),
@@ -21445,7 +21447,7 @@ ${lines}`;
         } else {
           if (CXAnalyses.isFinishedAllChapters()) {
             content = "全部任务点已完成！";
-            reportCourseFinished();
+            reportCourseFinished$1();
           } else {
             content = "已经抵达最后一个章节！但仍然有任务点未完成，请手动切换至未完成的章节。";
           }
@@ -21498,7 +21500,7 @@ ${lines}`;
           }).map((el) => el.element.parentElement);
           if (elements2.length === 0) {
             const content = "全部任务点已完成！";
-            reportCourseFinished();
+            reportCourseFinished$1();
             lib.$modal.alert({ content });
             CommonProject.scripts.settings.methods.notificationBySetting(content, {
               duration: 0,
@@ -29010,7 +29012,7 @@ ${lines}`;
     }
     return false;
   }
-  async function waitVideo(timeout = 25e3) {
+  async function waitVideo$1(timeout = 25e3) {
     const start2 = Date.now();
     while (Date.now() - start2 < timeout) {
       const media = document.querySelector("video");
@@ -29037,7 +29039,7 @@ ${lines}`;
       await playMedia(() => media.play());
   }
   async function playOneVideo(rate, vol, mode) {
-    const media = await waitVideo();
+    const media = await waitVideo$1();
     if (!media) {
       lib.$message.error("未找到视频播放器，请确认当前资源已加载完成");
       return false;
@@ -35026,6 +35028,552 @@ ${lines.join("\n")}`);
       })
     }
   });
+  const PLAN_URL = /chinahrt\.com\/.*#\/v_trainplan_list/;
+  const COURSE_LIST_URL = /chinahrt\.com\/.*#\/v_selected_course/;
+  const DETAIL_URL = /chinahrt\.com\/.*#\/v_courseDetails/;
+  const STUDY_URL = /chinahrt\.com\/.*#\/v_video/;
+  const PLAYER_URL = /^https?:\/\/videoadmin\.chinahrt\.com\/videoPlay/;
+  const PLAYER_ERROR_URL = /^https?:\/\/videoadmin\.chinahrt\.com\/error\.html/;
+  const MSG_CONFIG = "hh-config";
+  const MSG_HOLD = "hh-hold";
+  const MSG_ERROR = "hh-error";
+  const MSG_ENDED = "hh-ended";
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function hashQuery() {
+    const i = location.hash.indexOf("?");
+    return new URLSearchParams(i >= 0 ? location.hash.slice(i + 1) : "");
+  }
+  async function fetchSections(courseId, trainplanId, platformId) {
+    var _a, _b;
+    const token = sessionStorage.getItem("jwtToken") || "";
+    const qs = new URLSearchParams({
+      courseId,
+      trainplanId,
+      platformId: platformId || sessionStorage.getItem("platformId") || "",
+      t: String(Date.now())
+    });
+    const res = await fetch("/gp6/lms/stu/course/courseDetail?" + qs.toString(), {
+      headers: token ? { hrttoken: token } : {},
+      credentials: "include"
+    }).then((r) => r.json());
+    const chapters = ((_b = (_a = res == null ? void 0 : res.data) == null ? void 0 : _a.course) == null ? void 0 : _b.chapter_list) || [];
+    const list = [];
+    for (const chapter of chapters) {
+      for (const section of chapter.section_list || [])
+        list.push(section);
+    }
+    return list;
+  }
+  const isSectionDone = (s) => Number(s.studyProcess || 0) >= 100;
+  const LAST_SECTION_KEY = "chinahrt.lastSection";
+  const LAST_COURSE_KEY = "chinahrt.lastCourse";
+  function readLast(key) {
+    try {
+      const raw = sessionStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+  function writeLast(key, id) {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ id, at: Date.now() }));
+    } catch {
+    }
+  }
+  const isRecent = (last, id, ms) => !!last && last.id === id && Date.now() - last.at < ms;
+  function findSectionVm() {
+    var _a;
+    let root2 = null;
+    try {
+      root2 = ((_a = document.querySelector("#app")) == null ? void 0 : _a.__vue__) || null;
+    } catch {
+      root2 = null;
+    }
+    if (!root2)
+      return null;
+    const seen = /* @__PURE__ */ new Set();
+    const stack = [root2];
+    while (stack.length) {
+      const vm = stack.pop();
+      if (!vm || seen.has(vm))
+        continue;
+      seen.add(vm);
+      const data = vm.$data;
+      if (data && typeof data.sectionId === "string" && data.sectionId)
+        return vm;
+      for (const child of vm.$children || [])
+        stack.push(child);
+    }
+    return null;
+  }
+  function currentSectionId() {
+    var _a, _b;
+    try {
+      const live = (_b = (_a = findSectionVm()) == null ? void 0 : _a.$data) == null ? void 0 : _b.sectionId;
+      if (typeof live === "string" && live)
+        return live;
+    } catch {
+    }
+    return hashQuery().get("sectionId") || "";
+  }
+  function applySection(nextId) {
+    const vm = findSectionVm();
+    if (vm && typeof vm.openVideoBySectionId === "function") {
+      try {
+        vm.openVideoBySectionId(nextId);
+        return "vm";
+      } catch (e) {
+        $console.warn("调用平台换节接口失败，退回整页刷新：" + (e == null ? void 0 : e.message));
+      }
+    }
+    const q = hashQuery();
+    q.set("sectionId", nextId);
+    location.hash = "#/v_video?" + q.toString();
+    location.reload();
+    return "reload";
+  }
+  function currentCourseName() {
+    var _a;
+    const selectors = [".video-catalog .catalog .ul > a", ".course-name", ".course-detail h2", ".course-detail h3"];
+    for (const selector of selectors) {
+      const text = (((_a = document.querySelector(selector)) == null ? void 0 : _a.innerText) || "").replace(/\s+/g, " ").trim();
+      if (text.length >= 4 && text.length <= 60)
+        return text;
+    }
+    return (document.title || "").trim().slice(0, 120);
+  }
+  function reportCourseFinished() {
+    try {
+      emitExtensionEvent(EXT_SYNC_EVENTS.COURSE_FINISHED, {
+        course: currentCourseName(),
+        url: location.href
+      });
+    } catch (e) {
+      $console.warn("上报课程完成事件失败：" + ((e == null ? void 0 : e.message) || e));
+    }
+  }
+  function enterSection(courseId, trainplanId, platformId, section) {
+    const qs = new URLSearchParams({
+      courseId,
+      trainplanId,
+      platformId: platformId || sessionStorage.getItem("platformId") || "",
+      sectionId: section.id,
+      sectionName: section.name
+    });
+    location.hash = "#/v_video?" + qs.toString();
+  }
+  async function goNextSection() {
+    const q = hashQuery();
+    const courseId = q.get("courseId") || "";
+    const trainplanId = q.get("trainplanId") || "";
+    const platformId = q.get("platformId") || sessionStorage.getItem("platformId") || "";
+    const curSectionId = currentSectionId();
+    if (!courseId || !trainplanId || !curSectionId)
+      return "failed";
+    const token = sessionStorage.getItem("jwtToken") || "";
+    let data = null;
+    try {
+      const res = await fetch(
+        "/gp6/lms/stu/course/getNextSection?" + new URLSearchParams({ courseId, trainplanId, platformId, curSectionId, t: String(Date.now()) }),
+        { headers: token ? { hrttoken: token } : {}, credentials: "include" }
+      ).then((r) => r.json());
+      data = res == null ? void 0 : res.data;
+    } catch (e) {
+      $console.warn("获取下一节失败：" + (e == null ? void 0 : e.message));
+      return "failed";
+    }
+    if (!data)
+      return "failed";
+    const nextId = String(data.nextSectionId || "");
+    if (!nextId || nextId === "-1" || nextId === curSectionId) {
+      const needManual = !!(data.needAppraise || data.naireId);
+      let allOthersDone = false;
+      try {
+        const sections2 = await fetchSections(courseId, trainplanId, platformId);
+        const others = sections2.filter((s) => s.id !== curSectionId);
+        allOthersDone = others.length > 0 && others.every(isSectionDone);
+      } catch {
+      }
+      if (needManual) {
+        lib.$message.warn("本课程已学完，还需完成课程评估/问卷（做完可手动返回课程列表）");
+        $console.log("课程已学完，等待用户完成评估/问卷");
+        return "finished";
+      }
+      if (!allOthersDone) {
+        lib.$message.warn("已到最后一节，但目录里仍有未完成的章节，请检查目录");
+        return "finished";
+      }
+      reportCourseFinished();
+      lib.$message.success("本课程已学完，3 秒后返回课程列表");
+      $console.log("本课程已学完：" + currentCourseName());
+      setTimeout(() => {
+        location.hash = "#/v_selected_course?" + new URLSearchParams({ trainplanId, platformId }).toString();
+      }, 3e3);
+      return "finished";
+    }
+    const sections = await fetchSections(courseId, trainplanId, platformId).catch(() => []);
+    const next2 = sections.find((s) => s.id === nextId);
+    $console.log("平台没有自动换节，脚本接管：" + ((next2 == null ? void 0 : next2.name) || nextId));
+    applySection(nextId);
+    return "switched";
+  }
+  const isChinahrtOrigin = (origin) => {
+    try {
+      return /(^|\.)chinahrt\.com$/i.test(new URL(origin).hostname);
+    } catch {
+      return false;
+    }
+  };
+  function waitVideo(timeout = 3e4) {
+    return new Promise((resolve, reject) => {
+      const start2 = Date.now();
+      const timer = setInterval(() => {
+        const video = document.querySelector("video");
+        if (video && video.readyState >= 1) {
+          clearInterval(timer);
+          resolve(video);
+        } else if (Date.now() - start2 > timeout) {
+          clearInterval(timer);
+          reject(new Error("播放器加载超时"));
+        }
+      }, 500);
+    });
+  }
+  function startPlayerGuard() {
+    let holdUntil = 0;
+    const config2 = { mute: true, autoPlay: true };
+    let ready = false;
+    window.addEventListener("message", (e) => {
+      if (!isChinahrtOrigin(e.origin))
+        return;
+      const data = e.data || {};
+      if (data.code === MSG_CONFIG) {
+        if (typeof data.mute === "boolean")
+          config2.mute = data.mute;
+        if (typeof data.autoPlay === "boolean")
+          config2.autoPlay = data.autoPlay;
+      } else if (data.code === MSG_HOLD) {
+        holdUntil = Date.now() + (Number(data.ms) || 6e4);
+      }
+    });
+    const log = (msg2) => {
+      try {
+        $console.log(msg2);
+      } catch {
+        console.log("[鸿鹄易学] " + msg2);
+      }
+    };
+    waitVideo(6e4).then(() => {
+      ready = true;
+      log("播放器已就绪，开始守护（1 倍速、自动续播）");
+    }).catch(() => {
+      log("播放器迟迟没有出现，继续等待…");
+    });
+    const endedBound = /* @__PURE__ */ new WeakSet();
+    setInterval(() => {
+      const video = document.querySelector("video");
+      if (!video)
+        return;
+      if (video.muted !== config2.mute)
+        video.muted = config2.mute;
+      if (!endedBound.has(video)) {
+        endedBound.add(video);
+        video.addEventListener("ended", () => {
+          window.parent.postMessage({ code: MSG_ENDED }, "*");
+        });
+      }
+      if (Date.now() < holdUntil)
+        return;
+      if (config2.autoPlay && video.paused && !video.ended) {
+        video.play().catch(() => {
+        });
+      }
+      if (!ready && video.readyState >= 1) {
+        ready = true;
+        log("播放器已就绪，开始守护（1 倍速、自动续播）");
+      }
+    }, 3e3);
+  }
+  const ChinahrtProject = lib.Project.create({
+    name: "继续教育在线学习平台",
+    domains: ["chinahrt.com"],
+    scripts: {
+      guide: new lib.Script({
+        name: "使用提示",
+        matches: [["我的课程", PLAN_URL]],
+        namespace: "chinahrt.guide",
+        configs: {
+          notes: {
+            defaultValue: lib.$ui.notes([
+              "点击「继续学习」进入课程，脚本会自动打开第一个未学完的章节",
+              "本平台禁止倍速与快进，请保持 1 倍速；脚本不会为你改速度",
+              "弹出人脸识别时脚本会暂停，请手动完成验证后继续",
+              "学习期间请保持页面在前台，切屏可能被平台判定异常"
+            ]).outerHTML
+          }
+        },
+        oncomplete() {
+          CommonProject.scripts.render.methods.pin(this);
+        }
+      }),
+      courseList: new lib.Script({
+        name: "继续教育-课程列表",
+        matches: [["选课列表", COURSE_LIST_URL]],
+        namespace: "chinahrt.course.list",
+        configs: {
+          autoEnterCourse: {
+            label: "自动进入未学完课程（无桌面端时可开）",
+            attrs: { type: "checkbox" },
+            defaultValue: false
+          },
+          notes: {
+            defaultValue: lib.$ui.notes([
+              "默认关闭：批量刷课由桌面端统一调度（选择要刷的课程 / 定时批量）",
+              "没有桌面端、只用扩展时，勾上它可以自己一门门往下刷",
+              "按接口里的 learnPercent 挑选第一门未学完的课程",
+              "直播课（ifLive）会被跳过，直播无法后台播放"
+            ]).outerHTML
+          }
+        },
+        async oncomplete() {
+          var _a;
+          CommonProject.scripts.render.methods.pin(this);
+          if (!this.cfg.autoEnterCourse)
+            return;
+          const q = hashQuery();
+          const trainplanId = q.get("trainplanId") || "";
+          const platformId = q.get("platformId") || sessionStorage.getItem("platformId") || "";
+          if (!trainplanId)
+            return;
+          await sleep(2e3);
+          const token = sessionStorage.getItem("jwtToken") || "";
+          const qs = new URLSearchParams({
+            trainplanId,
+            platformId,
+            curPage: "1",
+            pageSize: "100",
+            selectCourseClassId: "",
+            classType: "",
+            learnFinish: "",
+            sortField: "1",
+            sortType: "DESC",
+            t: String(Date.now())
+          });
+          let list = [];
+          for (let i = 0; i < 3 && !list.length; i++) {
+            try {
+              const res = await fetch("/gp6/lms/stu/trainplanCourseHandle/selected_course?" + qs.toString(), {
+                headers: token ? { hrttoken: token } : {},
+                credentials: "include"
+              }).then((r) => r.json());
+              list = ((_a = res == null ? void 0 : res.data) == null ? void 0 : _a.courseStudyList) || [];
+            } catch (e) {
+              $console.warn("读取课程列表失败，重试…");
+            }
+            if (!list.length)
+              await sleep(1e3);
+          }
+          if (!list.length) {
+            lib.$message.warn("没有读到课程列表，请稍后手动进入");
+            return;
+          }
+          const pending = list.filter((c) => Number(c.learnPercent || 0) < 100 && !c.ifLive);
+          if (!pending.length) {
+            lib.$message.success("该计划下的课程都已学完");
+            return;
+          }
+          const last = readLast(LAST_COURSE_KEY);
+          const target = pending.find((c) => !isRecent(last, c.courseId, 5 * 60 * 1e3));
+          if (!target) {
+            lib.$message.warn("刚学完的课程进度还没同步，稍后再试");
+            return;
+          }
+          writeLast(LAST_COURSE_KEY, target.courseId);
+          $console.log("自动进入课程：" + target.courseName);
+          location.hash = "#/v_courseDetails?" + new URLSearchParams({
+            courseId: target.courseId,
+            trainplanId,
+            platformId,
+            fromPage: "selected"
+          }).toString();
+        }
+      }),
+      courseDetail: new lib.Script({
+        name: "继续教育-课程详情",
+        matches: [["课程详情", DETAIL_URL]],
+        namespace: "chinahrt.course.detail",
+        configs: {
+          autoEnter: {
+            label: "自动进入未学章节",
+            attrs: { type: "checkbox" },
+            defaultValue: true
+          }
+        },
+        async oncomplete() {
+          CommonProject.scripts.render.methods.pin(this);
+          if (!this.cfg.autoEnter)
+            return;
+          const q = hashQuery();
+          const courseId = q.get("courseId") || "";
+          const trainplanId = q.get("trainplanId") || "";
+          const platformId = q.get("platformId") || sessionStorage.getItem("platformId") || "";
+          if (!courseId || !trainplanId)
+            return;
+          let sections = [];
+          for (let i = 0; i < 8 && !sections.length; i++) {
+            try {
+              sections = await fetchSections(courseId, trainplanId, platformId);
+            } catch (e) {
+              $console.warn("读取课程目录失败，重试…");
+            }
+            if (!sections.length)
+              await sleep(800);
+          }
+          if (!sections.length) {
+            lib.$message.warn("没有读到课程目录，请确认课程已选中");
+            return;
+          }
+          const pending = sections.filter((s) => !isSectionDone(s));
+          if (!pending.length) {
+            lib.$message.success("本课程已学完，返回课程列表");
+            reportCourseFinished();
+            location.hash = "#/v_selected_course?" + new URLSearchParams({ trainplanId, platformId }).toString();
+            return;
+          }
+          const last = readLast(LAST_SECTION_KEY);
+          const next2 = pending.find((s) => !isRecent(last, s.id, 3 * 60 * 1e3));
+          if (!next2) {
+            lib.$message.warn("本节进度尚未同步，等几分钟再继续");
+            return;
+          }
+          writeLast(LAST_SECTION_KEY, next2.id);
+          $console.log("自动进入章节：" + (next2.name || ""));
+          enterSection(courseId, trainplanId, platformId, next2);
+        }
+      }),
+      study: new lib.Script({
+        name: "继续教育-视频学习",
+        matches: [["视频学习页", STUDY_URL]],
+        namespace: "chinahrt.study",
+        configs: {
+          mute: {
+            label: "静音播放",
+            attrs: { type: "checkbox" },
+            defaultValue: true
+          },
+          autoPlay: {
+            label: "自动播放（暂停后自动恢复）",
+            attrs: { type: "checkbox" },
+            defaultValue: true
+          },
+          notes: {
+            defaultValue: lib.$ui.notes([
+              "进度由平台播放器自己上报，脚本只负责让它一直播",
+              "平台会检测快进，脚本不会修改倍速或拖动进度",
+              "播放器提示「请勿通过插件快进」时说明被风控，请手动重新进入本节",
+              "人脸识别弹窗需要你本人完成，脚本会暂停 3 分钟等你"
+            ]).outerHTML
+          }
+        },
+        oncomplete() {
+          CommonProject.scripts.render.methods.pin(this);
+          const getIframe = () => document.querySelector(".video-container iframe");
+          const syncConfig = () => {
+            var _a, _b;
+            (_b = (_a = getIframe()) == null ? void 0 : _a.contentWindow) == null ? void 0 : _b.postMessage(
+              { code: MSG_CONFIG, mute: !!this.cfg.mute, autoPlay: !!this.cfg.autoPlay },
+              "*"
+            );
+          };
+          const holdPlayer = (ms) => {
+            var _a, _b;
+            (_b = (_a = getIframe()) == null ? void 0 : _a.contentWindow) == null ? void 0 : _b.postMessage({ code: MSG_HOLD, ms }, "*");
+          };
+          let endedTimer = null;
+          let disposed = false;
+          const watchEnded = () => {
+            if (endedTimer || disposed)
+              return;
+            const sectionId = currentSectionId();
+            endedTimer = setTimeout(async () => {
+              if (disposed || currentSectionId() !== sectionId) {
+                endedTimer = null;
+                return;
+              }
+              await sleep(6e3);
+              if (disposed || currentSectionId() !== sectionId) {
+                endedTimer = null;
+                return;
+              }
+              endedTimer = null;
+              try {
+                await goNextSection();
+              } catch (e) {
+                $console.warn("换节失败：" + ((e == null ? void 0 : e.message) || e));
+              }
+            }, 8e3);
+          };
+          syncConfig();
+          this.onConfigChange("mute", syncConfig);
+          this.onConfigChange("autoPlay", syncConfig);
+          const syncTimer = setInterval(syncConfig, 5e3);
+          window.addEventListener("message", (e) => {
+            if (!isChinahrtOrigin(e.origin))
+              return;
+            const data = e.data || {};
+            if (data.code === MSG_ERROR) {
+              holdPlayer(5 * 60 * 1e3);
+              lib.$message.error("播放器被平台拦截：" + (data.message || "未知原因") + "。请手动重新进入本节。");
+              $console.error("播放器风控：" + (data.message || "未知原因"));
+              return;
+            }
+            if (data.code === MSG_ENDED) {
+              watchEnded();
+              return;
+            }
+            const inner = data.data;
+            if (!inner || typeof inner !== "object")
+              return;
+            if (inner.code === "snap") {
+              holdPlayer(3 * 60 * 1e3);
+              lib.$message.warn("平台要求人脸识别，脚本已暂停，请手动完成验证");
+              $console.warn("触发人脸识别，暂停自动播放");
+            } else if (inner.code === "end") {
+              $console.log("本节播放完成，等待平台自动切换下一节…");
+              watchEnded();
+            }
+          });
+          this.onbeforeunload = () => {
+            disposed = true;
+            clearInterval(syncTimer);
+            if (endedTimer)
+              clearTimeout(endedTimer);
+            return void 0;
+          };
+        }
+      }),
+      player: new lib.Script({
+        name: "继续教育-播放器",
+        hideInPanel: true,
+        matches: [
+          ["播放器", PLAYER_URL],
+          ["播放器异常", PLAYER_ERROR_URL]
+        ],
+        namespace: "chinahrt.player",
+        onstart() {
+          if (PLAYER_ERROR_URL.test(location.href)) {
+            const message2 = new URLSearchParams(location.search).get("m") || "播放器加载失败";
+            window.parent.postMessage({ code: MSG_ERROR, message: message2 }, "*");
+            return;
+          }
+          if (!PLAYER_URL.test(location.href))
+            return;
+          startPlayerGuard();
+        }
+      })
+    }
+  });
   function definedProjects() {
     return [
       ZHSProject,
@@ -35038,6 +35586,7 @@ ${lines.join("\n")}`);
       LabsafeProject,
       FIFProject,
       YoocProject,
+      ChinahrtProject,
       CommonProject,
       BackgroundProject
     ];
@@ -35051,6 +35600,7 @@ ${lines.join("\n")}`);
   exports2.AnswerWrapperParser = AnswerWrapperParser;
   exports2.BackgroundProject = BackgroundProject;
   exports2.CXProject = CXProject;
+  exports2.ChinahrtProject = ChinahrtProject;
   exports2.CommonProject = CommonProject;
   exports2.CustomHonghuWorker = CustomHonghuWorker;
   exports2.FIFProject = FIFProject;
