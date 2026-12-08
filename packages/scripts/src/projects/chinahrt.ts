@@ -2,6 +2,7 @@ import { $message, $ui, Project, Script } from 'easy-us';
 import { CommonProject } from './common';
 import { $console } from './background';
 import { emitExtensionEvent, EXT_SYNC_EVENTS } from '../utils/ext-sync';
+import { setExtensionAutomation } from '../utils/automation-state';
 
 /**
  * 继续教育在线学习平台（chinahrt.com，中国人事人才培训网各省站点）
@@ -616,6 +617,15 @@ export const ChinahrtProject = Project.create({
 			oncomplete() {
 				CommonProject.scripts.render.methods.pin(this);
 
+				/**
+				 * 上报「正在学习」：桌面端的光效靠这条状态常显。
+				 *
+				 * 只上报 course-finished 的话，覆盖层只在进课那一下亮几秒，
+				 * 之后没有常显来源就被清掉了 —— 继续教育播放页看着就是「没有光效」。
+				 * 有状态来源后，静默 5 秒会自动转成静态蓝色渐变，和超星 / 智慧树一致。
+				 */
+				setExtensionAutomation(true, '继续教育课程学习');
+
 				const getIframe = () => document.querySelector<HTMLIFrameElement>('.video-container iframe');
 
 				/** 把开关同步给跨域 iframe 里的播放器脚本 */
@@ -715,6 +725,8 @@ export const ChinahrtProject = Project.create({
 					disposed = true;
 					clearInterval(syncTimer);
 					if (endedTimer) clearTimeout(endedTimer);
+					/** 路由切走 / 关页：结束状态来源，光效随之熄灭 */
+					setExtensionAutomation(false, '继续教育课程学习');
 					return undefined;
 				};
 			}

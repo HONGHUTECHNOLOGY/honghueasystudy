@@ -1,9 +1,14 @@
 import { Page } from 'playwright-core';
 import { breakVerifyCode } from '../../utils';
 import { AutomationScript } from '../../script';
+import { getAutomationOverlay } from '../../../worker/automation-overlay';
 
 /** 登录页：hash 路由，必须带 hash 直接进，否则落到首页不会弹登录框 */
 const LOGIN_URL = 'https://gp.chinahrt.com/index.html#/vuelogin';
+
+/** OCR 识别验证码时的胶囊提示（与智慧树登录一致：识别期间整块覆盖层转静态蓝） */
+const CAPTCHA_TIP_SOURCE = 'chinahrt-login-ocr';
+const CAPTCHA_TIP_MESSAGE = 'OCR 识别中，无需操作';
 
 const ACCOUNT_INPUT = 'input[placeholder="账号"]';
 const PASSWORD_INPUT = 'input[placeholder="密码"]';
@@ -149,10 +154,24 @@ async function fillCaptcha(page: Page, options?: OcrOptions) {
 		throw new Error('未配置验证码识别服务，请手动输入验证码');
 	}
 
-	await breakVerifyCode(page, image, input, {
-		ocrApiUrl: options.ocrApiUrl,
-		ocrApiImageKey: options.ocrApiImageKey
-	});
+	/**
+	 * 识别期间显示胶囊提示并转静态蓝
+	 *
+	 * 截图 + OCR + 回填要一两秒，页面上没有任何反馈时用户不知道程序在干什么，
+	 * 容易自己动手把验证码改了。和智慧树登录一样挂一个常显来源：
+	 * 底部胶囊显示「OCR 识别中，无需操作」，同时暂停流光的大面积动画，
+	 * 把渲染让给识别。识别结束（成功/失败/异常）都熄灭。
+	 */
+	const overlay = getAutomationOverlay(page.context());
+	overlay?.setSourceActive(CAPTCHA_TIP_SOURCE, CAPTCHA_TIP_MESSAGE, true, { steady: true });
+	try {
+		await breakVerifyCode(page, image, input, {
+			ocrApiUrl: options.ocrApiUrl,
+			ocrApiImageKey: options.ocrApiImageKey
+		});
+	} finally {
+		overlay?.setSourceActive(CAPTCHA_TIP_SOURCE, '', false);
+	}
 }
 
 /** 点「换一张」换掉验证码图片 */
