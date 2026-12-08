@@ -2323,16 +2323,60 @@ export const ZHSProject = Project.create({
 				}
 			},
 			methods() {
+				/**
+				 * 抓试卷接口的响应
+				 *
+				 * 这里**必须带超时、必须自己兜住异常**：
+				 *
+				 * `waitForResponse` 是先注册后匹配的，只能抓到注册之后发生的请求。进入作业页时
+				 * 试卷数据在 Vue 挂载的瞬间就发出去了，而脚本这边还要先做一次 hhProbe 探测、
+				 * 再往桌面端注册监听，晚一步就永远等不到 —— Playwright 默认要等满 30 秒才抛超时。
+				 *
+				 * 异常冒出去会被 `onactive` 的 `this.methods.work()` 吞掉（没有 await/catch），
+				 * 界面没有任何提示，看起来就是「进了作业但脚本不做」。
+				 *
+				 * 拿不到就返回 null：下游对 workInfo 全是可选链，按页面 DOM 里的题干照样能答。
+				 */
 				async function getWorkInfo(remotePage: RemotePage) {
 					const isExam = location.href.includes('doexamination');
-					let url = '';
-					if (isExam) {
-						url = '/taurusExam/gateway/t/v1/student/doExam';
-					} else {
-						url = '/studentExam/gateway/t/v1/student/doHomework';
+					const url = isExam
+						? '/taurusExam/gateway/t/v1/student/doExam'
+						: '/studentExam/gateway/t/v1/student/doHomework';
+
+					const waitMs = 20000;
+					let timer: ReturnType<typeof setTimeout> | undefined;
+					try {
+						const response = await Promise.race([
+							remotePage.waitForResponse(url),
+							new Promise<undefined>((resolve) => {
+								timer = setTimeout(() => resolve(undefined), waitMs);
+							})
+						]);
+						if (!response || !response.body) {
+							$console.warn(`等待试卷接口超过 ${waitMs}ms 仍未拿到响应，改为按页面内容答题。`);
+							return null;
+						}
+						return JSON.parse(response.body);
+					} catch (error: any) {
+						$console.warn(
+							'读取试卷接口失败，改为按页面内容答题：' + ((error && error.message) || String(error))
+						);
+						return null;
+					} finally {
+						if (timer !== undefined) clearTimeout(timer);
 					}
-					return JSON.parse((await remotePage.waitForResponse(url)).body);
 				}
+
+				/**
+				 * 同一页面只允许跑起一套答题流程
+				 *
+				 * 作业页加载过程中经常触发 pushState，`onactive` 与 `historychange` 会各调一次 `work()`。
+				 * 两套流程并发时：试卷接口的响应只能被一个等待者消费，另一套必然超时；
+				 * 更糟的是两个答题器同时操作同一张卷子，答案会互相覆盖。
+				 */
+				let workRunning = false;
+				/** 已经启动过的页面地址，避免同一页被重复接管 */
+				let startedUrl = '';
 
 				return {
 					getWorkInfo: getWorkInfo,
@@ -2348,8 +2392,31 @@ export const ZHSProject = Project.create({
 						const isExam = location.href.includes('doexamination');
 						const isWork = location.href.includes('dohomework');
 
-						if (isExam || isWork) {
+						if (!isExam && !isWork) {
+							$message.info({ content: '请手动进入作业/考试，如果未开始答题，请尝试刷新页面。', duration: 0 });
+
+							CommonProject.scripts.render.methods.pin(this);
+							return;
+						}
+
+						if (workRunning) {
+							$console.log('答题流程已在运行，忽略本次重复进入');
+							return;
+						}
+						if (startedUrl && startedUrl === location.href) {
+							$console.log('当前作业页已接管过，忽略重复触发');
+							return;
+						}
+
+						workRunning = true;
+						try {
 							const workInfo = await getWorkInfo(remotePage);
+							if (!workInfo) {
+								$message.warn({
+									content: '未能读取试卷接口数据，将按页面上的题目继续答题。',
+									duration: 5
+								});
+							}
 
 							// 移动到边缘
 							$render.moveToEdge();
@@ -2382,6 +2449,9 @@ export const ZHSProject = Project.create({
 								}
 							}
 
+							// 须知确认通过后才算接管本页：取消答题不占用地址，historychange 还能再进
+							startedUrl = location.href;
+
 							setTimeout(() => {
 								$message.info({ content: `开始${isExam ? '考试' : '作业'}` });
 								commonWork(this, {
@@ -2389,21 +2459,37 @@ export const ZHSProject = Project.create({
 									start_delay_seconds: this.cfg.workDelay ?? 3
 								});
 							}, 1000);
-						} else {
-							$message.info({ content: '请手动进入作业/考试，如果未开始答题，请尝试刷新页面。', duration: 0 });
-
-							CommonProject.scripts.render.methods.pin(this);
+						} catch (error: any) {
+							/**
+							 * 这里必须自己兜住：`onactive` 调用 `work()` 时没有 await/catch，
+							 * 异常冒出去只会变成一条没人看的 unhandled rejection，
+							 * 界面上什么都不弹 —— 用户看到的就是「进了作业但脚本不做」。
+							 */
+							const message = (error && error.message) || String(error);
+							$console.error('启动答题失败：' + message);
+							$message.error({ content: '启动答题失败：' + message, duration: 0 });
+						} finally {
+							workRunning = false;
 						}
 					}
 				};
 			},
 			async onactive() {
-				this.methods.work();
+				/**
+				 * 再挂一层 catch：`work()` 内部已经兜了主要异常，但取远程页面这类前置步骤
+				 * 仍可能抛错，一旦变成 unhandled rejection，界面不会给任何提示。
+				 */
+				const run = () => {
+					Promise.resolve(this.methods.work()).catch((error: any) => {
+						$console.error('作业脚本启动失败：' + ((error && error.message) || String(error)));
+					});
+				};
+				run();
 				/**
 				 * 当页面从作业考试列表跳转到作业考试页面时，触发的是onhistorychange事件，而不是oncomplete事件。
 				 */
 				this.on('historychange', () => {
-					this.methods.work();
+					run();
 				});
 			}
 		}),
@@ -4447,7 +4533,7 @@ function checkForCaptcha(update: (hasCaptcha: boolean) => void) {
 	let modal: HTMLDivElement | undefined;
 	let notified = false;
 	return setInterval(() => {
-		if ($el('.yidun_popup')) {
+		if (getPopupCaptcha()) {
 			update(true);
 			// 如果弹窗不存在，则显示
 			if (modal === undefined) {
@@ -4472,7 +4558,14 @@ function checkForCaptcha(update: (hasCaptcha: boolean) => void) {
 	}, 1000);
 }
 
-function waitForCaptcha(): void | Promise<void> {
+/**
+ * 等待验证码被处理掉
+ *
+ * 必须带超时：验证码容器有可能因为平台改版、网络中断、或者用户直接把页面放后台而永远不消失，
+ * 一旦无限等下去，调用方（比如自动保存题目那一段）就会连带把全屏遮罩永久留在页面上，
+ * 整张卷子看起来就像「卡死、题目消失、点什么都没反应」。
+ */
+function waitForCaptcha(timeoutSeconds = 180): void | Promise<void> {
 	const popup = getPopupCaptcha();
 	if (popup) {
 		const message = $message.warn({ content: '当前检测到验证码，请输入后方可继续运行。', duration: 0 });
@@ -4481,13 +4574,22 @@ function waitForCaptcha(): void | Promise<void> {
 			{ duration: 0 }
 		);
 
-		return new Promise<void>((resolve, reject) => {
+		return new Promise<void>((resolve) => {
+			const startedAt = Date.now();
+			const finish = (reason?: string) => {
+				clearInterval(interval);
+				message?.remove();
+				if (reason) {
+					$console.warn(reason);
+					$message.warn({ content: reason });
+				}
+				resolve();
+			};
 			const interval = setInterval(() => {
-				const popup = getPopupCaptcha();
-				if (popup === null) {
-					message?.remove();
-					clearInterval(interval);
-					resolve();
+				if (!getPopupCaptcha()) {
+					finish();
+				} else if (Date.now() - startedAt > timeoutSeconds * 1000) {
+					finish(`验证码等待超过 ${timeoutSeconds} 秒，已跳过等待，请手动处理后再继续。`);
 				}
 			}, 1000);
 		});
@@ -4495,7 +4597,50 @@ function waitForCaptcha(): void | Promise<void> {
 }
 
 function getPopupCaptcha() {
-	return document.querySelector('.yidun_popup');
+	/**
+	 * 只认「真的显示在页面上」的验证码
+	 *
+	 * 易盾的 `.yidun_popup` 容器会常驻在 DOM 里：滑块验过一次、或者页面初始化时就建好但一直隐藏。
+	 * 以前只判断节点存在，于是隐藏节点也算「有验证码」，`waitForCaptcha()` 就再也等不到结束。
+	 */
+	return Array.from(document.querySelectorAll<HTMLElement>('.yidun_popup')).find((el) => {
+		if (!isElementVisible(el)) return false;
+		// 再确认里面有验证码面板/滑块之类的内容，避免只剩一个空壳
+		return !!el.querySelector('.yidun_panel,.yidun_intelli-tips,.yidun_slider,.yidun_modal');
+	});
+}
+
+/**
+ * 题号越界后的统一提示：到这个状态页面已经不可交互，只能刷新
+ */
+const BROKEN_EXAM_MESSAGE =
+	'页面题目已全部丢失（题号越界），脚本已停止本轮操作。请刷新页面后重新运行，并手动检查最后一题是否已保存。';
+
+/**
+ * 判断试卷页是否已经「题号越界」
+ *
+ * 平台把当前索引顶到题目范围之外后，`switchQuestion` 会抛
+ * `Cannot read properties of undefined (reading 'i')`，随后所有题目都被 v-show 隐藏：
+ * DOM 里 `.examPaper_subject` 还在，但尺寸全为 0，点任何按钮都没有反应。
+ *
+ * 这是必须停手让用户刷新的状态，继续点只会重复抛同一个错。
+ * 留了 1.5 秒的宽限：切题本身有动画/请求，刚点完的一瞬间还没渲染出来不算坏。
+ */
+async function isExamQuestionListBroken(waitMs = 1500): Promise<boolean> {
+	const allHidden = () => {
+		const subjects = Array.from(document.querySelectorAll<HTMLElement>('.examPaper_subject'));
+		// 没有题目节点说明是另一种情况（页面还没加载），不能算作越界
+		return subjects.length > 0 && subjects.every((el) => !isElementVisible(el));
+	};
+
+	if (!allHidden()) return false;
+
+	const startedAt = Date.now();
+	while (Date.now() - startedAt < waitMs) {
+		await $.sleep(200);
+		if (!allHidden()) return false;
+	}
+	return true;
 }
 
 /**
@@ -4658,32 +4803,82 @@ function gxkWorkAndExam(
 			}
 			/**
 			 * 保存题目，不在选择答案后保存的原因是，如果答题线程大于3会导致题目错乱，因为 resolverIndex 并不是顺序递增的
+			 *
+			 * 平台是「点【下一题】才把本题答案存下来」，所以这一轮循环靠点答题卡定位、再点【下一题】落盘。
+			 * 但最后一题绝不能再点【下一题】：题号会被顶到题目数量之外，平台自己的
+			 * `switchQuestion` 读 `questionList[索引].i` 直接抛 `Cannot read properties of undefined`，
+			 * 之后所有题目的 v-show 全部失配 —— 整张卷子变成空白、点哪都没反应，只能刷新页面。
+			 * 最后一题只定位不推进，交给用户自己检查后提交（不代点【暂存作业】/【提交】）。
 			 */
-			for (let index = 0; index < worker.totalQuestionCount; index++) {
+			const totalQuestions = worker.totalQuestionCount;
+			const nextBtnSelector = 'div.examPaper_box > div.switch-btn-box > button:nth-child(2)';
+			for (let index = 0; index < totalQuestions; index++) {
 				// @ts-ignore
 				if (worker.isClose === true) {
 					return;
 				}
 				const modal = $modal.alert({
 					title: '提示',
-					content: `正在自动保存题目中，不然填写的答案将无效，<br>当前进度 ${index}/${worker.totalQuestionCount}<br>保存完毕前请勿操作...`,
+					content: `正在自动保存题目中，不然填写的答案将无效，<br>当前进度 ${index + 1}/${totalQuestions}<br>保存完毕前请勿操作...`,
 					confirmButton: null,
 					maskCloseable: false
 				});
-				await waitForCaptcha();
-				await $.sleep(2000);
-				// 跳转到该题目，防止用户在保存时切换题目
-				trustedClick(document.querySelectorAll<HTMLElement>('.answerCard_list ul li').item(index));
-				await $.sleep(200);
-				// 下一页
-				const next = $el('div.examPaper_box > div.switch-btn-box > button:nth-child(2)');
-				if (next) {
-					await safeClick(next);
-				} else {
-					$console.error('未找到下一页按钮。');
+				try {
+					await waitForCaptcha();
+					await $.sleep(2000);
+					// 跳转到该题目，防止用户在保存时切换题目
+					const card = document.querySelectorAll<HTMLElement>('.answerCard_list ul li').item(index);
+					if (card) {
+						trustedClick(card);
+						await $.sleep(200);
+					} else {
+						$console.warn(`未找到第 ${index + 1} 题的答题卡，跳过定位。`);
+					}
+
+					/**
+					 * 题号越界的自检：平台把当前索引顶出题目范围后，
+					 * 所有题目都会被 v-show 隐藏 —— 这就是「卷子空白、点什么都没反应」的状态。
+					 * 此时再点任何按钮都只会重复抛错，必须停下来让用户刷新。
+					 */
+					if (await isExamQuestionListBroken()) {
+						$console.error(BROKEN_EXAM_MESSAGE);
+						$message.error({ content: BROKEN_EXAM_MESSAGE, duration: 0 });
+						return;
+					}
+
+					if (index < totalQuestions - 1) {
+						// 非最后一题：点【下一题】把本题答案存下来
+						const next = $el<HTMLElement>(nextBtnSelector);
+						if (next) {
+							try {
+								await safeClick(next);
+								await $.sleep(300);
+							} catch (error: any) {
+								// 平台在切题时抛的错不能把整轮保存带走
+								$console.warn('点击【下一题】失败：' + ((error && error.message) || String(error)));
+							}
+						} else {
+							$console.error('未找到下一页按钮。');
+						}
+
+						if (await isExamQuestionListBroken()) {
+							$console.error(BROKEN_EXAM_MESSAGE);
+							$message.error({ content: BROKEN_EXAM_MESSAGE, duration: 0 });
+							return;
+						}
+					}
+				} finally {
+					// 无论成功、失败还是被暂停，遮罩都必须摘掉，不能把整页锁死
+					modal?.remove();
 				}
-				modal?.remove();
 			}
+
+			if (await isExamQuestionListBroken()) {
+				$console.error(BROKEN_EXAM_MESSAGE);
+				$message.error({ content: BROKEN_EXAM_MESSAGE, duration: 0 });
+				return;
+			}
+
 			$message.info({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 			worker.emit('done');
 		})
