@@ -437,9 +437,7 @@ function keepAsDiffBase(exePath: string, tag: string, blockmapPath?: string, kee
 	try {
 		mkdirSync(dir, { recursive: true });
 		const sameExe = existsSync(target) && statSync(target).size === statSync(exePath).size;
-		const sameMap = hasMap
-			? existsSync(targetMap) && statSync(targetMap).size === statSync(blockmapPath!).size
-			: true;
+		const sameMap = hasMap ? existsSync(targetMap) && statSync(targetMap).size === statSync(blockmapPath!).size : true;
 		if (!(sameExe && sameMap)) {
 			// 必须先删旧目标：linkSync 遇到已存在的文件直接 EEXIST，不会覆盖
 			try {
@@ -454,9 +452,7 @@ function keepAsDiffBase(exePath: string, tag: string, blockmapPath?: string, kee
 			}
 			if (hasMap) fsMod.copyFileSync(blockmapPath!, targetMap);
 			logger.info(
-				hasMap
-					? '已保留差分基准：' + target
-					: '已保留安装包本体（缺少 blockmap，暂不能用于差分）：' + target
+				hasMap ? '已保留差分基准：' + target : '已保留安装包本体（缺少 blockmap，暂不能用于差分）：' + target
 			);
 		}
 		pruneDiffBases(target);
