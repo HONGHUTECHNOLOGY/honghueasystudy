@@ -1,7 +1,7 @@
 import { reactive, ref } from 'vue';
 import { remote } from '../utils/remote';
 import defaultsDeep from 'lodash/defaultsDeep';
-import type { AppStore, UserScripts } from '@honghu-desktop/app';
+import type { AppStore, UserScripts, BleAdvertConfig } from '@honghu-desktop/app';
 import { CommonUserScript } from '../types/user.script';
 import { FolderOptions } from '../fs/interface';
 import { Browser } from '../fs/browser';
@@ -9,6 +9,13 @@ import { Folder } from '../fs/folder';
 import { DEFAULT_LANGS } from '../config/default-langs';
 
 export type StoreUserScript = { info?: CommonUserScript } & Omit<UserScripts, 'info'>;
+
+/** 一个已保存的蓝牙广播预设 */
+export type BleProfile = {
+	id: string;
+	name: string;
+	config: BleAdvertConfig;
+};
 
 export type WebStore = {
 	scripts: StoreUserScript[];
@@ -66,6 +73,13 @@ export type WebStore = {
 		signin: {
 			/** 客户端特征伪装：签到请求使用手机端 UA，并让 useragent 与 appType=15 保持一致 */
 			spoofClient: boolean;
+		};
+		/** 蓝牙打卡（BLE 广播模拟） */
+		bluetooth: {
+			/** 已保存的预设 */
+			profiles: BleProfile[];
+			/** 上次编辑的表单，进入面板时回填 */
+			lastConfig: BleAdvertConfig | null;
 		};
 		/** 鸿鹄易学特殊配置 */
 		hh: {
@@ -196,6 +210,10 @@ const APP_DEFAULTS = {
 			},
 			signin: {
 				spoofClient: false
+			},
+			bluetooth: {
+				profiles: [],
+				lastConfig: null
 			},
 			hh: {
 				currentProjectName: '',

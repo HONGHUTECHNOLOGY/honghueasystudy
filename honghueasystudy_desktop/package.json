@@ -14,6 +14,7 @@
     "format": "prettier -c ./.prettierrc.json **/*.ts **/*.js **/*.vue **/*.css --write",
     "prepare": "husky",
     "dev:common": "pnpm --filter @honghu-desktop/common tsc",
+    "ble:helper": "node scripts/ble-helper.js",
     "dev:app": "pnpm --filter @honghu-desktop/common tsc && pnpm --filter @honghu-desktop/app dev",
     "dev:web": "pnpm --filter @honghu-desktop/common tsc && pnpm --filter @honghu-desktop/web dev",
     "dev": "concurrently --kill-others-on-fail \"pnpm --filter @honghu-desktop/common tsc\" \"pnpm --filter @honghu-desktop/web dev\" \"pnpm --filter @honghu-desktop/app dev\"",
