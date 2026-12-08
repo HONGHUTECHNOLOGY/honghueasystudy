@@ -452,7 +452,10 @@ jobs:
   # needs 指向 upload-release：非 tag 场景该 job 被跳过，本 job 随之跳过。
   dispatch-cnb:
     needs: upload-release
-    if: ${{ needs.upload-release.result == 'success' }}
+    # always() 不能省：skip_build 复用产物时 build/build-extension 是 skipped，
+    # GitHub 的隐式跳过会沿 needs 传下来，没有 always() 时本 job 会被判跳过，
+    # 表现就是 Release 已传完但 GitCode 镜像与更新清单都没跑。
+    if: ${{ always() && needs.upload-release.result == 'success' }}
     runs-on: ubuntu-latest
     # 等 CNB 跑完：镜像下载 + 上传在国内通常 10~20 分钟，留足余量
     timeout-minutes: 120
@@ -591,7 +594,8 @@ jobs:
   # 脚本会逐条 Range GET 探链，任一失败就拒绝发布（fail-closed）。
   publish-gitee:
     needs: [upload-release, dispatch-cnb]
-    if: ${{ needs.dispatch-cnb.result == 'success' }}
+    # 同 dispatch-cnb：skip_build 场景下上游有 skipped，必须显式 always()
+    if: ${{ always() && needs.dispatch-cnb.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
