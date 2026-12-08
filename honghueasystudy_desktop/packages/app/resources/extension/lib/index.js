@@ -12325,14 +12325,33 @@ ${options.note}`;
         methods() {
           async function getWorkInfo(remotePage) {
             const isExam2 = location.href.includes("doexamination");
-            let url = "";
-            if (isExam2) {
-              url = "/taurusExam/gateway/t/v1/student/doExam";
-            } else {
-              url = "/studentExam/gateway/t/v1/student/doHomework";
+            const url = isExam2 ? "/taurusExam/gateway/t/v1/student/doExam" : "/studentExam/gateway/t/v1/student/doHomework";
+            const waitMs = 2e4;
+            let timer;
+            try {
+              const response = await Promise.race([
+                remotePage.waitForResponse(url),
+                new Promise((resolve) => {
+                  timer = setTimeout(() => resolve(void 0), waitMs);
+                })
+              ]);
+              if (!response || !response.body) {
+                $console.warn(`等待试卷接口超过 ${waitMs}ms 仍未拿到响应，改为按页面内容答题。`);
+                return null;
+              }
+              return JSON.parse(response.body);
+            } catch (error) {
+              $console.warn(
+                "读取试卷接口失败，改为按页面内容答题：" + (error && error.message || String(error))
+              );
+              return null;
+            } finally {
+              if (timer !== void 0)
+                clearTimeout(timer);
             }
-            return JSON.parse((await remotePage.waitForResponse(url)).body);
           }
+          let workRunning = false;
+          let startedUrl = "";
           return {
             getWorkInfo,
             work: async () => {
@@ -12342,8 +12361,28 @@ ${options.note}`;
               }
               const isExam2 = location.href.includes("doexamination");
               const isWork2 = location.href.includes("dohomework");
-              if (isExam2 || isWork2) {
+              if (!isExam2 && !isWork2) {
+                lib.$message.info({ content: "请手动进入作业/考试，如果未开始答题，请尝试刷新页面。", duration: 0 });
+                CommonProject.scripts.render.methods.pin(this);
+                return;
+              }
+              if (workRunning) {
+                $console.log("答题流程已在运行，忽略本次重复进入");
+                return;
+              }
+              if (startedUrl && startedUrl === location.href) {
+                $console.log("当前作业页已接管过，忽略重复触发");
+                return;
+              }
+              workRunning = true;
+              try {
                 const workInfo = await getWorkInfo(remotePage);
+                if (!workInfo) {
+                  lib.$message.warn({
+                    content: "未能读取试卷接口数据，将按页面上的题目继续答题。",
+                    duration: 5
+                  });
+                }
                 $render.moveToEdge();
                 CommonProject.scripts.render.methods.normal();
                 CommonProject.scripts.render.methods.pin(this);
@@ -12370,6 +12409,7 @@ ${options.note}`;
                     return;
                   }
                 }
+                startedUrl = location.href;
                 setTimeout(() => {
                   var _a;
                   lib.$message.info({ content: `开始${isExam2 ? "考试" : "作业"}` });
@@ -12378,17 +12418,25 @@ ${options.note}`;
                     start_delay_seconds: (_a = this.cfg.workDelay) != null ? _a : 3
                   });
                 }, 1e3);
-              } else {
-                lib.$message.info({ content: "请手动进入作业/考试，如果未开始答题，请尝试刷新页面。", duration: 0 });
-                CommonProject.scripts.render.methods.pin(this);
+              } catch (error) {
+                const message2 = error && error.message || String(error);
+                $console.error("启动答题失败：" + message2);
+                lib.$message.error({ content: "启动答题失败：" + message2, duration: 0 });
+              } finally {
+                workRunning = false;
               }
             }
           };
         },
         async onactive() {
-          this.methods.work();
+          const run = () => {
+            Promise.resolve(this.methods.work()).catch((error) => {
+              $console.error("作业脚本启动失败：" + (error && error.message || String(error)));
+            });
+          };
+          run();
           this.on("historychange", () => {
-            this.methods.work();
+            run();
           });
         }
       }),
@@ -14008,7 +14056,7 @@ ${options.note}`;
     let modal2;
     let notified = false;
     return setInterval(() => {
-      if (lib.$el(".yidun_popup")) {
+      if (getPopupCaptcha()) {
         update(true);
         if (modal2 === void 0) {
           modal2 = lib.$modal.alert({ content: "当前检测到验证码，请输入后方可继续运行。" });
@@ -14029,7 +14077,7 @@ ${options.note}`;
       }
     }, 1e3);
   }
-  function waitForCaptcha() {
+  function waitForCaptcha(timeoutSeconds = 180) {
     const popup = getPopupCaptcha();
     if (popup) {
       const message2 = lib.$message.warn({ content: "当前检测到验证码，请输入后方可继续运行。", duration: 0 });
@@ -14037,20 +14085,49 @@ ${options.note}`;
         "智慧树脚本：当前检测到验证码，请输入后方可继续运行。",
         { duration: 0 }
       );
-      return new Promise((resolve, reject) => {
+      return new Promise((resolve) => {
+        const startedAt = Date.now();
+        const finish = (reason) => {
+          clearInterval(interval);
+          message2 == null ? void 0 : message2.remove();
+          if (reason) {
+            $console.warn(reason);
+            lib.$message.warn({ content: reason });
+          }
+          resolve();
+        };
         const interval = setInterval(() => {
-          const popup2 = getPopupCaptcha();
-          if (popup2 === null) {
-            message2 == null ? void 0 : message2.remove();
-            clearInterval(interval);
-            resolve();
+          if (!getPopupCaptcha()) {
+            finish();
+          } else if (Date.now() - startedAt > timeoutSeconds * 1e3) {
+            finish(`验证码等待超过 ${timeoutSeconds} 秒，已跳过等待，请手动处理后再继续。`);
           }
         }, 1e3);
       });
     }
   }
   function getPopupCaptcha() {
-    return document.querySelector(".yidun_popup");
+    return Array.from(document.querySelectorAll(".yidun_popup")).find((el) => {
+      if (!isElementVisible(el))
+        return false;
+      return !!el.querySelector(".yidun_panel,.yidun_intelli-tips,.yidun_slider,.yidun_modal");
+    });
+  }
+  const BROKEN_EXAM_MESSAGE = "页面题目已全部丢失（题号越界），脚本已停止本轮操作。请刷新页面后重新运行，并手动检查最后一题是否已保存。";
+  async function isExamQuestionListBroken(waitMs = 1500) {
+    const allHidden = () => {
+      const subjects = Array.from(document.querySelectorAll(".examPaper_subject"));
+      return subjects.length > 0 && subjects.every((el) => !isElementVisible(el));
+    };
+    if (!allHidden())
+      return false;
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < waitMs) {
+      await lib.$.sleep(200);
+      if (!allHidden())
+        return false;
+    }
+    return true;
   }
   function gxkWorkAndExam(workInfo, { answererWrappers, period, thread, stopSecondWhenFinish, redundanceWordsText, answerSeparators }) {
     var _a, _b, _c;
@@ -14172,27 +14249,59 @@ ${options.note}`;
       if (worker.isClose === true) {
         return;
       }
-      for (let index = 0; index < worker.totalQuestionCount; index++) {
+      const totalQuestions = worker.totalQuestionCount;
+      const nextBtnSelector = "div.examPaper_box > div.switch-btn-box > button:nth-child(2)";
+      for (let index = 0; index < totalQuestions; index++) {
         if (worker.isClose === true) {
           return;
         }
         const modal2 = lib.$modal.alert({
           title: "提示",
-          content: `正在自动保存题目中，不然填写的答案将无效，<br>当前进度 ${index}/${worker.totalQuestionCount}<br>保存完毕前请勿操作...`,
+          content: `正在自动保存题目中，不然填写的答案将无效，<br>当前进度 ${index + 1}/${totalQuestions}<br>保存完毕前请勿操作...`,
           confirmButton: null,
           maskCloseable: false
         });
-        await waitForCaptcha();
-        await lib.$.sleep(2e3);
-        trustedClick(document.querySelectorAll(".answerCard_list ul li").item(index));
-        await lib.$.sleep(200);
-        const next2 = lib.$el("div.examPaper_box > div.switch-btn-box > button:nth-child(2)");
-        if (next2) {
-          await safeClick(next2);
-        } else {
-          $console.error("未找到下一页按钮。");
+        try {
+          await waitForCaptcha();
+          await lib.$.sleep(2e3);
+          const card = document.querySelectorAll(".answerCard_list ul li").item(index);
+          if (card) {
+            trustedClick(card);
+            await lib.$.sleep(200);
+          } else {
+            $console.warn(`未找到第 ${index + 1} 题的答题卡，跳过定位。`);
+          }
+          if (await isExamQuestionListBroken()) {
+            $console.error(BROKEN_EXAM_MESSAGE);
+            lib.$message.error({ content: BROKEN_EXAM_MESSAGE, duration: 0 });
+            return;
+          }
+          if (index < totalQuestions - 1) {
+            const next2 = lib.$el(nextBtnSelector);
+            if (next2) {
+              try {
+                await safeClick(next2);
+                await lib.$.sleep(300);
+              } catch (error) {
+                $console.warn("点击【下一题】失败：" + (error && error.message || String(error)));
+              }
+            } else {
+              $console.error("未找到下一页按钮。");
+            }
+            if (await isExamQuestionListBroken()) {
+              $console.error(BROKEN_EXAM_MESSAGE);
+              lib.$message.error({ content: BROKEN_EXAM_MESSAGE, duration: 0 });
+              return;
+            }
+          }
+        } finally {
+          modal2 == null ? void 0 : modal2.remove();
         }
-        modal2 == null ? void 0 : modal2.remove();
+      }
+      if (await isExamQuestionListBroken()) {
+        $console.error(BROKEN_EXAM_MESSAGE);
+        lib.$message.error({ content: BROKEN_EXAM_MESSAGE, duration: 0 });
+        return;
       }
       lib.$message.info({ content: "作业/考试完成，请自行检查后保存或提交。", duration: 0 });
       worker.emit("done");
@@ -34816,6 +34925,7 @@ ${lines.join("\n")}`);
         },
         oncomplete() {
           CommonProject.scripts.render.methods.pin(this);
+          setExtensionAutomation(true, "继续教育课程学习");
           const getIframe = () => document.querySelector(".video-container iframe");
           const syncConfig = () => {
             var _a, _b;
@@ -34887,6 +34997,7 @@ ${lines.join("\n")}`);
             clearInterval(syncTimer);
             if (endedTimer)
               clearTimeout(endedTimer);
+            setExtensionAutomation(false, "继续教育课程学习");
             return void 0;
           };
         }
