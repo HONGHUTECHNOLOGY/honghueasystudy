@@ -2314,7 +2314,7 @@ function createAnswererWrapperList(aw: AnswererWrapper[]) {
 interface ReferenceDoc {
 	id: string;
 	name: string;
-	type: 'text' | 'image';
+	type: 'text' | 'image' | 'prompt';
 	content: string;
 	enabled: boolean;
 }
@@ -2448,6 +2448,12 @@ function buildAiMessages(referenceDocs: ReferenceDoc[]) {
 	const enabled = (referenceDocs || []).filter((r) => r.enabled && r.content);
 	const textRefs = enabled.filter((r) => r.type === 'text');
 	const imageRefs = enabled.filter((r) => r.type === 'image');
+	/** 自定义提示词：追加到系统提示词末尾，只加指令、不改题目与输出格式规则 */
+	const promptRefs = enabled.filter((r) => r.type === 'prompt');
+	let systemPrompt = AI_SYSTEM_PROMPT;
+	if (promptRefs.length > 0) {
+		systemPrompt += '\n【用户自定义要求】\n' + promptRefs.map((r) => r.content).join('\n\n');
+	}
 
 	if (imageRefs.length > 0) {
 		const textPart =
@@ -2458,12 +2464,12 @@ function buildAiMessages(referenceDocs: ReferenceDoc[]) {
 			userContent.push({ type: 'image_url', image_url: { url: img.content } });
 		}
 		return [
-			{ role: 'system', content: AI_SYSTEM_PROMPT },
+			{ role: 'system', content: systemPrompt },
 			{ role: 'user', content: userContent }
 		];
 	} else if (textRefs.length > 0) {
 		return [
-			{ role: 'system', content: AI_SYSTEM_PROMPT },
+			{ role: 'system', content: systemPrompt },
 			{
 				role: 'user',
 				content: '【参考资料】\n' + textRefs.map((r) => r.content).join('\n\n') + '\n\n' + AI_USER_PROMPT
@@ -2471,7 +2477,7 @@ function buildAiMessages(referenceDocs: ReferenceDoc[]) {
 		];
 	} else {
 		return [
-			{ role: 'system', content: AI_SYSTEM_PROMPT },
+			{ role: 'system', content: systemPrompt },
 			{ role: 'user', content: AI_USER_PROMPT }
 		];
 	}
@@ -3040,7 +3046,12 @@ function buildAiTestMessages(customText: string, referenceDocs: ReferenceDoc[]) 
 	const enabled = (referenceDocs || []).filter((r) => r.enabled && r.content);
 	const textRefs = enabled.filter((r) => r.type === 'text');
 	const imageRefs = enabled.filter((r) => r.type === 'image');
+	const promptRefs = enabled.filter((r) => r.type === 'prompt');
 	const refPrefix = textRefs.length > 0 ? '【参考资料】\n' + textRefs.map((r) => r.content).join('\n\n') + '\n\n' : '';
+	/** 测试时也带上自定义提示词，否则试出来的效果和实际答题不一致 */
+	const testSystemPrompt =
+		'你是一个考试答题助手。请根据提供的参考资料和用户问题进行回答。' +
+		(promptRefs.length > 0 ? '\n【用户自定义要求】\n' + promptRefs.map((r) => r.content).join('\n\n') : '');
 
 	if (imageRefs.length > 0) {
 		const userContent: any[] = [{ type: 'text', text: refPrefix + customText }];
@@ -3048,12 +3059,12 @@ function buildAiTestMessages(customText: string, referenceDocs: ReferenceDoc[]) 
 			userContent.push({ type: 'image_url', image_url: { url: img.content } });
 		}
 		return [
-			{ role: 'system', content: '你是一个考试答题助手。请根据提供的参考资料和用户问题进行回答。' },
+			{ role: 'system', content: testSystemPrompt },
 			{ role: 'user', content: userContent }
 		];
 	} else {
 		return [
-			{ role: 'system', content: '你是一个考试答题助手。请根据提供的参考资料和用户问题进行回答。' },
+			{ role: 'system', content: testSystemPrompt },
 			{ role: 'user', content: refPrefix + customText }
 		];
 	}
@@ -3188,12 +3199,22 @@ function createReferenceArea(onChange: () => void) {
 
 			const infoChildren: any[] = [
 				h('div', { className: 'ai-ref-item-name' }, doc.name || '(未命名)'),
-				h('div', { className: 'ai-ref-item-meta' }, doc.type === 'text' ? '文字资料' : '图片资料')
+				h(
+					'div',
+					{ className: 'ai-ref-item-meta' },
+					doc.type === 'text' ? '文字资料' : doc.type === 'image' ? '图片资料' : '自定义提示词（追加到系统提示词）'
+				)
 			];
 			if (doc.type === 'image') {
 				const thumb = h('img', { className: 'ai-ref-item-thumb' }) as HTMLImageElement;
 				thumb.src = doc.content;
 				infoChildren.push(thumb);
+			}
+			if (doc.type === 'prompt') {
+				const preview = doc.content.replace(/\s+/g, ' ').trim();
+				infoChildren.push(
+					h('div', { className: 'ai-ref-item-meta' }, preview.length > 60 ? preview.slice(0, 60) + '…' : preview)
+				);
 			}
 
 			listEl.appendChild(
@@ -3247,6 +3268,57 @@ function createReferenceArea(onChange: () => void) {
 			h('div', { className: 'ai-ref-edit' }, [
 				nameInput,
 				contentInput,
+				h('div', { className: 'ai-ref-edit-row' }, [saveBtn, cancelBtn])
+			])
+		);
+		nameInput.focus();
+	};
+
+	const addPromptBtn = h('button', { className: 'ai-ref-btn' }, '+ 添加提示词');
+	addPromptBtn.onclick = () => {
+		const nameInput = h('input', {
+			className: 'ai-ref-edit-input',
+			placeholder: '提示词名称（如：按教材口径作答）'
+		}) as HTMLInputElement;
+		const contentInput = h('textarea', {
+			className: 'ai-ref-edit-textarea',
+			placeholder:
+				'输入要追加给 AI 的要求，例如：\n- 本课程以《马克思主义基本原理》教材为准\n- 判断题遇到「绝对化表述」优先判错\n- 计算题必须先算再选最接近的选项'
+		}) as HTMLTextAreaElement;
+		const saveBtn = h('button', { className: 'ai-ref-edit-btn ai-ref-edit-save' }, '保存');
+		const cancelBtn = h('button', { className: 'ai-ref-edit-btn ai-ref-edit-cancel' }, '取消');
+
+		saveBtn.onclick = () => {
+			const name = nameInput.value.trim();
+			const content = contentInput.value.trim();
+			if (!content) {
+				$message.error({ content: '提示词内容不能为空' });
+				return;
+			}
+			saveDocs([
+				...getDocs(),
+				{
+					id: 'ref_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+					name: name || '自定义提示词',
+					type: 'prompt',
+					content,
+					enabled: true
+				}
+			]);
+			renderList();
+			editArea.replaceChildren();
+		};
+		cancelBtn.onclick = () => editArea.replaceChildren();
+
+		editArea.replaceChildren(
+			h('div', { className: 'ai-ref-edit' }, [
+				nameInput,
+				contentInput,
+				h(
+					'div',
+					{ className: 'ai-ref-item-meta', style: { marginTop: '6px', lineHeight: '1.6' } },
+					'提示词会追加到系统提示词末尾（不改题目和输出格式），勾选后才生效；多条按列表顺序拼接。'
+				),
 				h('div', { className: 'ai-ref-edit-row' }, [saveBtn, cancelBtn])
 			])
 		);
@@ -3352,13 +3424,14 @@ function createReferenceArea(onChange: () => void) {
 
 	return h('div', { className: 'ai-ref-area' }, [
 		h('style', areaCss),
-		h('div', { className: 'ai-ref-title' }, '参考资料'),
+		h('div', { className: 'ai-ref-title' }, '参考资料与提示词'),
 		h('div', { className: 'ai-ref-desc' }, [
-			'答题时将参考资料一并发给 AI 供其参考。资料可以是文字或图片（图片需 AI 模型支持视觉，如 deepseek-v4.1-flash/kimi-k3）。',
+			'答题时会把勾选的内容一并发给 AI。文字/图片作为参考资料放进题目消息（图片需 AI 模型支持视觉，如 deepseek-v4.1-flash/kimi-k3）；',
+			'提示词则追加到系统提示词末尾，用来约束作答口径、学科背景或解题习惯。',
 			h('br'),
-			'勾选资料前的复选框可控制是否发送该条资料；不勾选任何资料时仅发送题目本身。大图会自动压缩。'
+			'勾选资料前的复选框可控制是否发送；全部不勾选时仅发送题目本身。大图会自动压缩。'
 		]),
-		h('div', { className: 'ai-ref-btn-row' }, [addTextBtn, addImageBtn, testBtn]),
+		h('div', { className: 'ai-ref-btn-row' }, [addTextBtn, addPromptBtn, addImageBtn, testBtn]),
 		editArea,
 		listEl,
 		testArea,
@@ -3716,9 +3789,25 @@ function createDesktopConfigTip() {
 }
 
 function createAiConfigCard() {
-	/** 统一配置模式下不提供编辑入口：单向同步，避免两条通道互相覆盖 */
+	/**
+	 * 统一配置模式：AI 的地址/Key/模型仍由桌面端下发，这里不给编辑入口；
+	 * 但「参考资料与提示词」是本地附加给 AI 的上下文，桌面端没有这项，
+	 * 所以照样挂出来 —— 否则开了统一配置就完全没法给 AI 补充资料/要求。
+	 */
 	if (isUsingDesktopConfig()) {
-		return createDesktopConfigTip();
+		const desktopCardCss = `.ai-cfg-card{background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:16px;margin-top:12px;box-shadow:0 1px 3px rgba(0,0,0,.04);}`;
+		return h('div', { className: 'ai-cfg-card' }, [
+			h('style', desktopCardCss),
+			createDesktopConfigTip(),
+			h('div', { style: { marginTop: '14px' } }, [
+				createReferenceArea(() => {}),
+				h(
+					'div',
+					{ className: 'ai-ref-item-meta', style: { marginTop: '8px', lineHeight: '1.6' } },
+					'参考资料与提示词保存在本浏览器，桌面端不维护这项，开统一配置也不会被覆盖。'
+				)
+			])
+		]);
 	}
 	const aiCfg = CommonProject.scripts.aiSettings.cfg;
 	/**

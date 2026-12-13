@@ -52,7 +52,7 @@ export const ZHSUnitLoginScript = new AutomationScript(
 				// 新登录中心：学号登录 = 学校下拉 + 学号 + 密码
 				await openLoginTab(page, '学号登录');
 				await selectSchool(page, configs.schoolname);
-				await page.fill('input[name="unid"]', configs.id);
+				await fillUsername(page, configs.id);
 				await page.fill('input[type="password"]', configs.password);
 				await agreeAndSubmit(page);
 				await solveCaptcha(page, options);
@@ -90,7 +90,7 @@ export const ZHSPhoneLoginScript = new AutomationScript(
 
 				// 新登录中心：账号登录 = 手机号/用户名 + 密码
 				await openLoginTab(page, '账号登录');
-				await page.fill('input[name="mobile"]', configs.phone);
+				await fillUsername(page, configs.phone);
 				await page.fill('input[type="password"]', configs.password);
 				await agreeAndSubmit(page);
 				await solveCaptcha(page, options);
@@ -110,6 +110,22 @@ async function openLoginTab(page: Page, name: '账号登录' | '学号登录') {
 		await page.waitForTimeout(800);
 	}
 	await page.waitForSelector('input[type="password"]', { timeout: 15000 });
+}
+
+/**
+ * 用户名输入框
+ *
+ * 2026-12 登录中心改版后，学号/账号/工号三个 tab 的输入框统一成 `name="username"`
+ * （学号版 placeholder「请输入您的学号」，账号版「请输入手机号或用户名」），
+ * 旧版分别是 `unid` 与 `mobile`。三者在选择器里一起兜住：
+ * 灰度期间新旧页面都可能出现，写死任一个都会在另一版上等到超时。
+ */
+const USERNAME_SELECTOR = 'input[name="username"], input[name="unid"], input[name="mobile"]';
+
+async function fillUsername(page: Page, value: string) {
+	const input = page.locator(USERNAME_SELECTOR).first();
+	await input.waitFor({ state: 'visible', timeout: 15000 });
+	await input.fill(value);
 }
 
 /** 在 Element Plus 下拉框中按学校名搜索并选择第一个匹配项 */
