@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="6e19931b-6aa0-42a2-b190-a6ad0bcd224f";
+var __HH_BRIDGE_KEY__="f1f8f7eb-6c8a-48d1-a0d3-321fea7d2ac4";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -9687,6 +9687,11 @@ ${options.note}`;
     const enabled = (referenceDocs || []).filter((r) => r.enabled && r.content);
     const textRefs = enabled.filter((r) => r.type === "text");
     const imageRefs = enabled.filter((r) => r.type === "image");
+    const promptRefs = enabled.filter((r) => r.type === "prompt");
+    let systemPrompt = AI_SYSTEM_PROMPT;
+    if (promptRefs.length > 0) {
+      systemPrompt += "\n【用户自定义要求】\n" + promptRefs.map((r) => r.content).join("\n\n");
+    }
     if (imageRefs.length > 0) {
       const textPart = (textRefs.length > 0 ? "【参考资料】\n" + textRefs.map((r) => r.content).join("\n\n") + "\n\n" : "") + AI_USER_PROMPT;
       const userContent = [{ type: "text", text: textPart }];
@@ -9694,12 +9699,12 @@ ${options.note}`;
         userContent.push({ type: "image_url", image_url: { url: img.content } });
       }
       return [
-        { role: "system", content: AI_SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt },
         { role: "user", content: userContent }
       ];
     } else if (textRefs.length > 0) {
       return [
-        { role: "system", content: AI_SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt },
         {
           role: "user",
           content: "【参考资料】\n" + textRefs.map((r) => r.content).join("\n\n") + "\n\n" + AI_USER_PROMPT
@@ -9707,7 +9712,7 @@ ${options.note}`;
       ];
     } else {
       return [
-        { role: "system", content: AI_SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt },
         { role: "user", content: AI_USER_PROMPT }
       ];
     }
@@ -10150,19 +10155,21 @@ ${options.note}`;
     const enabled = (referenceDocs || []).filter((r) => r.enabled && r.content);
     const textRefs = enabled.filter((r) => r.type === "text");
     const imageRefs = enabled.filter((r) => r.type === "image");
+    const promptRefs = enabled.filter((r) => r.type === "prompt");
     const refPrefix = textRefs.length > 0 ? "【参考资料】\n" + textRefs.map((r) => r.content).join("\n\n") + "\n\n" : "";
+    const testSystemPrompt = "你是一个考试答题助手。请根据提供的参考资料和用户问题进行回答。" + (promptRefs.length > 0 ? "\n【用户自定义要求】\n" + promptRefs.map((r) => r.content).join("\n\n") : "");
     if (imageRefs.length > 0) {
       const userContent = [{ type: "text", text: refPrefix + customText }];
       for (const img of imageRefs) {
         userContent.push({ type: "image_url", image_url: { url: img.content } });
       }
       return [
-        { role: "system", content: "你是一个考试答题助手。请根据提供的参考资料和用户问题进行回答。" },
+        { role: "system", content: testSystemPrompt },
         { role: "user", content: userContent }
       ];
     } else {
       return [
-        { role: "system", content: "你是一个考试答题助手。请根据提供的参考资料和用户问题进行回答。" },
+        { role: "system", content: testSystemPrompt },
         { role: "user", content: refPrefix + customText }
       ];
     }
@@ -10286,12 +10293,22 @@ ${options.note}`;
         };
         const infoChildren = [
           lib.h("div", { className: "ai-ref-item-name" }, doc.name || "(未命名)"),
-          lib.h("div", { className: "ai-ref-item-meta" }, doc.type === "text" ? "文字资料" : "图片资料")
+          lib.h(
+            "div",
+            { className: "ai-ref-item-meta" },
+            doc.type === "text" ? "文字资料" : doc.type === "image" ? "图片资料" : "自定义提示词（追加到系统提示词）"
+          )
         ];
         if (doc.type === "image") {
           const thumb = lib.h("img", { className: "ai-ref-item-thumb" });
           thumb.src = doc.content;
           infoChildren.push(thumb);
+        }
+        if (doc.type === "prompt") {
+          const preview = doc.content.replace(/\s+/g, " ").trim();
+          infoChildren.push(
+            lib.h("div", { className: "ai-ref-item-meta" }, preview.length > 60 ? preview.slice(0, 60) + "…" : preview)
+          );
         }
         listEl.appendChild(
           lib.h("div", { className: "ai-ref-item" }, [
@@ -10340,6 +10357,53 @@ ${options.note}`;
         lib.h("div", { className: "ai-ref-edit" }, [
           nameInput,
           contentInput,
+          lib.h("div", { className: "ai-ref-edit-row" }, [saveBtn, cancelBtn])
+        ])
+      );
+      nameInput.focus();
+    };
+    const addPromptBtn = lib.h("button", { className: "ai-ref-btn" }, "+ 添加提示词");
+    addPromptBtn.onclick = () => {
+      const nameInput = lib.h("input", {
+        className: "ai-ref-edit-input",
+        placeholder: "提示词名称（如：按教材口径作答）"
+      });
+      const contentInput = lib.h("textarea", {
+        className: "ai-ref-edit-textarea",
+        placeholder: "输入要追加给 AI 的要求，例如：\n- 本课程以《马克思主义基本原理》教材为准\n- 判断题遇到「绝对化表述」优先判错\n- 计算题必须先算再选最接近的选项"
+      });
+      const saveBtn = lib.h("button", { className: "ai-ref-edit-btn ai-ref-edit-save" }, "保存");
+      const cancelBtn = lib.h("button", { className: "ai-ref-edit-btn ai-ref-edit-cancel" }, "取消");
+      saveBtn.onclick = () => {
+        const name = nameInput.value.trim();
+        const content = contentInput.value.trim();
+        if (!content) {
+          lib.$message.error({ content: "提示词内容不能为空" });
+          return;
+        }
+        saveDocs([
+          ...getDocs(),
+          {
+            id: "ref_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+            name: name || "自定义提示词",
+            type: "prompt",
+            content,
+            enabled: true
+          }
+        ]);
+        renderList();
+        editArea.replaceChildren();
+      };
+      cancelBtn.onclick = () => editArea.replaceChildren();
+      editArea.replaceChildren(
+        lib.h("div", { className: "ai-ref-edit" }, [
+          nameInput,
+          contentInput,
+          lib.h(
+            "div",
+            { className: "ai-ref-item-meta", style: { marginTop: "6px", lineHeight: "1.6" } },
+            "提示词会追加到系统提示词末尾（不改题目和输出格式），勾选后才生效；多条按列表顺序拼接。"
+          ),
           lib.h("div", { className: "ai-ref-edit-row" }, [saveBtn, cancelBtn])
         ])
       );
@@ -10436,13 +10500,14 @@ ${options.note}`;
     renderList();
     return lib.h("div", { className: "ai-ref-area" }, [
       lib.h("style", areaCss),
-      lib.h("div", { className: "ai-ref-title" }, "参考资料"),
+      lib.h("div", { className: "ai-ref-title" }, "参考资料与提示词"),
       lib.h("div", { className: "ai-ref-desc" }, [
-        "答题时将参考资料一并发给 AI 供其参考。资料可以是文字或图片（图片需 AI 模型支持视觉，如 deepseek-v4.1-flash/kimi-k3）。",
+        "答题时会把勾选的内容一并发给 AI。文字/图片作为参考资料放进题目消息（图片需 AI 模型支持视觉，如 deepseek-v4.1-flash/kimi-k3）；",
+        "提示词则追加到系统提示词末尾，用来约束作答口径、学科背景或解题习惯。",
         lib.h("br"),
-        "勾选资料前的复选框可控制是否发送该条资料；不勾选任何资料时仅发送题目本身。大图会自动压缩。"
+        "勾选资料前的复选框可控制是否发送；全部不勾选时仅发送题目本身。大图会自动压缩。"
       ]),
-      lib.h("div", { className: "ai-ref-btn-row" }, [addTextBtn, addImageBtn, testBtn]),
+      lib.h("div", { className: "ai-ref-btn-row" }, [addTextBtn, addPromptBtn, addImageBtn, testBtn]),
       editArea,
       listEl,
       testArea,
@@ -10660,7 +10725,20 @@ ${options.note}`;
   }
   function createAiConfigCard() {
     if (isUsingDesktopConfig()) {
-      return createDesktopConfigTip();
+      const desktopCardCss = `.ai-cfg-card{background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:16px;margin-top:12px;box-shadow:0 1px 3px rgba(0,0,0,.04);}`;
+      return lib.h("div", { className: "ai-cfg-card" }, [
+        lib.h("style", desktopCardCss),
+        createDesktopConfigTip(),
+        lib.h("div", { style: { marginTop: "14px" } }, [
+          createReferenceArea(() => {
+          }),
+          lib.h(
+            "div",
+            { className: "ai-ref-item-meta", style: { marginTop: "8px", lineHeight: "1.6" } },
+            "参考资料与提示词保存在本浏览器，桌面端不维护这项，开统一配置也不会被覆盖。"
+          )
+        ])
+      ]);
     }
     const aiCfg = CommonProject.scripts.aiSettings.cfg;
     if (!String(aiCfg.aiEndpoint || "").trim())
