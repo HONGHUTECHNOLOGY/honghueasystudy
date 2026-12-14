@@ -318,7 +318,24 @@
 			class="ble-card"
 			title="预设"
 		>
-			<div class="ble-tip">同一时间只能广播一个预设，打开其中一个会自动关掉正在广播的那个。</div>
+			<template #extra>
+				<a-space>
+					<a-button
+						size="small"
+						:loading="importing"
+						@click="importProfiles"
+					>
+						导入配置
+					</a-button>
+					<a-button
+						size="small"
+						@click="exportProfiles"
+					>
+						导出配置
+					</a-button>
+				</a-space>
+			</template>
+			<div class="ble-tip">同一时间只能广播一个预设，打开其中一个会自动关掉正在广播的那个。支持与校园跑插件互导 JSON 配置。</div>
 
 			<a-empty
 				v-if="profiles.length === 0"
@@ -400,7 +417,14 @@ import { Message } from '@arco-design/web-vue';
 import type { BleAdvertConfig, BleCapabilities, BlePreviewResult, BleState } from '@honghu-desktop/app';
 import { remote } from '../../utils/remote';
 import { store, type BleProfile } from '../../store';
-import { BLE_TEMPLATES, createDefaultBleConfig, formatDuration, plainBleConfig } from '../../utils/bluetooth';
+import {
+	BLE_TEMPLATES,
+	createDefaultBleConfig,
+	formatDuration,
+	parseBleBeaconConfigs,
+	plainBleConfig,
+	serializeBleBeaconConfigs
+} from '../../utils/bluetooth';
 
 type BleSupport = BleCapabilities & { state: BleState };
 
@@ -410,6 +434,7 @@ const support = ref<BleSupport | null>(null);
 const state = ref<BleState | null>(null);
 const preview = ref<BlePreviewResult | null>(null);
 const busy = ref(false);
+const importing = ref(false);
 const formName = ref('');
 /** 正在编辑的预设 id（null 表示在编辑一份新配置） */
 const editingId = ref<string | null>(null);
@@ -724,6 +749,110 @@ async function removeProfile(item: BleProfile) {
 	if (editingId.value === item.id) {
 		editingId.value = null;
 		formName.value = '';
+	}
+}
+
+function fileStamp(): string {
+	const date = new Date();
+	const pad = (value: number) => (value < 10 ? '0' + value : String(value));
+	return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
+}
+
+/** 导出全部已保存预设；没有预设时导出当前表单，便于分享/备份 */
+async function exportProfiles() {
+	const list = profiles.value.length
+		? profiles.value.map((item) => ({ name: item.name, config: createDefaultBleConfig(item.config) }))
+		: [{ name: formName.value.trim() || '当前配置', config: plainBleConfig(form) }];
+	const content = serializeBleBeaconConfigs(list);
+	try {
+		const picked = await remote.dialog.call('showSaveDialog', {
+			title: '导出蓝牙信标配置',
+			defaultPath: `蓝牙打卡配置-${fileStamp()}.json`,
+			filters: [{ name: '蓝牙信标配置', extensions: ['json'] }]
+		});
+		if (!picked || picked.canceled || !picked.filePath) return;
+		await remote.fs.call('writeFileSync', picked.filePath, content, 'utf8');
+		Message.success(`已导出 ${list.length} 个蓝牙信标配置`);
+	} catch (error: any) {
+		Message.error('导出失败：' + (error?.message || error));
+	}
+}
+
+/** 导入蓝牙信标 JSON：与校园跑插件/其他电脑导出的格式互通；同名预设覆盖，其余追加 */
+async function importProfiles() {
+	if (importing.value) return;
+	importing.value = true;
+	try {
+		const picked = await remote.dialog.call('showOpenDialog', {
+			title: '导入蓝牙信标配置',
+			properties: ['openFile'],
+			filters: [{ name: '蓝牙信标配置', extensions: ['json'] }]
+		});
+		if (!picked || picked.canceled || !picked.filePaths || !picked.filePaths.length) return;
+		let text = '';
+		try {
+			text = String(await remote.fs.call('readFileSync', picked.filePaths[0], { encoding: 'utf8' }));
+		} catch (error: any) {
+			Message.error('读取配置文件失败：' + (error?.message || error));
+			return;
+		}
+		let entries;
+		try {
+			entries = parseBleBeaconConfigs(text);
+		} catch (error: any) {
+			Message.error(error?.message || '配置文件格式不正确');
+			return;
+		}
+
+		const target = bleStore();
+		const next = [...(target.profiles || [])];
+		let added = 0;
+		let updated = 0;
+		let invalid = 0;
+		let firstError = '';
+		for (let index = 0; index < entries.length; index++) {
+			const config = plainBleConfig(createDefaultBleConfig(entries[index].config));
+			let result: BlePreviewResult | null = null;
+			try {
+				result = await remote.methods.call('blePreview', config);
+			} catch (error: any) {
+				invalid += 1;
+				firstError = firstError || `第 ${index + 1} 个：${error?.message || error}`;
+				continue;
+			}
+			if (result?.errors?.length) {
+				invalid += 1;
+				firstError = firstError || `第 ${index + 1} 个：${result.errors[0]}`;
+				continue;
+			}
+			const name = entries[index].name || `导入信标 ${index + 1}`;
+			const existing = next.findIndex((item) => item.name === name);
+			if (existing >= 0) {
+				next[existing] = { ...next[existing], name, config };
+				updated += 1;
+			} else {
+				next.push({
+					id: `ble-${Date.now()}-${index}`,
+					name,
+					config
+				});
+				added += 1;
+			}
+		}
+		if (added + updated === 0) {
+			Message.error('没有可导入的信标配置' + (firstError ? `：${firstError}` : ''));
+			return;
+		}
+		target.profiles = next;
+		const notes: string[] = [];
+		if (added) notes.push(`新增 ${added} 个`);
+		if (updated) notes.push(`更新 ${updated} 个`);
+		if (invalid) notes.push(`${invalid} 个校验失败${firstError ? `（${firstError}）` : ''}`);
+		Message.success(`已导入 ${added + updated} 个信标配置${notes.length ? '：' + notes.join('，') : ''}`);
+	} catch (error: any) {
+		Message.error('导入失败：' + (error?.message || error));
+	} finally {
+		importing.value = false;
 	}
 }
 

@@ -66,3 +66,118 @@ export function formatDuration(ms: number): string {
 
 	return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 }
+
+/** 蓝牙信标配置文件格式标识：蓝牙打卡与校园跑插件共用，可互相导入导出 */
+export const BLE_BACKUP_FORMAT = 'honghu-ble-beacons';
+
+export interface BleBeaconBackupEntry {
+	name: string;
+	config: BleAdvertConfig;
+}
+
+function toFiniteInt(value: unknown, fallback: number, min: number, max: number): number {
+	const num = Number(value);
+	if (!Number.isFinite(num)) return fallback;
+	return Math.min(max, Math.max(min, Math.round(num)));
+}
+
+/** 把外来 JSON 规整成完整、安全的 BleAdvertConfig（缺字段补默认值、数值夹紧到合法范围） */
+export function normalizeBleConfig(raw: unknown): BleAdvertConfig {
+	const base = createDefaultBleConfig();
+	if (!raw || typeof raw !== 'object') return base;
+	const source = raw as Record<string, any>;
+	const template = BLE_TEMPLATES.some((item) => item.value === source.template) ? source.template : base.template;
+	const customSections = Array.isArray(source.customSections)
+		? source.customSections
+				.filter((item: any) => item && typeof item === 'object')
+				.map((item: any) => ({
+					type: String(item.type ?? 'ff'),
+					hex: String(item.hex ?? '')
+				}))
+		: base.customSections;
+	const serviceUuids = Array.isArray(source.serviceUuids)
+		? source.serviceUuids
+				.map((item: any) => String(item ?? '').trim())
+				.filter(Boolean)
+		: [];
+	return {
+		template,
+		localName: String(source.localName ?? ''),
+		uuid: String(source.uuid ?? base.uuid),
+		major: toFiniteInt(source.major, base.major, 0, 65535),
+		minor: toFiniteInt(source.minor, base.minor, 0, 65535),
+		txPower: toFiniteInt(source.txPower, base.txPower, -100, 20),
+		namespace: String(source.namespace ?? base.namespace),
+		instance: String(source.instance ?? base.instance),
+		url: String(source.url ?? base.url),
+		altId: String(source.altId ?? base.altId),
+		altRefRssi: toFiniteInt(source.altRefRssi, base.altRefRssi, -100, 0),
+		altMfgId: String(source.altMfgId ?? base.altMfgId),
+		customSections,
+		serviceUuids,
+		extended: source.extended === true
+	};
+}
+
+/** 生成统一格式的蓝牙信标配置文件内容 */
+export function serializeBleBeaconConfigs(entries: { name?: string; config: BleAdvertConfig }[]): string {
+	const beacons = entries.map((entry, index) => ({
+		name: String(entry.name || '').trim() || `信标 ${index + 1}`,
+		config: plainBleConfig(createDefaultBleConfig(entry.config))
+	}));
+	return (
+		JSON.stringify(
+			{
+				format: BLE_BACKUP_FORMAT,
+				version: 1,
+				beacons
+			},
+			null,
+			2
+		) + '\n'
+	);
+}
+
+/**
+ * 解析蓝牙信标配置文件。
+ *
+ * 兼容本软件导出的统一格式（beacons/name+config），也兼容:
+ * - 直接导出成数组的配置列表
+ * - 单个 BleAdvertConfig 对象
+ * - 蓝牙打卡旧预设数组（profiles/id+name+config）
+ * 无法识别出任何合法信标时抛出带原因的异常。
+ */
+export function parseBleBeaconConfigs(text: string): BleBeaconBackupEntry[] {
+	let raw: any;
+	try {
+		raw = JSON.parse(String(text || ''));
+	} catch {
+		throw new Error('配置文件不是有效的 JSON');
+	}
+
+	let list: any[] = [];
+	if (Array.isArray(raw)) {
+		list = raw;
+	} else if (raw && typeof raw === 'object') {
+		if (Array.isArray(raw.beacons)) list = raw.beacons;
+		else if (Array.isArray(raw.configs)) list = raw.configs;
+		else if (Array.isArray(raw.profiles)) list = raw.profiles;
+		else if (raw.config && typeof raw.config === 'object') list = [raw];
+		else if (typeof raw.template === 'string') list = [{ config: raw }];
+	}
+
+	const entries: BleBeaconBackupEntry[] = [];
+	for (const item of list) {
+		if (!item || typeof item !== 'object') continue;
+		const candidate = item.config && typeof item.config === 'object' ? item.config : item;
+		const template = (candidate as any).template;
+		if (!BLE_TEMPLATES.some((entry) => entry.value === template)) continue;
+		entries.push({
+			name: typeof item.name === 'string' ? item.name.trim() : '',
+			config: normalizeBleConfig(candidate)
+		});
+	}
+
+	if (entries.length === 0) throw new Error('配置文件里没有可导入的蓝牙信标');
+	return entries;
+}
