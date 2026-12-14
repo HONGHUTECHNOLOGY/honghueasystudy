@@ -885,10 +885,12 @@ export const BackgroundProject = Project.create({
 					YoocProject.scripts.exam,
 					[CXProject.scripts.studyDispatcher, CXProject.scripts.study],
 					CXProject.scripts.work,
+					CXProject.scripts.mobilelearn,
 					CXProject.scripts.autoRead,
 					ZHSProject.scripts['gxk-study'],
 					ZHSProject.scripts['xnk-study'],
 					ZHSProject.scripts.hike,
+					ZHSProject.scripts.hike_v2,
 					ZHSProject.scripts['smart-study'],
 					ZHSProject.scripts['wisdom-study'],
 					ZHSProject.scripts['xnk-study'],
@@ -905,7 +907,8 @@ export const BackgroundProject = Project.create({
 					IcveMoocProject.scripts.study,
 					IcveMoocProject.scripts.work,
 					YKTProject.scripts.ai,
-					YKTProject.scripts.v2_study
+					YKTProject.scripts.v2_study,
+					YKTProject.scripts.exam
 				]
 					.map((m) => {
 						const url = window.location.href;

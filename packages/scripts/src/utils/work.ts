@@ -575,6 +575,41 @@ export function createUnVisibleTextOfImage(img: HTMLImageElement) {
 	img.after(src);
 }
 
+/**
+ * 将单个 {@link WorkResult} 转换成 {@link SimplifyWorkResult}
+ *
+ * @param titleTransform 标题处理方法：在答题时使用相同的处理方法，可以使答题结果显示的题目与搜题的题目保持一致
+ * @param index 题目序号（作为 titleTransform 的第二个参数），默认 0
+ */
+export function simplifyWorkResultItem(
+	wr: WorkResult<any>,
+	titleTransform?: (title: (HTMLElement | undefined)[], index: number) => string,
+	index = 0
+): SimplifyWorkResult {
+	const question =
+		titleTransform?.(wr.ctx?.elements.title || [], index) ||
+		wr.ctx?.elements.title
+			?.map((e) => e?.innerText.trim())
+			.filter(Boolean)
+			.join('<br>') ||
+		'';
+	return {
+		requested: wr.requested,
+		resolved: wr.resolved,
+		error: wr.error,
+		type: wr.ctx?.type,
+		question,
+		finish: wr.result?.finish,
+		searchInfos:
+			wr.ctx?.searchInfos.map((sr) => ({
+				error: sr.error,
+				name: sr.name,
+				homepage: sr.homepage,
+				results: sr.results.map((ans) => [ans.question, ans.answer, ans.extra_data || {}])
+			})) || []
+	};
+}
+
 /** 将 {@link WorkResult} 转换成 {@link SimplifyWorkResult} */
 export function simplifyWorkResult(
 	results: WorkResult<any>[],
@@ -584,35 +619,34 @@ export function simplifyWorkResult(
 	 */
 	titleTransform?: (title: (HTMLElement | undefined)[], index: number) => string
 ): SimplifyWorkResult[] {
-	const res: SimplifyWorkResult[] = [];
-	let i = 0;
-	for (const wr of results) {
-		const ques =
-			titleTransform?.(wr.ctx?.elements.title || [], i) ||
-			wr.ctx?.elements.title
-				?.map((e) => e?.innerText.trim())
-				.filter(Boolean)
-				.join('<br>') ||
-			'';
-		res.push({
-			requested: wr.requested,
-			resolved: wr.resolved,
-			error: wr.error,
-			type: wr.ctx?.type,
-			question: ques,
-			finish: wr.result?.finish,
-			searchInfos:
-				wr.ctx?.searchInfos.map((sr) => ({
-					error: sr.error,
-					name: sr.name,
-					homepage: sr.homepage,
-					results: sr.results.map((ans) => [ans.question, ans.answer, ans.extra_data || {}])
-				})) || []
-		});
-		i++;
-	}
+	return results.map((wr, index) => simplifyWorkResultItem(wr, titleTransform, index));
+}
 
-	return res;
+/**
+ * 动态答题器结果 upsert：检测到题目即在结果面板占位（等待搜索中），
+ * 随后每次状态推进（等待答题中→已答题/失败）原地更新。
+ * 供动态流程（一题一题加载）的 onQuestionDetected 与 onResultsUpdate 共同调用，
+ * 解决全部流程结束后才显示结果、用户对过程无感知的问题。
+ */
+export function updateDynamicResult(
+	current: WorkResult<any>,
+	titleTransform?: (title: (HTMLElement | undefined)[], index: number) => string
+) {
+	return CommonProject.scripts.workResults.methods.append(simplifyWorkResultItem(current, titleTransform));
+}
+
+/**
+ * 动态答题器提示（一题一题动态作答的作业/考试）：
+ * 常驻提示用户在答题过程中不要手动切换题目，防止答题与搜索结果错乱；
+ * worker 完成（done）或被关闭（close）时自动移除。
+ */
+export function dynamicWorkTips(worker: CommonEventEmitter<WorkerEvents>) {
+	const msg = $message.warn({
+		content: '正在逐题自动答题，过程中请勿手动切换题目，防止答题与搜索结果错乱。',
+		duration: 0
+	});
+	worker.once('done', () => msg?.remove());
+	worker.once('close', () => msg?.remove());
 }
 
 /**

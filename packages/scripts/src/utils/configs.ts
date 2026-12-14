@@ -15,6 +15,19 @@ export const playbackRate: Config = {
 	defaultValue: '1'
 };
 
+/** AI 教学中心视频倍速 */
+export const hikePlaybackRate: Config = {
+	label: 'AI教学中心视频倍速',
+	tag: 'select',
+	defaultValue: '1.0',
+	options: [
+		['1.0', '1.0 x'],
+		['1.25', '1.25 x'],
+		['1.5', '1.5 x'],
+		['2.0', '2.0 x']
+	]
+};
+
 /** 音量调节配置  */
 export const volume: Config<any, number> = {
 	label: '音量调节',

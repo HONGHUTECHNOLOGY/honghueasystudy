@@ -1,7 +1,7 @@
 import { $ui, Project, Script, $el, h, $$el, $message, $, $modal, MessageElement, $store, $gm } from 'easy-us';
 import { RemotePage, SimplifyWorkResult, HonghuWorker, defaultAnswerWrapperHandler, request } from '@honghu/core';
 import { CommonProject } from './common';
-import { workNotes, definition, volume, restudy } from '../utils/configs';
+import { workNotes, definition, volume, restudy, hikePlaybackRate } from '../utils/configs';
 import {
 	buildAnswererEnv,
 	commonWork,
@@ -20,7 +20,7 @@ import {
 	OrigEvent,
 	OrigMouseEvent
 } from '../utils/safe-click';
-import { waitForMedia, waitForElement } from '../utils/study';
+import { waitForMedia, waitForElement, waitFor } from '../utils/study';
 import { $playwright } from '../utils/app';
 import { $render } from '../utils/render';
 import { answerVideoQuiz, judgeAnswerOf, VideoQuizStrategy } from '../utils/video-quiz';
@@ -1837,6 +1837,14 @@ class HikeV2 extends StudyVideoH5 implements ZHSProcessor {
 			dialog.style.display = 'none';
 		});
 	}
+
+	getCurrentHandel() {
+		return (
+			document.querySelector<HTMLElement>('.el-tree-node.is-current .el-tree-node__content') ||
+			document.querySelector<HTMLElement>('.el-tree-node.is-current') ||
+			undefined
+		);
+	}
 }
 
 /** 工程导出 */
@@ -1845,7 +1853,8 @@ export const ZHSProject = Project.create({
 	domains: [
 		'zhihuishu.com',
 		// 2025下半学期新系统: AI智慧课程
-		'hike-teaching-center.polymas.com'
+		'hike-teaching-center.polymas.com',
+		'polymas.com'
 	],
 	scripts: {
 		guide: new Script({
@@ -4167,6 +4176,7 @@ export const ZHSProject = Project.create({
 				notes: {
 					defaultValue: $ui.notes(['请手动进入视频、作业、考试页面，脚本会自动运行。']).outerHTML
 				},
+				hikePlaybackRate,
 				restudy: restudy,
 				reloadWhenError: {
 					label: '视频黑屏时自动刷新',
@@ -4260,8 +4270,52 @@ export const ZHSProject = Project.create({
 				const doJob = async () => {
 					await waitForCaptcha();
 
-					if (!document.querySelector('.video-js')) {
+					const [isTopVideoJob, isIframeJob] = [document.querySelector('.video-js'), document.querySelector('#previewIframe')];
+
+					if (!isTopVideoJob && !isIframeJob) {
 						$message.warn('当前章节不支持学习，即将跳转下一节');
+						await $.sleep(3000);
+						await next();
+						return;
+					}
+
+					if (isIframeJob) {
+						const type = await waitFor(() => $store.get('hikev2_polymas_type'), {
+							timeout_seconds: 10,
+							check_period_ms: 500
+						});
+
+						if (type === 'media') {
+							try {
+								const duration = await waitFor(() => $store.get('hikev2_polymas_video_duration'), {
+									timeout_seconds: 10,
+									check_period_ms: 500
+								});
+								if (!duration) {
+									$message.warn('等待视频时长信息超时，直接跳转下一节');
+								} else {
+									// 等待视频完成
+									await $.sleep((parseFloat(duration || '3') + 3) * 1000);
+									const ended = await waitFor(() => $store.get('hikev2_polymas_video') === 'end', {
+										timeout_seconds: 10,
+										check_period_ms: 500
+									});
+									if (!ended) {
+										$message.warn('等待视频播放完成超时，直接跳转下一节');
+									}
+								}
+							} catch (e) {
+								$message.warn('视频播放状态等待超时，直接跳转下一节（' + String(e) + '）');
+							}
+							await $.sleep(3000);
+							$message.info('即将自动跳转下一节');
+							// 再次点击右侧当前小节，更新完整状态，防止下一章被锁无法切换
+							(processor as any).getCurrentHandel?.()?.click();
+						} else {
+							await $.sleep(3000);
+							$message.info('当前任务无视频任务、即将自动跳转下一节');
+						}
+
 						await $.sleep(3000);
 						await next();
 						return;
@@ -4332,6 +4386,67 @@ export const ZHSProject = Project.create({
 				};
 
 				doJob();
+			}
+		}),
+		hike_polymas_video: new Script({
+			name: 'AI教学中心视频脚本',
+			hideInPanel: true,
+			matches: [['AI教学中心视频', '/resource/online/preview']],
+			async oncomplete() {
+				const jobs = ['.pdf-preview', '.media-preview'];
+				await waitForElement(jobs.join(', '));
+				const [pdf, mediaPreview] = jobs.map((j) => document.querySelector<HTMLElement>(j));
+				$store.set('hikev2_polymas_type', pdf ? 'pdf' : mediaPreview ? 'media' : 'unknown');
+				$store.set('hikev2_polymas_video', '');
+				$store.set('hikev2_polymas_video_duration', '');
+
+				const changePlaybackRate = async (val: string) => {
+					const getRateMenu = () => document.querySelector<HTMLElement>('.media-preview__rate-menu');
+					if (getRateMenu() === null) {
+						document.querySelector<HTMLElement>('[title="切换倍速"]')?.click();
+					}
+					await $.sleep(1000);
+					if (getRateMenu() === null) {
+						$message.warn('当前视频不支持倍速！');
+						return;
+					}
+					const btn = Array.from(
+						document.querySelectorAll<HTMLElement>('.media-preview__rate-menu [class="pl-button"]')
+					).find((el) => el.textContent?.trim().includes(String(val)));
+					btn?.click();
+				};
+
+				ZHSProject.scripts.hike_v2.onConfigChange('hikePlaybackRate', async (curr) => {
+					await changePlaybackRate(curr);
+				});
+
+				if (!mediaPreview) {
+					$store.set('hikev2_polymas_video', 'end');
+					return;
+				}
+
+				waitForMedia()
+					.then(async (media) => {
+						media.volume = ZHSProject.scripts.hike_v2.cfg.volume;
+						state.study.currentMedia = media;
+						await changePlaybackRate(ZHSProject.scripts.hike_v2.cfg.hikePlaybackRate);
+						$store.set('hikev2_polymas_video_duration', media.duration.toString());
+						media.addEventListener('ended', () => {
+							$store.set('hikev2_polymas_video', 'end');
+							$store.set('hikev2_polymas_video_duration', '');
+						});
+						media.onpause = async () => {
+							if (!media.ended && state.study.stop === false) {
+								await $.sleep(1000);
+								media?.play();
+							}
+						};
+						playMedia(() => media.play());
+					})
+					.catch((e) => {
+						$message.error('视频加载失败：' + String(e));
+						$store.set('hikev2_polymas_video', 'end');
+					});
 			}
 		}),
 		'hike-work': new Script({

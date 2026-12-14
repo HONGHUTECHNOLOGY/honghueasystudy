@@ -104,10 +104,20 @@ export class HonghuWorker<E extends RawElements = RawElements> extends CommonEve
 				resolved: false,
 				ctx: ctx
 			});
+			/** 题目检测钩子：早于搜题，供结果面板提前展示「等待搜索中」占位 */
+			await this.opts.onQuestionDetected?.(results[results.length - 1], results);
 		}
 
 		if (options?.enable_debug) {
 			console.debug('上下文已初始化: ', results);
+		}
+
+		/**
+		 * 元素准备完毕、即将开始答题：先整体回调一次（此时全部为 未搜题/未答题 的初始状态），
+		 * 供结果面板一次性渲染全部题目序号，随后再由搜题/答题线程逐题推进状态。
+		 */
+		if (results.length > 0) {
+			await this.opts.onResultsInit?.(results[0], 0, results);
 		}
 
 		/** 请求答案的线程 */

@@ -1,7 +1,6 @@
 import { trustedDispatch, OrigEvent } from '../utils/safe-click';
 import {
 	$,
-	SimplifyWorkResult,
 	defaultAnswerWrapperHandler,
 	HonghuWorker,
 	createDefaultQuestionResolver,
@@ -12,8 +11,10 @@ import { $gm, cors, $message, $$el, $modal, $el, Project, Script, $ui, h } from 
 import {
 	buildAnswererEnv,
 	commonWork,
+	dynamicWorkTips,
 	extractTextWithImages,
-	simplifyWorkResult
+	simplifyWorkResultItem,
+	updateDynamicResult
 } from '../utils/work';
 import { playbackRate, restudy, volume } from '../utils/configs';
 import { CommonWorkOptions, playMedia } from '../utils';
@@ -65,7 +66,8 @@ export const IcveMoocProject = Project.create({
 		'course.icve.com.cn',
 		// 智慧职教套壳
 		'courshare.cn',
-		'webtrn.cn'
+		'webtrn.cn',
+		'windf.cn'
 	],
 	scripts: {
 		guide: new Script({
@@ -74,7 +76,8 @@ export const IcveMoocProject = Project.create({
 				['个人首页', 'icve.com.cn/studycenter'],
 				['学习页面', 'icve.com.cn/study/directory'],
 				['MOOC学院-个人首页', 'user.icve.com.cn'],
-				['MOOC学院-首页', 'mooc.icve.com.cn']
+				['MOOC学院-首页', 'mooc.icve.com.cn'],
+				['AI课程首页', 'ai.icve.com.cn/app/my-excellent-home']
 			],
 			namespace: 'icve.guide',
 			configs: {
@@ -472,7 +475,9 @@ export const IcveMoocProject = Project.create({
 			namespace: 'icve.ai.study',
 			matches: [
 				['课程页面', 'ai.icve.com.cn/app/coursedetails-excellent'],
-				['学习页面', 'ai.icve.com.cn/excellent-study']
+				['课程页面', 'ai.icve.com.cn/app/my-excellent-home'],
+				['学习页面', 'ai.icve.com.cn/excellent-study'],
+				['学习页面2', 'ai.icve.com.cn/moocCourse/excellent-study']
 			],
 			configs: {
 				notes: {
@@ -514,6 +519,10 @@ export const IcveMoocProject = Project.create({
 				}
 			},
 			async oncomplete(type) {
+				if (document.location.href.includes('ai.icve.com.cn/app/my-excellent-home')) {
+					return $message.info('点击任意课程开始自动学习');
+				}
+
 				// 置顶页面
 				CommonProject.scripts.render.methods.pin(this);
 
@@ -769,7 +778,8 @@ async function watchMedia() {
 
 function work({ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
 	$message.info('开始作业');
-	CommonProject.scripts.workResults.methods.init();
+	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
+	CommonProject.scripts.workResults.methods.init({ dynamic: true });
 
 	console.log({ answererWrappers, period, thread });
 
@@ -792,11 +802,6 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 		return { text, images };
 	};
 	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
-
-	const workResults: SimplifyWorkResult[] = [];
-	let totalQuestionCount = 0;
-	let requestedCount = 0;
-	let resolvedCount = 0;
 
 	function getType(options: HTMLElement[]) {
 		const radio_len = options
@@ -917,24 +922,17 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 		 * 因为校内课的考试和作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
 		 * 所以只能根据自定义的状态进行搜索结果的显示。
 		 */
+		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
+		onQuestionDetected(currentResult) {
+			updateDynamicResult(currentResult, titleTransform);
+		},
 		onResultsUpdate(currentResult) {
-			if (currentResult.resolved) {
-				workResults.push(...simplifyWorkResult([currentResult], titleTransform));
-				CommonProject.scripts.workResults.methods.setResults(workResults);
-				totalQuestionCount++;
-				requestedCount++;
-				resolvedCount++;
-
-				if (currentResult.result?.finish) {
-					CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
-						simplifyWorkResult([currentResult], titleTransform)
-					);
-				}
-				CommonProject.scripts.workResults.methods.updateWorkState({
-					totalQuestionCount,
-					requestedCount,
-					resolvedCount
-				});
+			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
+			updateDynamicResult(currentResult, titleTransform);
+			if (currentResult.result?.finish) {
+				CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
+					[simplifyWorkResultItem(currentResult, titleTransform)]
+				);
 			}
 		}
 	});
@@ -961,12 +959,14 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 		CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType = 'icve';
 	})();
 
+	dynamicWorkTips(worker);
 	return worker;
 }
 
 function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
 	$message.info('开始作业');
-	CommonProject.scripts.workResults.methods.init();
+	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
+	CommonProject.scripts.workResults.methods.init({ dynamic: true });
 
 	console.log({ answererWrappers, period, thread });
 
@@ -986,11 +986,6 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 		return { text, images };
 	};
 	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
-
-	const workResults: SimplifyWorkResult[] = [];
-	let totalQuestionCount = 0;
-	let requestedCount = 0;
-	let resolvedCount = 0;
 
 	function getType(options: HTMLElement[]) {
 		const radio_len = options
@@ -1080,24 +1075,17 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 		 * 因为校内课的考试和作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
 		 * 所以只能根据自定义的状态进行搜索结果的显示。
 		 */
+		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
+		onQuestionDetected(currentResult) {
+			updateDynamicResult(currentResult, titleTransform);
+		},
 		onResultsUpdate(currentResult) {
-			if (currentResult.resolved) {
-				workResults.push(...simplifyWorkResult([currentResult], titleTransform));
-				CommonProject.scripts.workResults.methods.setResults(workResults);
-				totalQuestionCount++;
-				requestedCount++;
-				resolvedCount++;
-
-				if (currentResult.result?.finish) {
-					CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
-						simplifyWorkResult([currentResult], titleTransform)
-					);
-				}
-				CommonProject.scripts.workResults.methods.updateWorkState({
-					totalQuestionCount,
-					requestedCount,
-					resolvedCount
-				});
+			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
+			updateDynamicResult(currentResult, titleTransform);
+			if (currentResult.result?.finish) {
+				CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
+					[simplifyWorkResultItem(currentResult, titleTransform)]
+				);
 			}
 		}
 	});
@@ -1124,6 +1112,7 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 		CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType = 'icve';
 	})();
 
+	dynamicWorkTips(worker);
 	return worker;
 }
 

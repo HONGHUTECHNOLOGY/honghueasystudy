@@ -16,9 +16,6 @@ import {
 } from '@honghu/core';
 import { $modal, h, $store, MessageElement, Project, Script, $el, $gm, $$el, $ui, cors, $message } from 'easy-us';
 
-// 超星繁体字库随脚本打包，不再从 CDN 拉取
-import cxFontTableRaw from '../resources/font/table.json?raw';
-
 import { aiQuestionCardEnabled, aiWebSearchPayload, buildQuestionCardImage, CommonProject } from './common';
 import { workNotes, volume, playbackRate, dropdownStyle } from '../utils/configs';
 import {
@@ -26,13 +23,20 @@ import {
 	buildAnswererEnv,
 	commonWork,
 	collectQuestionImages,
+	dynamicWorkTips,
 	extractTextWithImages,
 	removeRedundantWords,
-	simplifyWorkResult
+	simplifyWorkResult,
+	simplifyWorkResultItem,
+	updateDynamicResult
 } from '../utils/work';
-import md5 from 'md5';
-// @ts-ignore
-import Typr from 'typr.js';
+import {
+	collectChars,
+	crackFont,
+	decryptElements,
+	extractFontFromStyle,
+	loadRefTable
+} from '../utils/font-decrypt';
 import { $console, BackgroundProject } from './background';
 import { CommonWorkOptions, playMedia } from '../utils';
 import { answerVideoQuiz, VideoQuizStrategy } from '../utils/video-quiz';
@@ -140,8 +144,10 @@ export const CXProject = Project.create({
 		'zhihui-yun.com',
 		'cqie.cn',
 		'ccqmxx.com',
+		'ccqmxx.cn',
 		'jxgmxy.com',
 		'jnzyjsxy.cn',
+		'smjyxy.cn',
 		// 超星学习通PPT，2025下半年更新的PTT图书新域名
 		'sslibrary.com',
 		// 26年新增官方域名
@@ -462,7 +468,8 @@ export const CXProject = Project.create({
 			name: '作业考试脚本',
 			matches: [
 				['作业页面', '/mooc2/work/dowork'],
-				['考试整卷预览页面', '/mooc2/exam/preview']
+				['考试整卷预览页面', '/mooc2/exam/preview'],
+				['作业完成界面', '/work/view']
 			],
 			namespace: 'cx.new.work',
 			configs: {
@@ -494,6 +501,12 @@ export const CXProject = Project.create({
 				}
 			},
 			async oncomplete() {
+				if (location.href.includes('/work/view')) {
+					return $message.info('当前作业已提交、自动答题关闭');
+				}
+				// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
+				await ensureCxFontDecrypted();
+
 				/**
 				 * 一次性迁移：把「答完自动提交」从默认开启改成默认关闭
 				 *
@@ -520,6 +533,32 @@ export const CXProject = Project.create({
 					workerProvider: (opts) => workOrExam(isExam ? 'exam' : 'work', { ...opts, preview_mode: true }),
 					enable_control_panel: true
 				});
+			}
+		}),
+		/**
+		 * 26年新版随堂练习界面，单独界面-从侧边栏任务中进入
+		 */
+		mobilelearn: new Script({
+			name: '任务列表',
+			matches: [
+				['任务列表首页', '/page/active/stuActiveList'],
+				// 随堂练习域名一般为 mobilelearn.chaoxing.com
+				['随堂练习页面', '/page/quiz/stu/answerQuestion2'],
+				['随堂练习页面', '/page/quiz/stu/answerQuestion']
+			],
+			namespace: 'cx.new.mobilelearn',
+			configs: { notes: workNotes },
+			async oncomplete() {
+				if (location.href.includes('/page/quiz/stu/answerQuestion2')) {
+					await waitForElement('.left-question-list');
+					await $.sleep(1000);
+					// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
+					await ensureCxFontDecrypted();
+					commonWork(this, {
+						workerProvider: (opts) => mobilelearn(opts),
+						enable_control_panel: true
+					});
+				}
 			}
 		}),
 		autoRead: new Script({
@@ -665,7 +704,7 @@ export const CXProject = Project.create({
 				['新版考试页面2', 'mooc-ans/exam/test/reVersionTestStartNew']
 			],
 			hideInPanel: true,
-			oncomplete() {
+			async oncomplete() {
 				if ($gm.unsafeWindow.document.querySelector('.mark_info')?.textContent?.includes('不允许整卷预览')) {
 					$message.warn({
 						content: $ui.notes([
@@ -677,6 +716,7 @@ export const CXProject = Project.create({
 						duration: 0
 					});
 					const isExam = /\/exam\/test/.test(location.href);
+					await ensureCxFontDecrypted();
 					const workOptions = CommonProject.scripts.settings.methods.getWorkOptions();
 					commonWork(CXProject.scripts.work, {
 						// 因为超星是每个题目一个页面，这里加快开始速度，避免等待，默认5秒，这里加快为默认3秒间隔
@@ -1007,8 +1047,12 @@ export const CXProject = Project.create({
 				['考试整卷预览', '/mooc2/exam/preview'],
 				['作业', '/mooc2/work/dowork']
 			],
+			onstart() {
+				// 页面加载即预下载特征表到缓存（不等 DOM 渲染），破解时无需等待网络
+				loadRefTable(CX_SECRET_REF_TABLE_URL).catch(() => undefined);
+			},
 			async oncomplete() {
-				await mappingRecognize();
+				await ensureCxFontDecrypted();
 			}
 		}),
 		// 积分课提示
@@ -2337,6 +2381,26 @@ async function confirmSubmitPopup(timeout = 5000): Promise<boolean> {
 	return false;
 }
 
+/** 学习通填空框按文本判分，将独立的数值分数写为 a/b。 */
+function formatCompletionAnswer(answer: string): string {
+	const text = answer.trim();
+	const delimiters = [
+		['$$', '$$'],
+		['$', '$'],
+		['\\(', '\\)'],
+		['\\[', '\\]']
+	];
+	const wrapper = delimiters.find(([open, close]) => text.startsWith(open) && text.endsWith(close));
+	const formula = wrapper ? text.slice(wrapper[0].length, -wrapper[1].length).trim() : text;
+	const fraction = /^([+-]?)\s*\\[dt]?frac\s*\{\s*([+-]?\d+(?:\.\d+)?)\s*\}\s*\{\s*([+-]?\d+(?:\.\d+)?)\s*\}$/.exec(
+		formula
+	);
+	if (!fraction) return answer;
+	const [, sign, numerator, denominator] = fraction;
+	if (sign && /^[+-]/.test(numerator)) return answer;
+	return sign + numerator + '/' + denominator;
+}
+
 function workOrExam(
 	type: 'work' | 'exam' = 'work',
 	{
@@ -2616,13 +2680,14 @@ function workOrExam(
 							/** 用幂等点选：已选就不点，没点上会重试（防事件未绑定的空点） */
 							await ensureOptionPicked(option);
 						} else if (type === 'completion' && answer.trim()) {
+							const formatted = formatCompletionAnswer(answer);
 							const text = option?.querySelector('textarea');
 							const textareaFrame = option?.querySelector('iframe');
 							if (text) {
-								text.value = answer;
+								text.value = formatted;
 							}
 							if (textareaFrame?.contentDocument) {
-								textareaFrame.contentDocument.body.innerHTML = answer;
+								textareaFrame.contentDocument.body.innerHTML = formatted;
 							}
 							if (option?.parentElement?.parentElement) {
 								/** 如果存在保存按钮则点击 */
@@ -2672,28 +2737,42 @@ function workOrExam(
 			return { finish: false };
 		},
 
-		/** 完成答题后 */
-		async onResultsUpdate(current, _, res) {
-			// 非预览模式，直接追加，想要清楚只能手动清空
-			if (!preview_mode) {
-				if (current.result?.finish) {
-					await CommonProject.scripts.workResults.methods.appendResults(
-						simplifyWorkResult(res, workOrExamQuestionTitleTransform)
-					);
-					CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
-						simplifyWorkResult([current], workOrExamQuestionTitleTransform)
-					);
-				}
+		/** 检测到题目（非预览模式：在结果面板提前占位「等待搜索中」，预览模式整卷逐项更新无需占位） */
+		onQuestionDetected(current) {
+			if (preview_mode) {
 				return;
 			}
+			updateDynamicResult(current, workOrExamQuestionTitleTransform);
+		},
 
-			CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(res, workOrExamQuestionTitleTransform));
-			CommonProject.scripts.workResults.methods.updateWorkStateByResults(res);
+		/** 元素准备完毕后回调（仅一次）：整卷模式填充全部题目，面板立即显示全部题目 */
+		async onResultsInit(_curr, _index, res) {
+			if (!preview_mode) {
+				return;
+			}
+			await CommonProject.scripts.workResults.methods.fillAll(
+				res.map((r, i) => simplifyWorkResultItem(r, workOrExamQuestionTitleTransform, i))
+			);
+		},
+
+		/** 完成答题后 */
+		async onResultsUpdate(current, index, res) {
 			if (current.result?.finish) {
 				CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
 					simplifyWorkResult([current], workOrExamQuestionTitleTransform)
 				);
 			}
+
+			// 非预览模式：逐题更新（等待搜索中→等待答题中→已答题/失败），想要清空只能手动清空
+			if (!preview_mode) {
+				await updateDynamicResult(current, workOrExamQuestionTitleTransform);
+				return;
+			}
+
+			await CommonProject.scripts.workResults.methods.update(
+				index,
+				simplifyWorkResultItem(current, workOrExamQuestionTitleTransform, index)
+			);
 		}
 	});
 
@@ -3163,6 +3242,7 @@ function workOrExam(
 				$message.error('答题程序发生错误 : ' + err.message);
 			});
 	} else {
+		dynamicWorkTips(worker);
 		/**
 		 * 逐题模式（考试不允许整卷预览时的降级路径）
 		 *
@@ -3186,6 +3266,8 @@ function workOrExam(
 
 		(async () => {
 			while (next && worker.isClose === false) {
+				// 逐题切换后新渲染的加密文字需增量解密（映射表已缓存，毫秒级）
+				await ensureCxFontDecrypted();
 				await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
 				$message.info({ content: '已完成，即将下一题', duration: 0 });
 				await $.sleep(3000);
@@ -3205,87 +3287,228 @@ function workOrExam(
 }
 
 /**
- * 繁体字识别-字典匹配
- * @see 参考 https://bbs.tampermonkey.net.cn/thread-2303-1-1.html
+ * 26年新版随堂练习界面，单独界面-从侧边栏任务中进入
  */
-async function mappingRecognize(doc: Document = document) {
-	let typrMapping = Object.create({});
-	try {
-		// @ts-ignore
-		top.typrMapping = top.typrMapping || (await loadTyprMapping());
-		// @ts-ignore
-		typrMapping = top.typrMapping;
-	} catch {
-		// 超星考试可能嵌套其他平台中，所以会存在跨域，这里需要处理一下跨域情况，如果是跨域直接在当前页面加载字库
-		typrMapping = await loadTyprMapping();
-	}
+function mobilelearn(opts: CommonWorkOptions) {
+	$message.info(`开始作业随堂练习`);
 
-	/** 判断是否有繁体字 */
-	const fontFaceEl = Array.from(doc.head.querySelectorAll('style')).find((style) =>
-		style.textContent?.includes('font-cxsecret')
-	);
+	CommonProject.scripts.workResults.methods.init();
 
-	const base64ToUint8Array = (base64: string) => {
-		const data = window.atob(base64);
-		const buffer = new Uint8Array(data.length);
-		for (let i = 0; i < data.length; ++i) {
-			buffer[i] = data.charCodeAt(i);
-		}
-		return buffer;
+	const redundanceWords = opts.redundanceWordsText.split('\n').filter(Boolean);
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
+		const images: string[] = [];
+		const text = removeRedundantWords(
+			titles
+				.filter((t) => !!t && (!!t.textContent?.trim() || !!t.querySelector('img')))
+				.map((t) => {
+					if (!t) return '';
+					const extracted = extractTextWithImages(t);
+					images.push(...extracted.images);
+					return extracted.text.trim();
+				})
+				.join(',')
+				.replace(/\s+/g, ' '),
+			redundanceWords
+		);
+		return { text, images };
 	};
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 
-	const fontMap = typrMapping;
-	if (fontFaceEl && Object.keys(fontMap).length > 0) {
-		// 解析font-cxsecret字体
-		const font = fontFaceEl.textContent?.match(/base64,([\w\W]+?)'/)?.[1];
-
-		if (font) {
-			$console.log('正在识别繁体字');
-
-			const code = Typr.parse(base64ToUint8Array(font));
-
-			// 匹配解密字体
-			const match: any = {};
-			for (let i = 19968; i < 40870; i++) {
-				// 中文[19968, 40869]
-				const Glyph = Typr.U.codeToGlyph(code, i);
-				if (!Glyph) continue;
-				const path = Typr.U.glyphToPath(code, Glyph);
-				const hex = md5(JSON.stringify(path)).slice(24); // 8位即可区分
-				match[i.toString()] = fontMap[hex];
+	const worker = new HonghuWorker({
+		root: '.question-item',
+		elements: {
+			title: '.question-name .html-content-box',
+			options: '.option-result'
+		},
+		thread: opts.thread ?? 1,
+		answerSeparators: opts.answerSeparators.split(',').map((s) => s.trim()),
+		answerer: (elements, ctx) => {
+			const titleExtracted = titleTransformWithImages(elements.title);
+			const title = titleExtracted.text;
+			if (!title) {
+				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
-			const fonts = CXAnalyses.getSecretFont(doc);
-			// 替换加密字体
-			fonts.forEach((el, index) => {
-				let html = el.innerHTML;
-				for (const key in match) {
-					const word = String.fromCharCode(parseInt(key));
-					const value = String.fromCharCode(match[key]);
-
-					// 如果相同，则不需要替换
-					if (word === value) {
-						continue;
+			return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
+				await $.sleep((opts.period ?? 3) * 1000);
+				const optionExtracts = (ctx.elements.options || []).map((o) => extractTextWithImages(o));
+				return defaultAnswerWrapperHandler(
+					opts.answererWrappers,
+					await buildAnswererEnv({
+						answererWrappers: opts.answererWrappers,
+						type: (ctx as any).type || 'unknown',
+						title,
+						titleImages: titleExtracted.images,
+						optionTexts: optionExtracts.map((r) => r.text),
+						optionImages: optionExtracts.flatMap((r) => r.images)
+					})
+				);
+			});
+		},
+		work: {
+			optionText: (option: HTMLElement) => extractTextWithImages(option).text,
+			type(ctx) {
+				const cl = ctx.root.classList;
+				return cl.contains('single-choice')
+					? 'single'
+					: cl.contains('multiple-choice')
+					? 'multiple'
+					: ctx.elements.options.length === 2
+					? 'judgement'
+					: 'completion';
+			},
+			async handler(type, answer, option) {
+				if (type === 'judgement' || type === 'single' || type === 'multiple') {
+					if (!option?.classList.contains('active')) {
+						option.click();
+						await $.sleep(500);
 					}
-
-					while (html.indexOf(word) !== -1) {
-						html = html.replace(word, value);
+				} else if (type === 'completion' && answer.trim()) {
+					const formatted = formatCompletionAnswer(answer);
+					const text = option?.querySelector('textarea');
+					const textareaFrame = option?.querySelector('iframe');
+					if (text) {
+						text.value = formatted;
+					}
+					if (textareaFrame?.contentDocument) {
+						textareaFrame.contentDocument.body.innerHTML = formatted;
+					}
+					if (option?.parentElement?.parentElement) {
+						$el('[onclick*=saveQuestion]', option.parentElement.parentElement)?.click();
+						await $.sleep(500);
 					}
 				}
-
-				el.innerHTML = html;
-				el.classList.remove('font-cxsecret'); // 移除字体加密
-			});
-
-			$console.log('识别繁体字完成。');
-		} else {
-			$console.log('未检测到繁体字。');
+			}
+		},
+		/** 元素准备完毕后回调（仅一次）：填充全部题目，面板立即显示全部题目 */
+		async onResultsInit(_curr, _index, res) {
+			await CommonProject.scripts.workResults.methods.fillAll(
+				res.map((r, i) => simplifyWorkResultItem(r, titleTransform, i))
+			);
+		},
+		/** 完成答题后 */
+		async onResultsUpdate(current, index) {
+			if (current.result?.finish) {
+				CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
+					simplifyWorkResult([current], titleTransform)
+				);
+			}
+			await CommonProject.scripts.workResults.methods.update(
+				index,
+				simplifyWorkResultItem(current, titleTransform, index)
+			);
 		}
-	}
+	});
+
+	worker
+		.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
+		.then(() => {
+			$message.info({ content: '随堂练习完成，请自行检查后保存或提交。', duration: 0 });
+			worker.emit('done');
+		})
+		.catch((err) => {
+			console.error(err);
+			$message.error('答题程序发生错误 : ' + err.message);
+		});
+
+	return worker;
 }
 
-async function loadTyprMapping() {
-	$console.log('正在加载繁体字库。');
-	return JSON.parse(cxFontTableRaw) as Record<string, number>;
+/**
+ * 加密文字识别（字形置换解密）
+ *
+ * 超星 font-cxsecret 加密原理：页面内嵌 base64 字体（SourceHanSansCN-Normal 子集），
+ * 字体中码点 X 的字形轮廓实际画的是另一个字，浏览器渲染正常但 HTML 文本是乱码。
+ *
+ * 本实现使用「位图特征匹配」解密（utils/font-decrypt 框架）：
+ * 渲染密文字 -> 与官方原版字体的预计算特征表做最近邻匹配 -> 还原真实字符。
+ * 相比旧的 typr.js 路径哈希方案，优势是抗「轮廓扰动」（新版 cx 字体的撇捺位移），
+ * 特征表由官方字体一次生成，无需随平台改字体而更新维护。
+ */
+const CX_SECRET_REF_TABLE_URL = 'https://cdn.ocsjs.com/resources/font/font_ref_cx.bin';
+
+/**
+ * 字体解密（首破 + 增量模式）
+ *
+ * 解密需拉取特征表并逐字破解、耗时数秒；若答题先开始，第一题会以密文搜题导致乱码。
+ * 因此所有答题路径统一在入口等待：创建 worker / 获取题目元素之前
+ * await ensureCxFontDecrypted，保证后续取题时 DOM 必是明文。
+ * 注意章节测试在 iframe 中，必须传入 iframe 的 document，否则外层文档无加密元素会立即放行。
+ *
+ * 完整破解只跑一次并缓存映射表；题目后渲染/页面重绘产生的加密元素，
+ * 复用映射表增量解密（纯文本替换，毫秒级）。
+ */
+let cxFontMap: Record<string, string> | undefined;
+let cxFontCrackJob: Promise<Record<string, string> | undefined> | undefined;
+/** 破解已失败过（不再重试，避免每次搜题重复耗时破解） */
+let cxFontCrackFailed = false;
+
+/** 完整破解（幂等，只跑一次）：提取加密字体并破解当前出现的密文字符 */
+function crackCxFontOnce(doc: Document): Promise<Record<string, string> | undefined> {
+	if (!cxFontCrackJob) {
+		cxFontCrackJob = (async () => {
+			const fontBuffer = extractFontFromStyle(doc, 'font-cxsecret');
+			if (!fontBuffer) {
+				$console.log('未检测到加密文字。');
+				return undefined;
+			}
+			const fonts = CXAnalyses.getSecretFont(doc);
+			if (fonts.length === 0) {
+				return undefined;
+			}
+
+			const t = Date.now();
+			try {
+				// 只破解页面实际出现的字符（通常几十个），避免全字表扫描
+				const { map, details } = await crackFont(fontBuffer, collectChars(fonts), {
+					refTableUrl: CX_SECRET_REF_TABLE_URL,
+					onProgress: (done, total) => console.log(`加密文字识别中 ${done}/${total}`)
+				});
+				const lowMargin = details.filter((d) => d.margin < 0.3);
+				if (lowMargin.length > 0) {
+					const msg = `有 ${lowMargin.length} 个字符识别置信度较低，可能存在误差`;
+					$console.warn(msg);
+					console.log(msg, lowMargin);
+				}
+				$console.info('文字解密完成，耗时 ' + ((Date.now() - t) / 1000).toFixed(1) + ' 秒');
+				return map;
+			} catch (err) {
+				cxFontCrackFailed = true;
+				$console.error('加密文字识别失败：', String(err));
+				$message.error('加密文字识别失败：' + String(err));
+				return undefined;
+			}
+		})();
+	}
+	return cxFontCrackJob;
+}
+
+/**
+ * 字体解密守卫（幂等增量）：
+ * - 页面无加密元素：立即放行（不缓存否定结论，覆盖题目后渲染场景）
+ * - 已有映射表：增量解密新渲染的加密元素（毫秒级）
+ * - 首次发现加密元素：等待完整破解（秒级）
+ */
+async function ensureCxFontDecrypted(doc: Document = document): Promise<void> {
+	if (cxFontCrackFailed) {
+		return;
+	}
+	const fonts = CXAnalyses.getSecretFont(doc);
+	if (fonts.length === 0) {
+		return;
+	}
+
+	if (!cxFontMap) {
+		cxFontMap = await crackCxFontOnce(doc);
+		if (!cxFontMap) {
+			// 字体/题目尚未渲染完成：清空任务允许下次搜题重试（破解失败已由 cxFontCrackFailed 拦截）
+			cxFontCrackJob = undefined;
+			return;
+		}
+	}
+
+	// 增量应用映射表并移除加密标记（移除后 getSecretFont 不再选中，天然幂等）
+	decryptElements(fonts, cxFontMap);
+	fonts.forEach((el) => el.classList.remove('font-cxsecret'));
 }
 
 /**
@@ -5058,6 +5281,11 @@ const JobRunner = {
 			traceRedo('测验页面未就绪：等待超时');
 		}
 
+		// 章节测试在 iframe 中，必须传入 iframe 的 document 才能解密其中的加密文字
+		if (frameWindow?.document) {
+			await ensureCxFontDecrypted(frameWindow.document);
+		}
+
 		const { TiMu } = domSearchAll({ TiMu: '.TiMu' }, frameWindow!.document);
 
 		/**
@@ -5369,13 +5597,14 @@ const JobRunner = {
 								await ensureOptionPicked(option);
 							}
 						} else if (type === 'completion' && answer.trim()) {
+							const formatted = formatCompletionAnswer(answer);
 							const text = option?.parentElement?.querySelector('textarea');
 							const textareaFrame = option?.parentElement?.querySelector('iframe');
 							if (text) {
-								text.value = answer;
+								text.value = formatted;
 							}
 							if (textareaFrame?.contentDocument) {
-								textareaFrame.contentDocument.body.innerHTML = answer;
+								textareaFrame.contentDocument.body.innerHTML = formatted;
 							}
 							if (option?.parentElement?.parentElement) {
 								/** 如果存在保存按钮则点击 */

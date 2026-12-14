@@ -1453,6 +1453,13 @@ export const CommonProject = Project.create({
 				currentResultIndex: {
 					defaultValue: 0
 				},
+				/**
+				 * 是否为动态答题器（题目动态加载，结果逐题累积，例如超星非整卷预览、智慧树/智慧职教逐题作答），
+				 * 动态答题器不会自动清空搜索结果，因此需要显示手动清空按钮
+				 */
+				dynamicResults: {
+					defaultValue: false
+				},
 				questionPositionSyncHandlerType: {
 					defaultValue: undefined as keyof typeof state.workResult.questionPositionSyncHandler | undefined
 				}
@@ -1501,6 +1508,55 @@ export const CommonProject = Project.create({
 						return $store.setTab(TAB_WORK_RESULTS_KEY, data);
 					},
 					/**
+					 * 【全量模式】更新指定序号的结果（仅更新该序号，不触碰其他结果）。
+					 * 用于整卷答题：onResultsUpdate(current, index, res) 时逐项推进，
+					 * 数组长度不足时以空占位结果补齐中间空位（多线程答题结果可能乱序到达）。
+					 */
+					update: async (index: number, result: SimplifyWorkResult): Promise<void> => {
+						const data = (await $store.getTab(TAB_WORK_RESULTS_KEY)) || [];
+						const placeholder = {
+							question: '',
+							searchInfos: [],
+							requested: false,
+							resolved: false,
+							type: undefined
+						} as unknown as SimplifyWorkResult;
+						while (data.length < index) {
+							data.push(placeholder);
+						}
+						data[index] = result;
+						await $store.setTab(TAB_WORK_RESULTS_KEY, data);
+						CommonProject.scripts.workResults.methods.updateWorkStateByResults(data);
+					},
+					/**
+					 * 【全量模式】填充全部题目：
+					 * 整卷答题时于 onResultsInit 调用，使结果面板立即显示全部题目（等待处理中），
+					 * 随后由 update 逐项推进状态（等待搜索中→等待答题中→已答题/失败）。
+					 */
+					fillAll: async (results: SimplifyWorkResult[]): Promise<void> => {
+						await $store.setTab(TAB_WORK_RESULTS_KEY, results);
+						CommonProject.scripts.workResults.methods.updateWorkStateByResults(results);
+					},
+					/**
+					 * 动态答题器结果 upsert：检测到题目即在结果面板占位（等待搜索中），
+					 * 随后每次状态推进（等待答题中→已答题/失败）原地更新。
+					 * 按题干匹配已有结果，空题目文本不参与匹配（防止多个空标题占位互相覆盖）。
+					 */
+					append: async (result: SimplifyWorkResult): Promise<void> => {
+						CommonProject.scripts.workResults.cfg.dynamicResults = true;
+						const data = (await $store.getTab(TAB_WORK_RESULTS_KEY)) || [];
+						const index = result.question
+							? data.findIndex((r: SimplifyWorkResult) => r.question === result.question)
+							: -1;
+						if (index >= 0) {
+							data[index] = result;
+						} else {
+							data.push(result);
+						}
+						await $store.setTab(TAB_WORK_RESULTS_KEY, data);
+						CommonProject.scripts.workResults.methods.updateWorkStateByResults(data);
+					},
+					/**
 					 * 记下「这一轮提交给 AI 的整卷」
 					 *
 					 * 结果面板上会多一个「AI 卷面」入口，点开能看到模型实际收到的题干、
@@ -1519,9 +1575,13 @@ export const CommonProject = Project.create({
 					/**
 					 * 刷新搜索结果状态，清空搜索结果，置顶搜索结果面板
 					 */
-					init(opts?: { questionPositionSyncHandlerType?: keyof typeof state.workResult.questionPositionSyncHandler }) {
+					init(opts?: {
+						questionPositionSyncHandlerType?: keyof typeof state.workResult.questionPositionSyncHandler;
+						dynamic?: boolean;
+					}) {
 						CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType =
 							opts?.questionPositionSyncHandlerType;
+						CommonProject.scripts.workResults.cfg.dynamicResults = opts?.dynamic ?? false;
 						// 刷新搜索结果状态
 						CommonProject.scripts.workResults.methods.refreshState();
 						// 清空搜索结果
