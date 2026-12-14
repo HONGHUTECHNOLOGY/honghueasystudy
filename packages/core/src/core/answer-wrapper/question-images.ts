@@ -127,6 +127,39 @@ export function attachQuestionImages(
 }
 
 /**
+ * 把答案里的「［图片N］」/「[图片N]」还原成对应的图片 URL
+ *
+ * 模型看到选项是「［图片1］」时，可能把占位符原样当答案返回；
+ * 卷面选项文本里存的却是图片 URL（见 `extractTextWithImages`），
+ * 不还原就会匹配失败。还原后纯图片选项也能按文本命中。
+ *
+ * 只处理与 `attachQuestionImages` 实际附加成功的图片同编号的占位符，
+ * 返回还原次数（0 表示没有可还原内容）。
+ */
+export function restoreQuestionImagePlaceholders(
+	results: { answer?: string }[],
+	originalUrls: string[],
+	resolved: (string | null | undefined)[] | undefined
+): number {
+	const images = collectResolvedImages(originalUrls, resolved);
+	if (images.length === 0) return 0;
+	const urlByIndex = new Map<number, string>();
+	for (const img of images) urlByIndex.set(img.index, img.url);
+	let restored = 0;
+	for (const item of results || []) {
+		if (!item || typeof item.answer !== 'string') continue;
+		const next = item.answer.replace(/[［\[]\s*图片\s*(\d+)\s*[］\]]/g, (match, num) => {
+			const url = urlByIndex.get(Number(num));
+			if (!url) return match;
+			restored++;
+			return url;
+		});
+		if (next !== item.answer) item.answer = next;
+	}
+	return restored;
+}
+
+/**
  * 去掉消息里的图片段（模型不支持多模态时的降级重发）
  *
  * 只删 `image_url` / `image` 段，文字（含「［图片N］」占位符）保留 ——

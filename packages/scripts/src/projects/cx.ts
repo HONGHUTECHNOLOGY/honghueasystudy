@@ -23,9 +23,10 @@ import { aiQuestionCardEnabled, aiWebSearchPayload, buildQuestionCardImage, Comm
 import { workNotes, volume, playbackRate, dropdownStyle } from '../utils/configs';
 import {
 	answerWrapperEmptyWarning,
+	buildAnswererEnv,
 	commonWork,
 	collectQuestionImages,
-	optimizationElementWithImage,
+	extractTextWithImages,
 	removeRedundantWords,
 	simplifyWorkResult
 } from '../utils/work';
@@ -1108,11 +1109,6 @@ interface PaperQuestion {
 	wrong?: boolean;
 }
 
-/** 「AI答题」是否在启用列表里 —— 只有它会读 `questionCard`，没启用就别白画卡片 */
-function aiAnswererEnabled(wrappers: any[]): boolean {
-	return (wrappers || []).some((wrapper) => wrapper && wrapper.name === 'AI答题');
-}
-
 /** 题型的中文名：提示词和题目卡片共用一份，免得两处写歪 */
 const PAPER_TYPE_LABELS: Record<string, string> = {
 	single: '单选题',
@@ -1125,6 +1121,35 @@ const PAPER_TYPE_LABELS: Record<string, string> = {
 	line: '连线题',
 	unknown: '未标注题型'
 };
+
+/**
+ * 构造超星单题的题库/AI 请求环境
+ *
+ * 题干与选项统一走结构化提取（文本里保留图片 URL，不再克隆 DOM 插隐藏 span），
+ * 图片随请求以多模态段附带；一题多图时由 {@link buildAnswererEnv} 合成题目卡片。
+ */
+async function buildCxAnswerEnv(params: {
+	answererWrappers: any[];
+	type: string;
+	title: string;
+	titleImages: string[];
+	optionElements: HTMLElement[];
+}) {
+	const optionExtracts =
+		params.type === 'completion'
+			? []
+			: (params.optionElements || []).filter(Boolean).map((o) => extractTextWithImages(o));
+	return buildAnswererEnv({
+		answererWrappers: params.answererWrappers,
+		type: params.type,
+		title: params.title,
+		optionTexts: optionExtracts.map((r) => r.text),
+		titleImages: params.titleImages,
+		optionImages: optionExtracts.flatMap((r) => r.images),
+		imagesLimit: answerImagesLimit(),
+		typeLabel: PAPER_TYPE_LABELS[params.type]
+	});
+}
 
 /**
  * 最近一次整卷重做失败的具体原因
@@ -1957,6 +1982,8 @@ function pickRedoOptions(options: HTMLElement[], answer: string): HTMLElement[] 
 	 * 文字（对/错）在父级 `li` 上。只看 `option.innerText` 会全部匹配失败 → 一个字不点。
 	 */
 	const textOf = (option: HTMLElement) => {
+		const extracted = extractTextWithImages(option).text.trim();
+		if (extracted) return extracted;
 		const own = String(option.innerText || option.textContent || '').trim();
 		if (own) return own;
 		/** 旧版文字挂在 li 上；新版考试页挂在 div.answerBg 上 */
@@ -2140,7 +2167,7 @@ function buildPaperSnapshotFromResults(
 			const ctx = item && item.ctx;
 			const title = ctx ? titleTransform(ctx.elements.title || []) : '';
 			const options = (ctx?.elements?.options || []).map((option: HTMLElement) =>
-				optimizationElementWithImage(option, true).innerText.trim()
+				extractTextWithImages(option).text.trim()
 			);
 			/**
 			 * 把题干和选项里的图片地址一并带上
@@ -2380,9 +2407,10 @@ function workOrExam(
 	}
 
 	// 处理作业和考试题目的方法
-	const workOrExamQuestionTitleTransform = (titles: (HTMLElement | undefined)[]) => {
+	const workOrExamQuestionTitleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
 		// 是否为多个小题的题目
 		const is_multiple_question = titles.length > 1;
+		const images: string[] = [];
 		const optimizationTitle = titles
 			.map((el, i) => {
 				if (el) {
@@ -2395,14 +2423,16 @@ function workOrExam(
 						// 删除题型
 						childNodes[0]?.remove();
 					}
-					// 显示图片链接在题目中
-					return optimizationElementWithImage(titleCloneEl, true).innerText;
+					// 结构化提取文本与图片地址，不改造原 DOM
+					const extracted = extractTextWithImages(titleCloneEl);
+					images.push(...extracted.images);
+					return extracted.text;
 				}
 				return '';
 			})
 			.join('\n');
 
-		return removeRedundantWords(
+		const text = removeRedundantWords(
 			StringUtils.of(optimizationTitle)
 				.nowrap(is_multiple_question ? '\n' : ' ')
 				.nospace()
@@ -2410,7 +2440,10 @@ function workOrExam(
 				.trim(),
 			redundanceWordsText.split('\n')
 		);
+		return { text, images };
 	};
+	const workOrExamQuestionTitleTransform = (titles: (HTMLElement | undefined)[]) =>
+		workOrExamQuestionTitleTransformWithImages(titles).text;
 
 	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
 	/** 新建答题器 */
@@ -2445,7 +2478,8 @@ function workOrExam(
 		answerer: (elements, ctx) => {
 			if (elements.title) {
 				// 处理作业和考试题目
-				const title = workOrExamQuestionTitleTransform(elements.title);
+				const titleExtracted = workOrExamQuestionTitleTransformWithImages(elements.title);
+				const title = titleExtracted.text;
 				if (title) {
 					const typeInput = elements.type[0] as HTMLInputElement;
 					const type = (typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined) || 'unknown';
@@ -2463,33 +2497,16 @@ function workOrExam(
 					 */
 					const searchFresh = async () => {
 						await $.sleep((period ?? 3) * 1000);
-						/** 逐个选项取文本：join 后再 split('\n') 会把「选项内部换行」当成新选项 */
-						const optionTexts =
-							type === 'completion'
-								? []
-								: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText);
-						/** 题干/选项里的公式、图表：多模态接口会随题一起收到 */
-						const images = collectQuestionImages([...elements.title, ...ctx.elements.options]);
-						/** 一题多图：合成一张卡片，免得模型把图和选项配错（单图题不动） */
-						const questionCard =
-							images.length >= 2 && aiAnswererEnabled(answererWrappers)
-								? await buildQuestionCardImage({
-										title,
-										options: optionTexts,
-										imageUrls: images,
-										typeLabel: PAPER_TYPE_LABELS[type]
-								  })
-								: undefined;
-						return defaultAnswerWrapperHandler(answererWrappers, {
-							type,
-							title,
-							options: optionTexts.join('\n'),
-							/** 题干/选项里的公式、图表：多模态接口会随题一起收到 */
-							images,
-							/** 单题也可能带一串图（组合题），张数上限跟全局设置走 */
-							imagesLimit: answerImagesLimit(),
-							questionCard
-						});
+						return defaultAnswerWrapperHandler(
+							answererWrappers,
+							await buildCxAnswerEnv({
+								answererWrappers,
+								type,
+								title,
+								titleImages: titleExtracted.images,
+								optionElements: ctx.elements.options as HTMLElement[]
+							})
+						);
 					};
 
 					if (hasOverride) {
@@ -2589,10 +2606,10 @@ function workOrExam(
 			}
 
 			if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
-				const resolver = createDefaultQuestionResolver(ctx)[type];
+				const resolver = createDefaultQuestionResolver(ctx, (option) => extractTextWithImages(option).text)[type];
 				return await resolver(
 					searchInfos,
-					elements.options.map((option) => optimizationElementWithImage(option)),
+					elements.options as HTMLElement[],
 					async (type, answer, option) => {
 						// 如果存在已经选择的选项
 						if (type === 'judgement' || type === 'single' || type === 'multiple') {
@@ -5111,26 +5128,35 @@ const JobRunner = {
 		// 固定显示答题结果面板
 		CORSUtils.pinWorkPanel();
 
-		const chapterTestTaskQuestionTitleTransform = (titles: (HTMLElement | undefined)[]) => {
+		const chapterTestTaskQuestionTitleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
+			const images: string[] = [];
 			const removed = removeRedundantWords(
-				titles.map((t) => (t ? optimizationElementWithImage(t, true).innerText : '')).join(','),
+				titles
+					.map((t) => {
+						if (!t) return '';
+						const extracted = extractTextWithImages(t);
+						images.push(...extracted.images);
+						return extracted.text;
+					})
+					.join(','),
 				redundanceWordsText.split('\n')
 			);
 
-			return (
-				removed
-					.trim()
-					/** 超星旧版作业题目冗余数据 */
-					.replace(/^\d+[。、.]/, '')
-					/** 共用案例题的「(1)」子题编号：不影响匹配，但会污染题干 */
-					.replace(/^\(\d+\)\s*/, '')
-					.replace(/（\d+\.\d+分）/, '')
-					.replace(/\(..题, \d+?分\)/, '')
-					.replace(/\(..题, \d+\.\d+分\)/, '')
-					.replace(/[[(【（](..题|名词解释|完形填空|阅读理解)[\])】）]/, '')
-					.trim()
-			);
+			const text = removed
+				.trim()
+				/** 超星旧版作业题目冗余数据 */
+				.replace(/^\d+[。、.]/, '')
+				/** 共用案例题的「(1)」子题编号：不影响匹配，但会污染题干 */
+				.replace(/^\(\d+\)\s*/, '')
+				.replace(/（\d+\.\d+分）/, '')
+				.replace(/\(..题, \d+?分\)/, '')
+				.replace(/\(..题, \d+\.\d+分\)/, '')
+				.replace(/[[(【（](..题|名词解释|完形填空|阅读理解)[\])】）]/, '')
+				.trim();
+			return { text, images };
 		};
+		const chapterTestTaskQuestionTitleTransform = (titles: (HTMLElement | undefined)[]) =>
+			chapterTestTaskQuestionTitleTransformWithImages(titles).text;
 
 		/**
 		 * 新建答题器
@@ -5166,7 +5192,8 @@ const JobRunner = {
 			answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 			/** 默认搜题方法构造器 */
 			answerer: (elements, ctx) => {
-				const title = chapterTestTaskQuestionTitleTransform(elements.title);
+				const titleExtracted = chapterTestTaskQuestionTitleTransformWithImages(elements.title);
+				const title = titleExtracted.text;
 				if (title) {
 					const type = resolveQuestionType(elements);
 					/**
@@ -5181,33 +5208,16 @@ const JobRunner = {
 					/** 重做轮：直接用 AI 给的新答案，用题干做锚点（引擎回调顺序不保证） */
 					const searchFresh = async () => {
 						await $.sleep((period ?? 3) * 1000);
-						/** 逐个选项取文本：join 后再 split('\n') 会把「选项内部换行」当成新选项 */
-						const optionTexts =
-							type === 'completion'
-								? []
-								: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText);
-						/** 题干/选项里的公式、图表：多模态接口会随题一起收到 */
-						const images = collectQuestionImages([...elements.title, ...ctx.elements.options]);
-						/** 一题多图：合成一张卡片，免得模型把图和选项配错（单图题不动） */
-						const questionCard =
-							images.length >= 2 && aiAnswererEnabled(answererWrappers)
-								? await buildQuestionCardImage({
-										title,
-										options: optionTexts,
-										imageUrls: images,
-										typeLabel: PAPER_TYPE_LABELS[type]
-								  })
-								: undefined;
-						return defaultAnswerWrapperHandler(answererWrappers, {
-							type,
-							title,
-							options: optionTexts.join('\n'),
-							/** 题干/选项里的公式、图表：多模态接口会随题一起收到 */
-							images,
-							/** 单题也可能带一串图（组合题），张数上限跟全局设置走 */
-							imagesLimit: answerImagesLimit(),
-							questionCard
-						});
+						return defaultAnswerWrapperHandler(
+							answererWrappers,
+							await buildCxAnswerEnv({
+								answererWrappers,
+								type,
+								title,
+								titleImages: titleExtracted.images,
+								optionElements: ctx.elements.options as HTMLElement[]
+							})
+						);
 					};
 
 					if (hasChapterOverride) {
@@ -5335,7 +5345,10 @@ const JobRunner = {
 				}
 
 				if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
-					const resolver = createDefaultQuestionResolver(ctx)[type];
+					const resolver = createDefaultQuestionResolver(
+						ctx,
+						(option) => extractTextWithImages(option).text
+					)[type];
 
 					const handler: DefaultWork<any>['handler'] = async (type, answer, option, ctx) => {
 						if (type === 'judgement' || type === 'single' || type === 'multiple') {
@@ -5371,11 +5384,7 @@ const JobRunner = {
 						}
 					};
 
-					return await resolver(
-						searchInfos,
-						elements.options.map((option) => optimizationElementWithImage(option)),
-						handler
-					);
+					return await resolver(searchInfos, elements.options as HTMLElement[], handler);
 				}
 				// 连线题自定义处理
 				else if (type && type === 'line') {

@@ -2,7 +2,7 @@ import { createDefaultQuestionResolver, defaultAnswerWrapperHandler } from '@hon
 import type { AnswererWrapper, SearchInformation } from '@honghu/core';
 import { $, $message } from 'easy-us';
 import { CommonProject } from '../projects/common';
-import { optimizationElementWithImage } from './work';
+import { buildAnswererEnv, extractTextWithImages } from './work';
 
 /**
  * 视频内题目（弹题）的作答策略
@@ -41,12 +41,12 @@ export function getQuizOptionText(el: HTMLElement): string {
 
 	let text = '';
 	try {
-		text = clean(optimizationElementWithImage(el, true).innerText);
+		text = clean(extractTextWithImages(el).text);
 	} catch {
 		text = '';
 	}
 
-	// innerText 在元素隐藏时可能为空，使用 textContent 兜底
+	// 元素隐藏或结构化提取为空时，使用 textContent 兜底
 	return text || clean(el.textContent || '');
 }
 
@@ -56,10 +56,13 @@ export function getQuizOptionText(el: HTMLElement): string {
  * 采用「克隆后移除选项节点」的方式，避免直接对 innerText 做行过滤时，
  * 因选项文本换行或带前缀残留而污染题干。
  */
-export function extractVideoQuizTitle(root: HTMLElement, optionTexts: string[]): string {
+function extractVideoQuizTitleResult(
+	root: HTMLElement,
+	optionTexts: string[]
+): { title: string; images: string[] } {
 	const normalizedOptions = optionTexts.map(normalizeQuizText).filter(Boolean);
 
-	let text = '';
+	let extracted = { text: '', images: [] as string[] };
 	try {
 		const clone = root.cloneNode(true) as HTMLElement;
 		// 弹题的页码条（1 / 2 / 3…）会被算进题干，导致题干变成「1 以下程序段…」，先摘掉
@@ -73,13 +76,13 @@ export function extractVideoQuizTitle(root: HTMLElement, optionTexts: string[]):
 				node.remove();
 			}
 		}
-		text = clone.textContent || '';
+		extracted = extractTextWithImages(clone);
 	} catch {
-		text = root.textContent || '';
+		extracted = { text: root.textContent || '', images: [] };
 	}
 
-	return (
-		text
+	const title = (
+		extracted.text
 			.replace(/\u00a0/g, ' ')
 			.replace(/\s+/g, ' ')
 			.replace(/\d+(\.\d+)?\s*分/g, ' ') // 分值
@@ -92,6 +95,11 @@ export function extractVideoQuizTitle(root: HTMLElement, optionTexts: string[]):
 			.replace(/^[[【(（]\s*(单选题|多选题|判断题|填空题)\s*[\]】)）]\s*/, '')
 			.trim()
 	);
+	return { title, images: extracted.images };
+}
+
+export function extractVideoQuizTitle(root: HTMLElement, optionTexts: string[]): string {
+	return extractVideoQuizTitleResult(root, optionTexts).title;
 }
 
 /**
@@ -246,6 +254,8 @@ export async function searchVideoQuizAnswer(opts: {
 	title: string;
 	optionTexts: string[];
 	type: VideoQuizType;
+	titleImages?: string[];
+	optionImages?: string[];
 	answererWrappers?: AnswererWrapper[];
 }): Promise<SearchInformation[]> {
 	const cacheKey = normalizeQuizText(opts.title);
@@ -280,11 +290,17 @@ export async function searchVideoQuizAnswer(opts: {
 		throw new Error(reason);
 	}
 
-	const infos = await defaultAnswerWrapperHandler(wrappers, {
-		title: opts.title,
-		options: opts.optionTexts.join('\n'),
-		type: opts.type
-	});
+	const infos = await defaultAnswerWrapperHandler(
+		wrappers,
+		await buildAnswererEnv({
+			answererWrappers: wrappers,
+			type: opts.type,
+			title: opts.title,
+			titleImages: opts.titleImages,
+			optionTexts: opts.optionTexts,
+			optionImages: opts.optionImages
+		})
+	);
 
 	// 只有在确实搜索到内容时才缓存，避免因网络抖动把空结果缓存下来
 	if (cacheKey && infos.some((info) => info.results.length > 0)) {
@@ -336,8 +352,10 @@ export async function answerVideoQuiz(opts: {
 		return { ok: false, title: '', answers: [], error: '未找到选项' };
 	}
 
+	const optionContents = optionElements.map((el) => extractTextWithImages(el));
 	const optionTexts = optionElements.map(getQuizOptionText);
-	const title = extractVideoQuizTitle(opts.root, optionTexts);
+	const titleResult = extractVideoQuizTitleResult(opts.root, optionTexts);
+	const title = titleResult.title;
 
 	if (!title) {
 		return { ok: false, title: '', answers: [], error: '未识别到题干' };
@@ -351,6 +369,8 @@ export async function answerVideoQuiz(opts: {
 			title,
 			optionTexts,
 			type,
+			titleImages: titleResult.images,
+			optionImages: optionContents.flatMap((r) => r.images),
 			answererWrappers: opts.answererWrappers
 		});
 	} catch (error: any) {
@@ -363,9 +383,12 @@ export async function answerVideoQuiz(opts: {
 
 	const picked: HTMLElement[] = [];
 	try {
-		const resolver = (createDefaultQuestionResolver as any)({
-			answerSeparators: getAnswerSeparators()
-		})[type] as (
+		const resolver = (createDefaultQuestionResolver as any)(
+			{
+				answerSeparators: getAnswerSeparators()
+			},
+			(option: HTMLElement) => getQuizOptionText(option)
+		)[type] as (
 			searchInfos: SearchInformation[],
 			options: HTMLElement[],
 			handler: (t: any, answer: string, option: HTMLElement) => void | Promise<void>

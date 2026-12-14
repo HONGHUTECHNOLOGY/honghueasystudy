@@ -2,7 +2,13 @@ import { $, HonghuWorker, RemotePage, defaultAnswerWrapperHandler } from '@hongh
 import { $message, Project, Script, $ui, $store } from 'easy-us';
 import { CommonWorkOptions, playMedia } from '../utils';
 import { CommonProject } from './common';
-import { commonWork, optimizationElementWithImage, removeRedundantWords, simplifyWorkResult } from '../utils/work';
+import {
+	buildAnswererEnv,
+	commonWork,
+	extractTextWithImages,
+	removeRedundantWords,
+	simplifyWorkResult
+} from '../utils/work';
 import { $console, BackgroundProject } from './background';
 import { $playwright } from '../utils/app';
 import { waitForElement, waitForMedia, waitFor } from '../utils/study';
@@ -757,15 +763,16 @@ function workAndExam(
 		questionPositionSyncHandlerType: 'icourse'
 	});
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
-		return removeRedundantWords(
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
+		const images: string[] = [];
+		const text = removeRedundantWords(
 			titles
-				.filter((t) => t?.innerText || t?.querySelector('img'))
+				.filter((t) => !!t && (!!t.innerHTML || !!t.querySelector('img')))
 				.map((t) => {
 					if (t) {
-						const el = optimizationElementWithImage(t, true);
-						// textContent can still read the hidden image URL placeholders.
-						return (el.textContent || '').replace(/\s+/g, ' ').trim() || '';
+						const extracted = extractTextWithImages(t);
+						images.push(...extracted.images);
+						return extracted.text.replace(/\s+/g, ' ').trim() || '';
 					}
 					return '';
 				})
@@ -775,7 +782,9 @@ function workAndExam(
 				.replace(/[\u200A-\u200F]/g, ''),
 			redundanceWordsText.split('\n')
 		);
+		return { text, images };
 	};
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 	const work_type = type;
 
 	/** 新建答题器 */
@@ -789,21 +798,30 @@ function workAndExam(
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: (elements, ctx) => {
-			const title = titleTransform(elements.title);
+			const titleExtracted = titleTransformWithImages(elements.title);
+			const title = titleExtracted.text;
 			if (title) {
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep(5 * 1000);
-					return defaultAnswerWrapperHandler(answererWrappers, {
-						type: ctx.type || 'unknown',
-						title,
-						options: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join('\n')
-					});
+					const optionExtracts = ctx.elements.options.map((o) => extractTextWithImages(o));
+					return defaultAnswerWrapperHandler(
+						answererWrappers,
+						await buildAnswererEnv({
+							answererWrappers,
+							type: ctx.type || 'unknown',
+							title,
+							titleImages: titleExtracted.images,
+							optionTexts: optionExtracts.map((r) => r.text),
+							optionImages: optionExtracts.flatMap((r) => r.images)
+						})
+					);
 				});
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
 		},
 		work: {
+			optionText: (option: HTMLElement) => extractTextWithImages(option).text,
 			/** 自定义处理器 */
 			async handler(type, answer, option) {
 				if (type === 'judgement' || type === 'single' || type === 'multiple') {
@@ -839,7 +857,6 @@ function workAndExam(
 		},
 		onElementSearched(elements, root) {
 			elements.options.forEach((el) => {
-				optimizationElementWithImage(el);
 				const correct = el.querySelector<HTMLElement>('.u-icon-correct');
 				const wrong = el.querySelector<HTMLElement>('.u-icon-wrong');
 				if (correct) {
@@ -1056,15 +1073,16 @@ function chapter_v2(
 		questionPositionSyncHandlerType: 'icourse'
 	});
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
-		return removeRedundantWords(
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
+		const images: string[] = [];
+		const text = removeRedundantWords(
 			titles
-				.filter((t) => t?.innerText || t?.querySelector('img'))
+				.filter((t) => !!t && (!!t.innerHTML || !!t.querySelector('img')))
 				.map((t) => {
 					if (t) {
-						const el = optimizationElementWithImage(t, true);
-						// textContent can still read the hidden image URL placeholders.
-						return (el.textContent || '').replace(/\s+/g, ' ').trim() || '';
+						const extracted = extractTextWithImages(t);
+						images.push(...extracted.images);
+						return extracted.text.replace(/\s+/g, ' ').trim() || '';
 					}
 					return '';
 				})
@@ -1074,7 +1092,9 @@ function chapter_v2(
 				.replace(/[\u200A-\u200F]/g, ''),
 			redundanceWordsText.split('\n')
 		);
+		return { text, images };
 	};
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 
 	/** 新建答题器 */
 	const worker = new HonghuWorker({
@@ -1087,21 +1107,30 @@ function chapter_v2(
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: (elements, ctx) => {
-			const title = titleTransform(elements.title);
+			const titleExtracted = titleTransformWithImages(elements.title);
+			const title = titleExtracted.text;
 			if (title) {
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep(5 * 1000);
-					return defaultAnswerWrapperHandler(answererWrappers, {
-						type: ctx.type || 'unknown',
-						title,
-						options: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join('\n')
-					});
+					const optionExtracts = ctx.elements.options.map((o) => extractTextWithImages(o));
+					return defaultAnswerWrapperHandler(
+						answererWrappers,
+						await buildAnswererEnv({
+							answererWrappers,
+							type: ctx.type || 'unknown',
+							title,
+							titleImages: titleExtracted.images,
+							optionTexts: optionExtracts.map((r) => r.text),
+							optionImages: optionExtracts.flatMap((r) => r.images)
+						})
+					);
 				});
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
 		},
 		work: {
+			optionText: (option: HTMLElement) => extractTextWithImages(option).text,
 			/** 自定义处理器 */
 			async handler(type, answer, option) {
 				if (type === 'judgement' || type === 'single' || type === 'multiple') {

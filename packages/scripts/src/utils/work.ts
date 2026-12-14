@@ -1,6 +1,6 @@
 import { SimplifyWorkResult, WorkerEvents, WorkResult } from '@honghu/core';
 import { $ui, $message, MessageElement, Script, h, CommonEventEmitter, cors, $elements } from 'easy-us';
-import { CommonProject } from '../projects/common';
+import { CommonProject, aiQuestionCardEnabled, buildQuestionCardImage } from '../projects/common';
 import { CommonWorkOptions, workPreCheckMessage } from '.';
 import { setExtensionAutomation } from './automation-state';
 
@@ -210,8 +210,228 @@ export function createWorkerControl(options: {
 }
 
 /**
+ * 判断图片是否是题目里值得发送的有效图片（过滤 <=32px 的小图标）
+ *
+ * 没有尺寸信息的图片（公式图常见，可能尚未加载完成）一律保留，
+ * 只过滤明确很小的装饰性图标。
+ */
+export function isMeaningfulQuestionImage(img: HTMLImageElement): boolean {
+	const w = img.naturalWidth || img.width || 0;
+	const h = img.naturalHeight || img.height || 0;
+	return !(w && h && w <= 32 && h <= 32);
+}
+
+/**
+ * MathJax 特殊符号归一化表（NFKC 不覆盖的数学符号 → ASCII/去除）
+ */
+const MATH_SYMBOL_MAP: Record<string, string> = {
+	'′': "'",
+	'″': "''",
+	'⁡': '',
+	'−': '-',
+	'⋅': '*',
+	'×': '*',
+	'÷': '/'
+};
+const MATH_SYMBOL_RE = new RegExp(`[${Object.keys(MATH_SYMBOL_MAP).join('')}]`, 'g');
+
+/**
+ * 将 MathJax v3 SVG 公式（mjx-container）线性化为纯文本
+ *
+ * 原理：SVG 输出保留了 MathML 结构镜像（`g[data-mml-node]`），
+ * 每个字形为 `path[data-c="Unicode码位hex"]`（部分配置下为 `use[data-c]`）。
+ * 产出形如 `H^{'}(x)=f(k(x))-f(h(x))`、`∫_{a}^{x}f(t)dt`，供题库文本模糊匹配。
+ * 未知节点退化为子节点顺序拼接（fail-open）。
+ */
+export function extractMathJaxText(container: Element): string {
+	const math = container.querySelector('g[data-mml-node="math"]');
+	return math ? mmlNodeText(math) : '';
+}
+
+function mmlNodeText(node: Element): string {
+	const type = node.getAttribute('data-mml-node');
+	const kids = Array.from(node.children).filter((c) => c.hasAttribute('data-mml-node'));
+	const at = (i: number) => (kids[i] ? mmlNodeText(kids[i]) : '');
+
+	switch (type) {
+		case 'mi':
+		case 'mo':
+		case 'mn':
+		case 'mtext': {
+			const chars: string[] = [];
+			node.querySelectorAll('path[data-c],use[data-c]').forEach((p) => {
+				chars.push(String.fromCodePoint(parseInt(p.getAttribute('data-c') || '0', 16)));
+			});
+			return chars
+				.join('')
+				.normalize('NFKC')
+				.replace(MATH_SYMBOL_RE, (c) => MATH_SYMBOL_MAP[c] ?? c);
+		}
+		case 'msup':
+			return `${at(0)}^{${at(1)}}`;
+		case 'msub':
+			return `${at(0)}_{${at(1)}}`;
+		case 'msubsup':
+			return `${at(0)}_{${at(1)}}^{${at(2)}}`;
+		case 'mfrac':
+			return `(${at(0)})/(${at(1)})`;
+		case 'msqrt':
+			return `√(${kids.map(mmlNodeText).join('')})`;
+		case 'mroot':
+			return `√[${at(1)}](${at(0)})`;
+		case 'munder':
+			return `${at(0)}_{${at(1)}}`;
+		case 'mover':
+			return `${at(0)}^{${at(1)}}`;
+		case 'munderover':
+			return `${at(0)}_{${at(1)}}^{${at(2)}}`;
+		case 'mspace':
+			return ' ';
+		default:
+			// math / mrow / mstyle / 未知节点：顺序拼接
+			return kids.map(mmlNodeText).join('');
+	}
+}
+
+/** detached 元素无法 getComputedStyle 时的块级标签兜底（对齐 innerText 的块级换行） */
+const BLOCK_TAGS = new Set([
+	'ADDRESS',
+	'ARTICLE',
+	'ASIDE',
+	'BLOCKQUOTE',
+	'DD',
+	'DIV',
+	'DL',
+	'DT',
+	'FIELDSET',
+	'FIGCAPTION',
+	'FIGURE',
+	'FOOTER',
+	'FORM',
+	'H1',
+	'H2',
+	'H3',
+	'H4',
+	'H5',
+	'H6',
+	'HEADER',
+	'HR',
+	'LI',
+	'MAIN',
+	'NAV',
+	'OL',
+	'P',
+	'PRE',
+	'SECTION',
+	'TABLE',
+	'TBODY',
+	'TD',
+	'TFOOT',
+	'TH',
+	'THEAD',
+	'TR',
+	'UL'
+]);
+
+/** 获取元素 display；detached 元素或异常时返回空字符串 */
+function getElementDisplay(el: HTMLElement): string {
+	try {
+		const view = el.ownerDocument?.defaultView;
+		if (view && el.isConnected) return view.getComputedStyle(el).display;
+	} catch {
+		// 忽略
+	}
+	return '';
+}
+
+/** 文本节点规范化：把源码缩进、Tab、换行折叠为单个空格 */
+function normalizeTextNode(text: string): string {
+	return text.replace(/\s+/g, ' ');
+}
+
+/** 块级元素判断：已挂载元素优先使用 computedStyle，detached 元素回退到标签表 */
+function isBlockElement(el: HTMLElement, display: string): boolean {
+	if (display) return display !== 'contents' && !display.startsWith('inline');
+	return BLOCK_TAGS.has(el.tagName);
+}
+
+/** 提取结果收尾格式化：折叠空白、清理语义换行两侧空白、合并连续换行 */
+export function formatExtractedText(raw: string): string {
+	return raw
+		.replace(/[^\S\n]+/g, ' ')
+		.replace(/ *\n */g, '\n')
+		.replace(/\n{2,}/g, '\n')
+		.trim();
+}
+
+export interface ExtractTextOptions {
+	/** 额外的图片过滤（如 zhs 选项需排除按钮图片）；返回 false 则跳过该图 */
+	imgFilter?: (img: HTMLImageElement) => boolean;
+}
+
+/**
+ * 结构化 DOM 遍历：提取文本与图片 URL
+ *
+ * 替代旧的 `optimizationElementWithImage(...).innerText` 链路：
+ * - 不改造 DOM、不读 innerText、不用正则。
+ * - `text` 产出原始 URL 文本（URL 两侧加空格分隔，避免相邻 URL 拼接）。
+ * - `images` 额外返回按文档顺序的有效图片 URL 数组（自动过滤 <=32px 小图标）。
+ * - 跳过 `display:none` 的元素（模拟 innerText 对非渲染节点的跳过）。
+ * - 对 detached 元素（如 zhs 由 JSON HTML 构建的 div）同样适用。
+ * - MathJax 公式（mjx-container）线性化为纯文本（见 {@link extractMathJaxText}）。
+ */
+export function extractTextWithImages(
+	root: HTMLElement,
+	opts?: ExtractTextOptions
+): { text: string; images: string[] } {
+	const parts: string[] = [];
+	const images: string[] = [];
+	const walk = (node: Node) => {
+		if (node.nodeType === Node.TEXT_NODE) {
+			parts.push(normalizeTextNode(node.textContent || ''));
+			return;
+		}
+		if (node.nodeType !== Node.ELEMENT_NODE) return;
+		const el = node as HTMLElement;
+		if (el.tagName === 'IMG') {
+			const img = el as HTMLImageElement;
+			if (!isMeaningfulQuestionImage(img)) return;
+			if (opts?.imgFilter && !opts.imgFilter(img)) return;
+			const url = img.src || img.currentSrc || img.getAttribute('data-src') || '';
+			if (!url) return;
+			if (!/^(https?:|data:image)/i.test(url)) return;
+			parts.push(` ${url} `);
+			if (!images.includes(url)) images.push(url);
+			return;
+		}
+		// MathJax v3 SVG 公式（zhs 等平台公式题的新渲染方式）：线性化为纯文本，不再递归内部 SVG
+		if (el.tagName === 'MJX-CONTAINER') {
+			const formula = extractMathJaxText(el);
+			if (formula) parts.push(` ${formula} `);
+			return;
+		}
+		if (el.tagName === 'BR') {
+			parts.push('\n');
+			return;
+		}
+
+		const display = getElementDisplay(el);
+		if (display === 'none') return;
+
+		const block = isBlockElement(el, display);
+		if (block) parts.push('\n');
+		for (const child of Array.from(el.childNodes)) walk(child);
+		if (block) parts.push('\n');
+	};
+	walk(root);
+	return { text: formatExtractedText(parts.join('')), images };
+}
+
+/**
  * 图片识别，将图片链接追加到 text 中
  * 返回一个克隆的节点
+ *
+ * @deprecated 新代码请使用 {@link extractTextWithImages}，不改造 DOM 且支持 MathJax 线性化
  */
 export function optimizationElementWithImage(root: HTMLElement, clone_node: boolean = false): HTMLElement {
 	const clone = clone_node ? (root.cloneNode(true) as HTMLElement) : root;
@@ -255,14 +475,93 @@ export function collectQuestionImages(elements: (HTMLElement | undefined | null)
 			const src = img.src || img.currentSrc || img.getAttribute('data-src') || '';
 			if (!src || !/^(https?:|data:image)/i.test(src)) continue;
 			/** 没有尺寸信息的图片（公式图常见）一律保留，只过滤明确很小的图标 */
-			const w = img.naturalWidth || img.width || 0;
-			const h = img.naturalHeight || img.height || 0;
-			if (w && h && w <= 32 && h <= 32) continue;
+			if (!isMeaningfulQuestionImage(img)) continue;
 			if (!urls.includes(src)) urls.push(src);
 			if (urls.length >= limit) return urls;
 		}
 	}
 	return urls;
+}
+
+/** 单次提问附带题目图片上限的兜底值 */
+export const DEFAULT_ANSWER_IMAGES_LIMIT = 30;
+
+/** 单次提问附带的题目图片上限（张），由全局设置控制 */
+export function answerImagesLimit(): number {
+	try {
+		const raw = Number((CommonProject.scripts.settings.cfg as any)?.answerImagesLimit);
+		if (Number.isFinite(raw) && raw >= 1) return Math.floor(raw);
+	} catch {}
+	return DEFAULT_ANSWER_IMAGES_LIMIT;
+}
+
+/** 题型中文名：题目卡片与提示词共用 */
+export const QUESTION_TYPE_LABELS: Record<string, string> = {
+	single: '单选题',
+	multiple: '多选题',
+	judgement: '判断题',
+	completion: '填空题',
+	reader: '阅读理解',
+	fill: '完形填空',
+	line: '连线题',
+	unknown: '未标注题型'
+};
+
+/**
+ * 构造题库/AI 请求环境（题干、选项、图片、题目卡片）
+ *
+ * 统一的带图题入口：
+ * - 题干/选项里的图片 URL 原样保留在文本里（与 `extractTextWithImages` 的文本一致），
+ *   请求阶段由核心层替换为「［图片N］」并附带多模态图片；
+ * - 一题多图 + 已启用 AI 答题时合成一张「题目卡片」，避免模型把图和选项配错；
+ * - 图片张数受「每次提问附带的题目图片上限」控制。
+ */
+export async function buildAnswererEnv(params: {
+	answererWrappers?: any[];
+	type?: string;
+	title: string;
+	titleImages?: string[];
+	optionTexts?: string[];
+	optionImages?: string[];
+	imagesLimit?: number;
+	typeLabel?: string;
+}): Promise<{
+	type: string;
+	title: string;
+	options: string;
+	images: string[];
+	imagesLimit: number;
+	questionCard?: string;
+}> {
+	const limit =
+		typeof params.imagesLimit === 'number' && params.imagesLimit >= 1
+			? Math.floor(params.imagesLimit)
+			: answerImagesLimit();
+	const allUrls: string[] = [];
+	for (const url of [...(params.titleImages || []), ...(params.optionImages || [])]) {
+		if (typeof url === 'string' && url && !allUrls.includes(url)) allUrls.push(url);
+	}
+	const images = allUrls.slice(0, limit);
+	const optionTexts = (params.optionTexts || []).map((text) => String(text ?? ''));
+	const type = params.type || 'unknown';
+	const hasAiWrapper = (params.answererWrappers || []).some((wrapper) => wrapper && wrapper.name === 'AI答题');
+	let questionCard: string | undefined;
+	if (images.length >= 2 && hasAiWrapper && aiQuestionCardEnabled()) {
+		questionCard = await buildQuestionCardImage({
+			title: params.title,
+			options: optionTexts,
+			imageUrls: images,
+			typeLabel: params.typeLabel || QUESTION_TYPE_LABELS[type] || QUESTION_TYPE_LABELS.unknown
+		}).catch(() => undefined);
+	}
+	return {
+		type,
+		title: params.title,
+		options: optionTexts.join('\n'),
+		images,
+		imagesLimit: limit,
+		...(questionCard ? { questionCard } : {})
+	};
 }
 
 /**

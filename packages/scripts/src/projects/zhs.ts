@@ -3,9 +3,9 @@ import { RemotePage, SimplifyWorkResult, HonghuWorker, defaultAnswerWrapperHandl
 import { CommonProject } from './common';
 import { workNotes, definition, volume, restudy } from '../utils/configs';
 import {
+	buildAnswererEnv,
 	commonWork,
-	createUnVisibleTextOfImage,
-	optimizationElementWithImage,
+	extractTextWithImages,
 	removeRedundantWords,
 	simplifyWorkResult
 } from '../utils/work';
@@ -25,6 +25,39 @@ import { $playwright } from '../utils/app';
 import { $render } from '../utils/render';
 import { answerVideoQuiz, judgeAnswerOf, VideoQuizStrategy } from '../utils/video-quiz';
 import { setExtensionAutomation } from '../utils/automation-state';
+
+/**
+ * 智慧树题目文本/图片提取的公共封装
+ *
+ * 统一走结构化遍历（不改造 DOM、跳过隐藏节点、MathJax 公式线性化），
+ * 并把题干/选项中的图片随请求一起交给题库/AI（多图题自动合成题目卡片）。
+ */
+function extractZhsTitles(titles: (HTMLElement | undefined)[]) {
+	const results = (titles || [])
+		.filter((t): t is HTMLElement => !!t && (!!t.innerText?.trim() || !!t.querySelector('img')))
+		.map((t) => extractTextWithImages(t));
+	return { text: results.map((r) => r.text).join(','), images: results.flatMap((r) => r.images) };
+}
+
+async function buildZhsAnswerEnv(params: {
+	answererWrappers: any[];
+	ctx: any;
+	title: { text: string; images?: string[] };
+	optionExtract?: (option: HTMLElement) => { text: string; images: string[] };
+}) {
+	const extract = params.optionExtract || ((option: HTMLElement) => extractTextWithImages(option));
+	const optionResults: { text: string; images: string[] }[] = (params.ctx?.elements?.options || [])
+		.filter(Boolean)
+		.map((option: HTMLElement) => extract(option));
+	return buildAnswererEnv({
+		answererWrappers: params.answererWrappers,
+		type: params.ctx?.type || 'unknown',
+		title: params.title.text,
+		titleImages: params.title.images || [],
+		optionTexts: optionResults.map((r) => r.text),
+		optionImages: optionResults.flatMap((r) => r.images)
+	});
+}
 
 const state = {
 	study: {
@@ -4662,15 +4695,22 @@ function gxkWorkAndExam(
 	const allExamParts =
 		((workInfo?.rt?.examBase?.workExamParts as any[]) || [])?.map((p) => p.questionDtos).flat() || [];
 
-	const titleTransform = (_: any, index: number) => {
+	const titleTransformWithImages = (_: any, index: number) => {
 		const div = h('div');
 
 		div.innerHTML = allExamParts[index]?.name || '题目读取失败';
-		return removeRedundantWords(
-			optimizationElementWithImage(div, true).innerText || '',
-			redundanceWordsText.split('\n')
-		);
+		const extracted = extractTextWithImages(div);
+		return {
+			text: removeRedundantWords(extracted.text || '', redundanceWordsText.split('\n')),
+			images: extracted.images
+		};
 	};
+	const titleTransform = (titles: any, index: number) => titleTransformWithImages(titles, index).text;
+	/** zhs 选项按钮也是图片，仅采集 .node_detail 内的图片 */
+	const gxkOptionExtract = (option: HTMLElement) =>
+		extractTextWithImages(option, {
+			imgFilter: (img) => !!img.closest('.node_detail')
+		});
 	let request_index = 0;
 	/** 新建答题器 */
 	const worker = new HonghuWorker({
@@ -4681,7 +4721,7 @@ function gxkWorkAndExam(
 			 * .smallStem_describe > div:nth-child(2): 阅读理解小题题目
 			 */
 			title: '.subject_describe > div,.smallStem_describe > div:nth-child(2)',
-			// 选项中图片识别
+			// 选项元素：data-src→src 懒加载提升（不改造 DOM 插入隐藏文本）
 			options: (root) =>
 				$$el('.subject_node .nodeLab', root).map((t) => {
 					for (const img of Array.from(t.querySelectorAll<HTMLImageElement>('.node_detail img'))) {
@@ -4689,8 +4729,6 @@ function gxkWorkAndExam(
 						if (img.dataset.src) {
 							img.src = img.dataset.src;
 						}
-						// 不使用 optimizationElementWithImage 是因为zhs的选项按钮也是一个图片
-						createUnVisibleTextOfImage(img);
 					}
 					return t;
 				})
@@ -4701,27 +4739,34 @@ function gxkWorkAndExam(
 		answerer: (elements, ctx) => {
 			const index = request_index++;
 			// 优先用页面实际题干，避免接口题目顺序与 DOM 顺序不一致导致错题/漏题
-			const domTitle = (elements.title || [])
-				.map((t) => (t ? optimizationElementWithImage(t, true).innerText : ''))
-				.join(' ')
-				.trim();
-			const title = domTitle
-				? removeRedundantWords(domTitle, redundanceWordsText.split('\n'))
-				: titleTransform(undefined, index);
+			const domResults = (elements.title || []).filter(Boolean).map((t) => extractTextWithImages(t as HTMLElement));
+			const domTitle = removeRedundantWords(
+				domResults.map((r) => r.text).join(' ').trim(),
+				redundanceWordsText.split('\n')
+			);
+			const titleExtracted = domTitle
+				? { text: domTitle, images: domResults.flatMap((r) => r.images) }
+				: titleTransformWithImages(undefined, index);
+			const title = titleExtracted.text;
 			if (title) {
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep((period ?? 3) * 1000);
-					return defaultAnswerWrapperHandler(answererWrappers, {
-						type: ctx.type || 'unknown',
-						title,
-						options: ctx.elements.options.map((o) => o.innerText).join('\n')
-					});
+					return defaultAnswerWrapperHandler(
+						answererWrappers,
+						await buildZhsAnswerEnv({
+							answererWrappers,
+							ctx,
+							title: titleExtracted,
+							optionExtract: gxkOptionExtract
+						})
+					);
 				});
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
 		},
 		work: {
+			optionText: (option: HTMLElement) => gxkOptionExtract(option).text,
 			type(ctx) {
 				const type = ctx.elements.title[0].parentElement?.parentElement
 					?.querySelector('.subject_type')
@@ -4897,12 +4942,8 @@ function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonW
 
 	CommonProject.scripts.workResults.methods.init();
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
-		return titles
-			.filter((t) => t?.innerText)
-			.map((t) => (t ? optimizationElementWithImage(t).innerText : ''))
-			.join(',');
-	};
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => extractZhsTitles(titles);
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 
 	const workResults: SimplifyWorkResult[] = [];
 	/** 正在作答的题号（1 起），由主循环在 doWork 前刷新，onResultsUpdate 靠它把结果落到对应序号 */
@@ -4991,21 +5032,22 @@ function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonW
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: (elements, ctx) => {
-			const title = titleTransform(elements.title);
+			const titleExtracted = titleTransformWithImages(elements.title);
+			const title = titleExtracted.text;
 			if (title) {
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep((period ?? 3) * 1000);
-					return defaultAnswerWrapperHandler(answererWrappers, {
-						type: ctx.type || 'unknown',
-						title,
-						options: ctx.elements.options.map((o) => o.innerText).join('\n')
-					});
+					return defaultAnswerWrapperHandler(
+						answererWrappers,
+						await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+					);
 				});
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
 		},
 		work: {
+			optionText: (option: HTMLElement) => extractTextWithImages(option).text,
 			/** 自定义处理器 */
 			async handler(type, answer, option, ctx) {
 				if (type === 'judgement' || type === 'single' || type === 'multiple') {
@@ -5158,12 +5200,8 @@ function smartWork(
 
 	CommonProject.scripts.workResults.methods.init();
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
-		return titles
-			.filter((t) => t?.innerText)
-			.map((t) => (t ? optimizationElementWithImage(t).innerText : ''))
-			.join(',');
-	};
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => extractZhsTitles(titles);
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 
 	const workResults: SimplifyWorkResult[] = [];
 	let totalQuestionCount = 0;
@@ -5180,7 +5218,8 @@ function smartWork(
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: async (elements, ctx) => {
-			const title = titleTransform(elements.title);
+			const titleExtracted = titleTransformWithImages(elements.title);
+			const title = titleExtracted.text;
 			if (title) {
 				/**
 				 * 优先用解析页抄下来的答案：
@@ -5210,17 +5249,17 @@ function smartWork(
 				}
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep((period ?? 3) * 1000);
-					return defaultAnswerWrapperHandler(answererWrappers, {
-						type: ctx.type || 'unknown',
-						title,
-						options: ctx.elements.options.map((o) => o.innerText).join('\n')
-					});
+					return defaultAnswerWrapperHandler(
+						answererWrappers,
+						await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+					);
 				});
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
 		},
 		work: {
+			optionText: (option: HTMLElement) => extractTextWithImages(option).text,
 			type(ctx) {
 				const type = ctx.elements.title[0]?.parentElement?.querySelector('.letterSortNum')?.textContent;
 				if (type?.includes('单选') || type?.includes('单项选择')) {
@@ -5533,12 +5572,8 @@ function smartExam(
 
 	CommonProject.scripts.workResults.methods.init();
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
-		return titles
-			.filter((t) => t?.innerText)
-			.map((t) => (t ? optimizationElementWithImage(t).innerText : ''))
-			.join(',');
-	};
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => extractZhsTitles(titles);
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 
 	const workResults: SimplifyWorkResult[] = [];
 	let totalQuestionCount = 0;
@@ -5556,21 +5591,22 @@ function smartExam(
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: (elements, ctx) => {
-			const title = titleTransform(elements.title);
+			const titleExtracted = titleTransformWithImages(elements.title);
+			const title = titleExtracted.text;
 			if (title) {
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep((period ?? 3) * 1000);
-					return defaultAnswerWrapperHandler(answererWrappers, {
-						type: ctx.type || 'unknown',
-						title,
-						options: ctx.elements.options.map((o) => o.innerText).join('\n')
-					});
+					return defaultAnswerWrapperHandler(
+						answererWrappers,
+						await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+					);
 				});
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
 		},
 		work: {
+			optionText: (option: HTMLElement) => extractTextWithImages(option).text,
 			type(ctx) {
 				const type = ctx.elements.type[0].textContent;
 				if (type?.includes('单选') || type?.includes('单项选择')) {
@@ -5690,12 +5726,8 @@ function fusioncourseWork(
 		questionPositionSyncHandlerType: 'zhs-fusion'
 	});
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
-		return titles
-			.filter((t) => t?.innerText)
-			.map((t) => (t ? optimizationElementWithImage(t).innerText : ''))
-			.join(',');
-	};
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => extractZhsTitles(titles);
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 
 	const worker = new HonghuWorker({
 		root: '.exam-item',
@@ -5708,21 +5740,22 @@ function fusioncourseWork(
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: (elements, ctx) => {
-			const title = titleTransform(elements.title);
+			const titleExtracted = titleTransformWithImages(elements.title);
+			const title = titleExtracted.text;
 			if (title) {
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep((period ?? 3) * 1000);
-					return defaultAnswerWrapperHandler(answererWrappers, {
-						type: ctx.type || 'unknown',
-						title,
-						options: ctx.elements.options.map((o) => o.innerText).join('\n')
-					});
+					return defaultAnswerWrapperHandler(
+						answererWrappers,
+						await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+					);
 				});
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
 		},
 		work: {
+			optionText: (option: HTMLElement) => extractTextWithImages(option).text,
 			type(ctx) {
 				const type = ctx.elements.type[0].textContent;
 				if (type?.includes('单选') || type?.includes('单项选择')) {
@@ -5808,12 +5841,8 @@ function hikeWork(
 		questionPositionSyncHandlerType: 'zhs-hike'
 	});
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
-		return titles
-			.filter((t) => t?.innerText)
-			.map((t) => (t ? optimizationElementWithImage(t).innerText : ''))
-			.join(',');
-	};
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => extractZhsTitles(titles);
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 
 	const worker = new HonghuWorker({
 		root: '.q_main',
@@ -5826,21 +5855,22 @@ function hikeWork(
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: (elements, ctx) => {
-			const title = titleTransform(elements.title);
+			const titleExtracted = titleTransformWithImages(elements.title);
+			const title = titleExtracted.text;
 			if (title) {
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep((period ?? 3) * 1000);
-					return defaultAnswerWrapperHandler(answererWrappers, {
-						type: ctx.type || 'unknown',
-						title,
-						options: ctx.elements.options.map((o) => o.innerText).join('\n')
-					});
+					return defaultAnswerWrapperHandler(
+						answererWrappers,
+						await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+					);
 				});
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
 		},
 		work: {
+			optionText: (option: HTMLElement) => extractTextWithImages(option).text,
 			type(ctx) {
 				const type = ctx.elements.type[0].textContent;
 				if (type?.includes('单选') || type?.includes('单项选择')) {
@@ -5938,15 +5968,8 @@ function hikeHomework(
 	// 	questionPositionSyncHandlerType: 'zhs-hike'
 	// });
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
-		return (
-			titles
-				.filter((t) => t?.innerText)
-				// 克隆后再补图片地址，避免改动答题页本身
-				.map((t) => (t ? optimizationElementWithImage(t, true).innerText : ''))
-				.join(',')
-		);
-	};
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => extractZhsTitles(titles);
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 
 	/** 创建答题器；漏题重试时只把剩下的题目交给它 */
 	const createWorker = (cfg: { roots?: HTMLElement[]; silentResults?: boolean } = {}) =>
@@ -5961,21 +5984,22 @@ function hikeHomework(
 			answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 			/** 默认搜题方法构造器 */
 			answerer: (elements, ctx) => {
-				const title = titleTransform(elements.title);
+				const titleExtracted = titleTransformWithImages(elements.title);
+				const title = titleExtracted.text;
 				if (title) {
 					return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 						await $.sleep((period ?? 3) * 1000);
-						return defaultAnswerWrapperHandler(answererWrappers, {
-							type: ctx.type || 'unknown',
-							title,
-							options: ctx.elements.options.map((o) => o.innerText).join('\n')
-						});
+						return defaultAnswerWrapperHandler(
+							answererWrappers,
+							await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+						);
 					});
 				} else {
 					throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 				}
 			},
 			work: {
+				optionText: (option: HTMLElement) => extractTextWithImages(option).text,
 				type(ctx) {
 					const type = ctx.elements.type[0].textContent;
 					if (type?.includes('单选') || type?.includes('单项选择')) {

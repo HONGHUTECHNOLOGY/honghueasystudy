@@ -1,5 +1,5 @@
 import { AnswererWrapper, SearchInformation, Result } from './interface';
-import { attachQuestionImages } from './question-images';
+import { attachQuestionImages, restoreQuestionImagePlaceholders } from './question-images';
 import { emitAnswerWebSearch, extractWebSearchInfo } from './web-search';
 import { request } from '../utils/request';
 import { $ } from '../../utils';
@@ -209,6 +209,8 @@ export async function defaultAnswerWrapperHandler(
 					: AnswerWrapperHandlerConfig.timeout_seconds ?? 60;
 			/** 通知宿主：开始请求（面板显示实时状态） */
 			emitAnswerProgress({ phase: 'start', name });
+			/** 图片解析结果：用于把模型答案里的「［图片N］」还原成 URL（卡片模式没有编号占位符） */
+			let restoreImages: { urls: string[]; resolved: (string | null | undefined)[] | undefined } | undefined;
 			try {
 				// 答案列表
 				let results: Result[] = [];
@@ -287,6 +289,7 @@ export async function defaultAnswerWrapperHandler(
 						} else {
 							const resolved = _questionImageResolver ? await _questionImageResolver(sourceImages) : sourceImages;
 							imagesAttached = attachQuestionImages(requestData, sourceImages, resolved);
+							if (imagesAttached > 0) restoreImages = { urls: sourceImages, resolved };
 						}
 					} catch (err) {
 						console.log('题目图片处理失败，按纯文字发送', err);
@@ -345,6 +348,10 @@ export async function defaultAnswerWrapperHandler(
 
 					// 只认最终结果：思考过程不能当答案
 					assertFinalAnswerPresent(responseData, parsed);
+
+					if (restoreImages) {
+						restoreQuestionImagePlaceholders(parsed, restoreImages.urls, restoreImages.resolved);
+					}
 
 					results = results.concat(parsed);
 					searchInfos.push({
@@ -410,6 +417,9 @@ export async function defaultAnswerWrapperHandler(
 									}
 								}
 								attachWebSearchInfo(retryResults, retryResponse, name);
+								if (restoreImages) {
+									restoreQuestionImagePlaceholders(retryResults, restoreImages.urls, restoreImages.resolved);
+								}
 								searchInfos.push({
 									url: wrapper.url,
 									name,

@@ -4063,6 +4063,29 @@ ${options.note}`;
     }
     return images.length;
   }
+  function restoreQuestionImagePlaceholders(results, originalUrls, resolved) {
+    const images = collectResolvedImages(originalUrls, resolved);
+    if (images.length === 0)
+      return 0;
+    const urlByIndex = /* @__PURE__ */ new Map();
+    for (const img of images)
+      urlByIndex.set(img.index, img.url);
+    let restored = 0;
+    for (const item of results || []) {
+      if (!item || typeof item.answer !== "string")
+        continue;
+      const next2 = item.answer.replace(/[［\[]\s*图片\s*(\d+)\s*[］\]]/g, (match, num) => {
+        const url = urlByIndex.get(Number(num));
+        if (!url)
+          return match;
+        restored++;
+        return url;
+      });
+      if (next2 !== item.answer)
+        item.answer = next2;
+    }
+    return restored;
+  }
   function stripQuestionImages(messages) {
     var _a;
     let removed = 0;
@@ -4255,6 +4278,7 @@ ${options.note}`;
         const declaredTimeout = Number(wrapper.timeout_seconds);
         const timeoutSeconds = Number.isFinite(declaredTimeout) && declaredTimeout > 0 ? declaredTimeout : (_a = AnswerWrapperHandlerConfig.timeout_seconds) != null ? _a : 60;
         emitAnswerProgress({ phase: "start", name });
+        let restoreImages;
         try {
           let results = [];
           if (method.toLocaleLowerCase() === "get") {
@@ -4296,6 +4320,8 @@ ${options.note}`;
               } else {
                 const resolved = _questionImageResolver ? await _questionImageResolver(sourceImages) : sourceImages;
                 imagesAttached = attachQuestionImages(requestData, sourceImages, resolved);
+                if (imagesAttached > 0)
+                  restoreImages = { urls: sourceImages, resolved };
               }
             } catch (err) {
               console.log("题目图片处理失败，按纯文字发送", err);
@@ -4338,6 +4364,9 @@ ${options.note}`;
             }
             attachWebSearchInfo(parsed, responseData2, name);
             assertFinalAnswerPresent(responseData2, parsed);
+            if (restoreImages) {
+              restoreQuestionImagePlaceholders(parsed, restoreImages.urls, restoreImages.resolved);
+            }
             results = results.concat(parsed);
             searchInfos.push({
               url: wrapper.url,
@@ -4392,6 +4421,9 @@ ${options.note}`;
                     }
                   }
                   attachWebSearchInfo(retryResults, retryResponse, name);
+                  if (restoreImages) {
+                    restoreQuestionImagePlaceholders(retryResults, restoreImages.urls, restoreImages.resolved);
+                  }
                   searchInfos.push({
                     url: wrapper.url,
                     name,
@@ -6740,23 +6772,176 @@ ${options.note}`;
     };
     return { startBtn, restartBtn, controlBtn };
   }
-  function optimizationElementWithImage(root2, clone_node = false) {
-    const clone = clone_node ? root2.cloneNode(true) : root2;
-    for (const img of Array.from(clone.querySelectorAll("img"))) {
-      if (Array.from(img.parentElement.querySelectorAll("span")).some(
-        (e) => {
+  function isMeaningfulQuestionImage(img) {
+    const w = img.naturalWidth || img.width || 0;
+    const h2 = img.naturalHeight || img.height || 0;
+    return !(w && h2 && w <= 32 && h2 <= 32);
+  }
+  const MATH_SYMBOL_MAP = {
+    "′": "'",
+    "″": "''",
+    "⁡": "",
+    "−": "-",
+    "⋅": "*",
+    "×": "*",
+    "÷": "/"
+  };
+  const MATH_SYMBOL_RE = new RegExp(`[${Object.keys(MATH_SYMBOL_MAP).join("")}]`, "g");
+  function extractMathJaxText(container2) {
+    const math = container2.querySelector('g[data-mml-node="math"]');
+    return math ? mmlNodeText(math) : "";
+  }
+  function mmlNodeText(node) {
+    const type = node.getAttribute("data-mml-node");
+    const kids = Array.from(node.children).filter((c) => c.hasAttribute("data-mml-node"));
+    const at = (i) => kids[i] ? mmlNodeText(kids[i]) : "";
+    switch (type) {
+      case "mi":
+      case "mo":
+      case "mn":
+      case "mtext": {
+        const chars = [];
+        node.querySelectorAll("path[data-c],use[data-c]").forEach((p) => {
+          chars.push(String.fromCodePoint(parseInt(p.getAttribute("data-c") || "0", 16)));
+        });
+        return chars.join("").normalize("NFKC").replace(MATH_SYMBOL_RE, (c) => {
           var _a;
-          return e.style.fontSize === "0px" && ((_a = e.textContent) == null ? void 0 : _a.includes(img.src));
-        }
-      )) {
-        continue;
+          return (_a = MATH_SYMBOL_MAP[c]) != null ? _a : c;
+        });
       }
-      const src2 = document.createElement("span");
-      src2.innerText = img.src;
-      src2.style.fontSize = "0px";
-      img.after(src2);
+      case "msup":
+        return `${at(0)}^{${at(1)}}`;
+      case "msub":
+        return `${at(0)}_{${at(1)}}`;
+      case "msubsup":
+        return `${at(0)}_{${at(1)}}^{${at(2)}}`;
+      case "mfrac":
+        return `(${at(0)})/(${at(1)})`;
+      case "msqrt":
+        return `√(${kids.map(mmlNodeText).join("")})`;
+      case "mroot":
+        return `√[${at(1)}](${at(0)})`;
+      case "munder":
+        return `${at(0)}_{${at(1)}}`;
+      case "mover":
+        return `${at(0)}^{${at(1)}}`;
+      case "munderover":
+        return `${at(0)}_{${at(1)}}^{${at(2)}}`;
+      case "mspace":
+        return " ";
+      default:
+        return kids.map(mmlNodeText).join("");
     }
-    return clone;
+  }
+  const BLOCK_TAGS = /* @__PURE__ */ new Set([
+    "ADDRESS",
+    "ARTICLE",
+    "ASIDE",
+    "BLOCKQUOTE",
+    "DD",
+    "DIV",
+    "DL",
+    "DT",
+    "FIELDSET",
+    "FIGCAPTION",
+    "FIGURE",
+    "FOOTER",
+    "FORM",
+    "H1",
+    "H2",
+    "H3",
+    "H4",
+    "H5",
+    "H6",
+    "HEADER",
+    "HR",
+    "LI",
+    "MAIN",
+    "NAV",
+    "OL",
+    "P",
+    "PRE",
+    "SECTION",
+    "TABLE",
+    "TBODY",
+    "TD",
+    "TFOOT",
+    "TH",
+    "THEAD",
+    "TR",
+    "UL"
+  ]);
+  function getElementDisplay(el) {
+    var _a;
+    try {
+      const view = (_a = el.ownerDocument) == null ? void 0 : _a.defaultView;
+      if (view && el.isConnected)
+        return view.getComputedStyle(el).display;
+    } catch {
+    }
+    return "";
+  }
+  function normalizeTextNode(text) {
+    return text.replace(/\s+/g, " ");
+  }
+  function isBlockElement(el, display) {
+    if (display)
+      return display !== "contents" && !display.startsWith("inline");
+    return BLOCK_TAGS.has(el.tagName);
+  }
+  function formatExtractedText(raw) {
+    return raw.replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{2,}/g, "\n").trim();
+  }
+  function extractTextWithImages(root2, opts) {
+    const parts = [];
+    const images = [];
+    const walk = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        parts.push(normalizeTextNode(node.textContent || ""));
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE)
+        return;
+      const el = node;
+      if (el.tagName === "IMG") {
+        const img = el;
+        if (!isMeaningfulQuestionImage(img))
+          return;
+        if ((opts == null ? void 0 : opts.imgFilter) && !opts.imgFilter(img))
+          return;
+        const url = img.src || img.currentSrc || img.getAttribute("data-src") || "";
+        if (!url)
+          return;
+        if (!/^(https?:|data:image)/i.test(url))
+          return;
+        parts.push(` ${url} `);
+        if (!images.includes(url))
+          images.push(url);
+        return;
+      }
+      if (el.tagName === "MJX-CONTAINER") {
+        const formula = extractMathJaxText(el);
+        if (formula)
+          parts.push(` ${formula} `);
+        return;
+      }
+      if (el.tagName === "BR") {
+        parts.push("\n");
+        return;
+      }
+      const display = getElementDisplay(el);
+      if (display === "none")
+        return;
+      const block = isBlockElement(el, display);
+      if (block)
+        parts.push("\n");
+      for (const child of Array.from(el.childNodes))
+        walk(child);
+      if (block)
+        parts.push("\n");
+    };
+    walk(root2);
+    return { text: formatExtractedText(parts.join("")), images };
   }
   function collectQuestionImages(elements2, limit = 6) {
     const urls = [];
@@ -6767,9 +6952,7 @@ ${options.note}`;
         const src2 = img.src || img.currentSrc || img.getAttribute("data-src") || "";
         if (!src2 || !/^(https?:|data:image)/i.test(src2))
           continue;
-        const w = img.naturalWidth || img.width || 0;
-        const h2 = img.naturalHeight || img.height || 0;
-        if (w && h2 && w <= 32 && h2 <= 32)
+        if (!isMeaningfulQuestionImage(img))
           continue;
         if (!urls.includes(src2))
           urls.push(src2);
@@ -6779,11 +6962,55 @@ ${options.note}`;
     }
     return urls;
   }
-  function createUnVisibleTextOfImage(img) {
-    const src2 = document.createElement("span");
-    src2.innerText = img.src;
-    src2.style.fontSize = "0px";
-    img.after(src2);
+  const DEFAULT_ANSWER_IMAGES_LIMIT$1 = 30;
+  function answerImagesLimit$1() {
+    var _a;
+    try {
+      const raw = Number((_a = CommonProject.scripts.settings.cfg) == null ? void 0 : _a.answerImagesLimit);
+      if (Number.isFinite(raw) && raw >= 1)
+        return Math.floor(raw);
+    } catch {
+    }
+    return DEFAULT_ANSWER_IMAGES_LIMIT$1;
+  }
+  const QUESTION_TYPE_LABELS = {
+    single: "单选题",
+    multiple: "多选题",
+    judgement: "判断题",
+    completion: "填空题",
+    reader: "阅读理解",
+    fill: "完形填空",
+    line: "连线题",
+    unknown: "未标注题型"
+  };
+  async function buildAnswererEnv(params) {
+    const limit = typeof params.imagesLimit === "number" && params.imagesLimit >= 1 ? Math.floor(params.imagesLimit) : answerImagesLimit$1();
+    const allUrls = [];
+    for (const url of [...params.titleImages || [], ...params.optionImages || []]) {
+      if (typeof url === "string" && url && !allUrls.includes(url))
+        allUrls.push(url);
+    }
+    const images = allUrls.slice(0, limit);
+    const optionTexts = (params.optionTexts || []).map((text) => String(text != null ? text : ""));
+    const type = params.type || "unknown";
+    const hasAiWrapper = (params.answererWrappers || []).some((wrapper) => wrapper && wrapper.name === "AI答题");
+    let questionCard;
+    if (images.length >= 2 && hasAiWrapper && aiQuestionCardEnabled()) {
+      questionCard = await buildQuestionCardImage({
+        title: params.title,
+        options: optionTexts,
+        imageUrls: images,
+        typeLabel: params.typeLabel || QUESTION_TYPE_LABELS[type] || QUESTION_TYPE_LABELS.unknown
+      }).catch(() => void 0);
+    }
+    return {
+      type,
+      title: params.title,
+      options: optionTexts.join("\n"),
+      images,
+      imagesLimit: limit,
+      ...questionCard ? { questionCard } : {}
+    };
   }
   function simplifyWorkResult(results, titleTransform) {
     var _a, _b, _c, _d, _e, _f;
@@ -10530,15 +10757,15 @@ ${options.note}`;
     const clean = (text2) => String(text2 || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
     let text = "";
     try {
-      text = clean(optimizationElementWithImage(el, true).innerText);
+      text = clean(extractTextWithImages(el).text);
     } catch {
       text = "";
     }
     return text || clean(el.textContent || "");
   }
-  function extractVideoQuizTitle(root2, optionTexts) {
+  function extractVideoQuizTitleResult(root2, optionTexts) {
     const normalizedOptions = optionTexts.map(normalizeQuizText).filter(Boolean);
-    let text = "";
+    let extracted = { text: "", images: [] };
     try {
       const clone = root2.cloneNode(true);
       clone.querySelectorAll(".el-pagination, .el-pager").forEach((node) => node.remove());
@@ -10551,11 +10778,12 @@ ${options.note}`;
           node.remove();
         }
       }
-      text = clone.textContent || "";
+      extracted = extractTextWithImages(clone);
     } catch {
-      text = root2.textContent || "";
+      extracted = { text: root2.textContent || "", images: [] };
     }
-    return text.replace(/\u00a0/g, " ").replace(/\s+/g, " ").replace(/\d+(\.\d+)?\s*分/g, " ").replace(/[（(【\[]?\s*(单选题|多选题|判断题|填空题)\s*[)）】\]]?/g, " ").replace(QUIZ_NOISE_TEXT, " ").replace(/\s+/g, " ").trim().replace(/^(\d+[、.．)）]\s*|第\s*\d+\s*题\s*[:：]?\s*)/, "").replace(/^[[【(（]\s*(单选题|多选题|判断题|填空题)\s*[\]】)）]\s*/, "").trim();
+    const title = extracted.text.replace(/\u00a0/g, " ").replace(/\s+/g, " ").replace(/\d+(\.\d+)?\s*分/g, " ").replace(/[（(【\[]?\s*(单选题|多选题|判断题|填空题)\s*[)）】\]]?/g, " ").replace(QUIZ_NOISE_TEXT, " ").replace(/\s+/g, " ").trim().replace(/^(\d+[、.．)）]\s*|第\s*\d+\s*题\s*[:：]?\s*)/, "").replace(/^[[【(（]\s*(单选题|多选题|判断题|填空题)\s*[\]】)）]\s*/, "").trim();
+    return { title, images: extracted.images };
   }
   function guessVideoQuizType(optionElements, root2) {
     const first = optionElements[0];
@@ -10694,11 +10922,17 @@ ${options.note}`;
       }
       throw new Error(reason);
     }
-    const infos = await defaultAnswerWrapperHandler(wrappers, {
-      title: opts.title,
-      options: opts.optionTexts.join("\n"),
-      type: opts.type
-    });
+    const infos = await defaultAnswerWrapperHandler(
+      wrappers,
+      await buildAnswererEnv({
+        answererWrappers: wrappers,
+        type: opts.type,
+        title: opts.title,
+        titleImages: opts.titleImages,
+        optionTexts: opts.optionTexts,
+        optionImages: opts.optionImages
+      })
+    );
     if (cacheKey && infos.some((info) => info.results.length > 0)) {
       quizAnswerCache.set(cacheKey, infos);
       if (quizAnswerCache.size > QUIZ_ANSWER_CACHE_MAX) {
@@ -10714,8 +10948,10 @@ ${options.note}`;
     if (optionElements.length === 0) {
       return { ok: false, title: "", answers: [], error: "未找到选项" };
     }
+    const optionContents = optionElements.map((el) => extractTextWithImages(el));
     const optionTexts = optionElements.map(getQuizOptionText);
-    const title = extractVideoQuizTitle(opts.root, optionTexts);
+    const titleResult = extractVideoQuizTitleResult(opts.root, optionTexts);
+    const title = titleResult.title;
     if (!title) {
       return { ok: false, title: "", answers: [], error: "未识别到题干" };
     }
@@ -10726,6 +10962,8 @@ ${options.note}`;
         title,
         optionTexts,
         type,
+        titleImages: titleResult.images,
+        optionImages: optionContents.flatMap((r) => r.images),
         answererWrappers: opts.answererWrappers
       });
     } catch (error) {
@@ -10736,9 +10974,12 @@ ${options.note}`;
     }
     const picked = [];
     try {
-      const resolver = createDefaultQuestionResolver({
-        answerSeparators: getAnswerSeparators()
-      })[type];
+      const resolver = createDefaultQuestionResolver(
+        {
+          answerSeparators: getAnswerSeparators()
+        },
+        (option) => getQuizOptionText(option)
+      )[type];
       await resolver(infos, optionElements, async (_t, _answer, option) => {
         if (option && picked.indexOf(option) === -1) {
           picked.push(option);
@@ -10786,6 +11027,26 @@ ${options.note}`;
       };
     }
     return { ok: true, title, answers: picked.map(getQuizOptionText) };
+  }
+  function extractZhsTitles(titles) {
+    const results = (titles || []).filter((t) => {
+      var _a;
+      return !!t && (!!((_a = t.innerText) == null ? void 0 : _a.trim()) || !!t.querySelector("img"));
+    }).map((t) => extractTextWithImages(t));
+    return { text: results.map((r) => r.text).join(","), images: results.flatMap((r) => r.images) };
+  }
+  async function buildZhsAnswerEnv(params) {
+    var _a, _b, _c;
+    const extract = params.optionExtract || ((option) => extractTextWithImages(option));
+    const optionResults = (((_b = (_a = params.ctx) == null ? void 0 : _a.elements) == null ? void 0 : _b.options) || []).filter(Boolean).map((option) => extract(option));
+    return buildAnswererEnv({
+      answererWrappers: params.answererWrappers,
+      type: ((_c = params.ctx) == null ? void 0 : _c.type) || "unknown",
+      title: params.title.text,
+      titleImages: params.title.images || [],
+      optionTexts: optionResults.map((r) => r.text),
+      optionImages: optionResults.flatMap((r) => r.images)
+    });
   }
   const state$8 = {
     study: {
@@ -14222,15 +14483,20 @@ ${options.note}`;
       questionPositionSyncHandlerType: "zhs-gxk"
     });
     const allExamParts = ((_c = ((_b = (_a = workInfo == null ? void 0 : workInfo.rt) == null ? void 0 : _a.examBase) == null ? void 0 : _b.workExamParts) || []) == null ? void 0 : _c.map((p) => p.questionDtos).flat()) || [];
-    const titleTransform = (_, index) => {
+    const titleTransformWithImages = (_, index) => {
       var _a2;
       const div = lib.h("div");
       div.innerHTML = ((_a2 = allExamParts[index]) == null ? void 0 : _a2.name) || "题目读取失败";
-      return removeRedundantWords(
-        optimizationElementWithImage(div, true).innerText || "",
-        redundanceWordsText.split("\n")
-      );
+      const extracted = extractTextWithImages(div);
+      return {
+        text: removeRedundantWords(extracted.text || "", redundanceWordsText.split("\n")),
+        images: extracted.images
+      };
     };
+    const titleTransform = (titles, index) => titleTransformWithImages(titles, index).text;
+    const gxkOptionExtract = (option) => extractTextWithImages(option, {
+      imgFilter: (img) => !!img.closest(".node_detail")
+    });
     let request_index = 0;
     const worker = new HonghuWorker({
       root: ".examPaper_subject",
@@ -14241,7 +14507,6 @@ ${options.note}`;
             if (img.dataset.src) {
               img.src = img.dataset.src;
             }
-            createUnVisibleTextOfImage(img);
           }
           return t;
         })
@@ -14250,22 +14515,32 @@ ${options.note}`;
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
         const index = request_index++;
-        const domTitle = (elements2.title || []).map((t) => t ? optimizationElementWithImage(t, true).innerText : "").join(" ").trim();
-        const title = domTitle ? removeRedundantWords(domTitle, redundanceWordsText.split("\n")) : titleTransform(void 0, index);
+        const domResults = (elements2.title || []).filter(Boolean).map((t) => extractTextWithImages(t));
+        const domTitle = removeRedundantWords(
+          domResults.map((r) => r.text).join(" ").trim(),
+          redundanceWordsText.split("\n")
+        );
+        const titleExtracted = domTitle ? { text: domTitle, images: domResults.flatMap((r) => r.images) } : titleTransformWithImages(void 0, index);
+        const title = titleExtracted.text;
         if (title) {
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await lib.$.sleep((period != null ? period : 3) * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: ctx.type || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => o.innerText).join("\n")
-            });
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildZhsAnswerEnv({
+                answererWrappers,
+                ctx,
+                title: titleExtracted,
+                optionExtract: gxkOptionExtract
+              })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => gxkOptionExtract(option).text,
         type(ctx) {
           var _a2, _b2, _c2, _d;
           const type = (_d = (_c2 = (_b2 = (_a2 = ctx.elements.title[0].parentElement) == null ? void 0 : _a2.parentElement) == null ? void 0 : _b2.querySelector(".subject_type")) == null ? void 0 : _c2.textContent) == null ? void 0 : _d.trim();
@@ -14400,9 +14675,8 @@ ${options.note}`;
   function xnkWork({ answererWrappers, period, thread, answerSeparators }) {
     lib.$message.info({ content: "开始作业" });
     CommonProject.scripts.workResults.methods.init();
-    const titleTransform = (titles) => {
-      return titles.filter((t) => t == null ? void 0 : t.innerText).map((t) => t ? optimizationElementWithImage(t).innerText : "").join(",");
-    };
+    const titleTransformWithImages = (titles) => extractZhsTitles(titles);
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const workResults = [];
     let currentQuestionNo = 0;
     const createPendingWorkResult = (questionNo) => ({
@@ -14457,21 +14731,22 @@ ${options.note}`;
       thread: thread != null ? thread : 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await lib.$.sleep((period != null ? period : 3) * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: ctx.type || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => o.innerText).join("\n")
-            });
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => extractTextWithImages(option).text,
         async handler(type, answer, option, ctx) {
           if (type === "judgement" || type === "single" || type === "multiple") {
             const input = option.querySelector("input");
@@ -14577,9 +14852,8 @@ ${options.note}`;
       closeable: false
     });
     CommonProject.scripts.workResults.methods.init();
-    const titleTransform = (titles) => {
-      return titles.filter((t) => t == null ? void 0 : t.innerText).map((t) => t ? optimizationElementWithImage(t).innerText : "").join(",");
-    };
+    const titleTransformWithImages = (titles) => extractZhsTitles(titles);
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const workResults = [];
     let totalQuestionCount = 0;
     let requestedCount = 0;
@@ -14593,7 +14867,8 @@ ${options.note}`;
       thread: thread != null ? thread : 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: async (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
           const collected = await lookupMasteryAnswer(title);
           if (collected) {
@@ -14613,17 +14888,17 @@ ${options.note}`;
           }
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await lib.$.sleep((period != null ? period : 3) * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: ctx.type || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => o.innerText).join("\n")
-            });
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => extractTextWithImages(option).text,
         type(ctx) {
           var _a, _b, _c;
           const type = (_c = (_b = (_a = ctx.elements.title[0]) == null ? void 0 : _a.parentElement) == null ? void 0 : _b.querySelector(".letterSortNum")) == null ? void 0 : _c.textContent;
@@ -14843,9 +15118,8 @@ ${options.note}`;
       closeable: false
     });
     CommonProject.scripts.workResults.methods.init();
-    const titleTransform = (titles) => {
-      return titles.filter((t) => t == null ? void 0 : t.innerText).map((t) => t ? optimizationElementWithImage(t).innerText : "").join(",");
-    };
+    const titleTransformWithImages = (titles) => extractZhsTitles(titles);
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const workResults = [];
     let totalQuestionCount = 0;
     let requestedCount = 0;
@@ -14860,21 +15134,22 @@ ${options.note}`;
       thread: thread != null ? thread : 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await lib.$.sleep((period != null ? period : 3) * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: ctx.type || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => o.innerText).join("\n")
-            });
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => extractTextWithImages(option).text,
         type(ctx) {
           const type = ctx.elements.type[0].textContent;
           if ((type == null ? void 0 : type.includes("单选")) || (type == null ? void 0 : type.includes("单项选择"))) {
@@ -14976,9 +15251,8 @@ ${options.note}`;
     CommonProject.scripts.workResults.methods.init({
       questionPositionSyncHandlerType: "zhs-fusion"
     });
-    const titleTransform = (titles) => {
-      return titles.filter((t) => t == null ? void 0 : t.innerText).map((t) => t ? optimizationElementWithImage(t).innerText : "").join(",");
-    };
+    const titleTransformWithImages = (titles) => extractZhsTitles(titles);
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const worker = new HonghuWorker({
       root: ".exam-item",
       elements: {
@@ -14989,21 +15263,22 @@ ${options.note}`;
       thread: thread != null ? thread : 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await lib.$.sleep((period != null ? period : 3) * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: ctx.type || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => o.innerText).join("\n")
-            });
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => extractTextWithImages(option).text,
         type(ctx) {
           const type = ctx.elements.type[0].textContent;
           if ((type == null ? void 0 : type.includes("单选")) || (type == null ? void 0 : type.includes("单项选择"))) {
@@ -15068,9 +15343,8 @@ ${options.note}`;
     CommonProject.scripts.workResults.methods.init({
       questionPositionSyncHandlerType: "zhs-hike"
     });
-    const titleTransform = (titles) => {
-      return titles.filter((t) => t == null ? void 0 : t.innerText).map((t) => t ? optimizationElementWithImage(t).innerText : "").join(",");
-    };
+    const titleTransformWithImages = (titles) => extractZhsTitles(titles);
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const worker = new HonghuWorker({
       root: ".q_main",
       elements: {
@@ -15081,21 +15355,22 @@ ${options.note}`;
       thread: thread != null ? thread : 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await lib.$.sleep((period != null ? period : 3) * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: ctx.type || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => o.innerText).join("\n")
-            });
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => extractTextWithImages(option).text,
         type(ctx) {
           const type = ctx.elements.type[0].textContent;
           if ((type == null ? void 0 : type.includes("单选")) || (type == null ? void 0 : type.includes("单项选择"))) {
@@ -15172,9 +15447,8 @@ ${options.note}`;
   function hikeHomework(remotePage, { answererWrappers, period, thread, answerSeparators }, options = {}) {
     const isExam2 = location.pathname.includes("/stu-exam/answer-exam");
     lib.$message.info({ content: isExam2 ? "开始考试答题" : "开始作业" });
-    const titleTransform = (titles) => {
-      return titles.filter((t) => t == null ? void 0 : t.innerText).map((t) => t ? optimizationElementWithImage(t, true).innerText : "").join(",");
-    };
+    const titleTransformWithImages = (titles) => extractZhsTitles(titles);
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const createWorker = (cfg = {}) => {
       var _a;
       return new HonghuWorker({
@@ -15187,21 +15461,22 @@ ${options.note}`;
         thread: thread != null ? thread : 1,
         answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
         answerer: (elements2, ctx) => {
-          const title = titleTransform(elements2.title);
+          const titleExtracted = titleTransformWithImages(elements2.title);
+          const title = titleExtracted.text;
           if (title) {
             return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
               await lib.$.sleep((period != null ? period : 3) * 1e3);
-              return defaultAnswerWrapperHandler(answererWrappers, {
-                type: ctx.type || "unknown",
-                title,
-                options: ctx.elements.options.map((o) => o.innerText).join("\n")
-              });
+              return defaultAnswerWrapperHandler(
+                answererWrappers,
+                await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+              );
             });
           } else {
             throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
           }
         },
         work: {
+          optionText: (option) => extractTextWithImages(option).text,
           type(ctx) {
             const type = ctx.elements.type[0].textContent;
             if ((type == null ? void 0 : type.includes("单选")) || (type == null ? void 0 : type.includes("单项选择"))) {
@@ -18977,9 +19252,6 @@ ${options.note}`;
   }
   const REDO_PLAN_TTL_MS = 20 * 60 * 1e3;
   const WORK_REDO_TRACE_KEY = "cx.work.aiRedo.trace";
-  function aiAnswererEnabled(wrappers) {
-    return (wrappers || []).some((wrapper) => wrapper && wrapper.name === "AI答题");
-  }
   const PAPER_TYPE_LABELS = {
     single: "单选题",
     multiple: "多选题",
@@ -18990,6 +19262,19 @@ ${options.note}`;
     line: "连线题",
     unknown: "未标注题型"
   };
+  async function buildCxAnswerEnv(params) {
+    const optionExtracts = params.type === "completion" ? [] : (params.optionElements || []).filter(Boolean).map((o) => extractTextWithImages(o));
+    return buildAnswererEnv({
+      answererWrappers: params.answererWrappers,
+      type: params.type,
+      title: params.title,
+      optionTexts: optionExtracts.map((r) => r.text),
+      titleImages: params.titleImages,
+      optionImages: optionExtracts.flatMap((r) => r.images),
+      imagesLimit: answerImagesLimit(),
+      typeLabel: PAPER_TYPE_LABELS[params.type]
+    });
+  }
   let lastRedoAiError = "";
   function failRedo(reason) {
     lastRedoAiError = String(reason || "未知原因").replace(/\s+/g, " ").slice(0, 160);
@@ -19503,6 +19788,9 @@ ${lines}`;
     if (!targets.length)
       return [];
     const textOf = (option) => {
+      const extracted = extractTextWithImages(option).text.trim();
+      if (extracted)
+        return extracted;
       const own = String(option.innerText || option.textContent || "").trim();
       if (own)
         return own;
@@ -19628,7 +19916,7 @@ ${lines}`;
       const ctx = item && item.ctx;
       const title = ctx ? titleTransform(ctx.elements.title || []) : "";
       const options = (((_a = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _a.options) || []).map(
-        (option) => optimizationElementWithImage(option, true).innerText.trim()
+        (option) => extractTextWithImages(option).text.trim()
       );
       const images = collectQuestionImages(
         [...((_b = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _b.title) || [], ...((_c = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _c.options) || []],
@@ -19791,8 +20079,9 @@ ${lines}`;
         duration: 0
       });
     }
-    const workOrExamQuestionTitleTransform = (titles) => {
+    const workOrExamQuestionTitleTransformWithImages = (titles) => {
       const is_multiple_question = titles.length > 1;
+      const images = [];
       const optimizationTitle = titles.map((el, i) => {
         var _a2, _b2;
         if (el) {
@@ -19802,15 +20091,19 @@ ${lines}`;
             (_a2 = childNodes[0]) == null ? void 0 : _a2.remove();
             (_b2 = childNodes[0]) == null ? void 0 : _b2.remove();
           }
-          return optimizationElementWithImage(titleCloneEl, true).innerText;
+          const extracted = extractTextWithImages(titleCloneEl);
+          images.push(...extracted.images);
+          return extracted.text;
         }
         return "";
       }).join("\n");
-      return removeRedundantWords(
+      const text = removeRedundantWords(
         StringUtils.of(optimizationTitle).nowrap(is_multiple_question ? "\n" : " ").nospace().toString().trim(),
         redundanceWordsText.split("\n")
       );
+      return { text, images };
     };
+    const workOrExamQuestionTitleTransform = (titles) => workOrExamQuestionTitleTransformWithImages(titles).text;
     const worker = new HonghuWorker({
       root: ".questionLi",
       elements: {
@@ -19837,7 +20130,8 @@ ${lines}`;
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
         if (elements2.title) {
-          const title = workOrExamQuestionTitleTransform(elements2.title);
+          const titleExtracted = workOrExamQuestionTitleTransformWithImages(elements2.title);
+          const title = titleExtracted.text;
           if (title) {
             const typeInput = elements2.type[0];
             const type2 = (typeInput ? getQuestionType$1(parseInt(typeInput.value)) : void 0) || "unknown";
@@ -19845,22 +20139,16 @@ ${lines}`;
               ctx.type = type2;
             const searchFresh = async () => {
               await $.sleep((period != null ? period : 3) * 1e3);
-              const optionTexts = type2 === "completion" ? [] : ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText);
-              const images = collectQuestionImages([...elements2.title, ...ctx.elements.options]);
-              const questionCard = images.length >= 2 && aiAnswererEnabled(answererWrappers) ? await buildQuestionCardImage({
-                title,
-                options: optionTexts,
-                imageUrls: images,
-                typeLabel: PAPER_TYPE_LABELS[type2]
-              }) : void 0;
-              return defaultAnswerWrapperHandler(answererWrappers, {
-                type: type2,
-                title,
-                options: optionTexts.join("\n"),
-                images,
-                imagesLimit: answerImagesLimit(),
-                questionCard
-              });
+              return defaultAnswerWrapperHandler(
+                answererWrappers,
+                await buildCxAnswerEnv({
+                  answererWrappers,
+                  type: type2,
+                  title,
+                  titleImages: titleExtracted.images,
+                  optionElements: ctx.elements.options
+                })
+              );
             };
             if (hasOverride) {
               const redoAnswer = lookupOverrideAnswer(aiOverride, title);
@@ -19934,10 +20222,10 @@ ${lines}`;
           }
         }
         if (type2 && (type2 === "completion" || type2 === "multiple" || type2 === "judgement" || type2 === "single")) {
-          const resolver = createDefaultQuestionResolver(ctx)[type2];
+          const resolver = createDefaultQuestionResolver(ctx, (option) => extractTextWithImages(option).text)[type2];
           return await resolver(
             searchInfos,
-            elements2.options.map((option) => optimizationElementWithImage(option)),
+            elements2.options,
             async (type3, answer, option) => {
               var _a3, _b3, _c3;
               if (type3 === "judgement" || type3 === "single" || type3 === "multiple") {
@@ -21592,13 +21880,22 @@ ${lines}`;
       CORSUtils.panelNormal();
       CommonProject.scripts.workResults.methods.init();
       CORSUtils.pinWorkPanel();
-      const chapterTestTaskQuestionTitleTransform = (titles) => {
+      const chapterTestTaskQuestionTitleTransformWithImages = (titles) => {
+        const images = [];
         const removed = removeRedundantWords(
-          titles.map((t) => t ? optimizationElementWithImage(t, true).innerText : "").join(","),
+          titles.map((t) => {
+            if (!t)
+              return "";
+            const extracted = extractTextWithImages(t);
+            images.push(...extracted.images);
+            return extracted.text;
+          }).join(","),
           redundanceWordsText.split("\n")
         );
-        return removed.trim().replace(/^\d+[。、.]/, "").replace(/^\(\d+\)\s*/, "").replace(/（\d+\.\d+分）/, "").replace(/\(..题, \d+?分\)/, "").replace(/\(..题, \d+\.\d+分\)/, "").replace(/[[(【（](..题|名词解释|完形填空|阅读理解)[\])】）]/, "").trim();
+        const text = removed.trim().replace(/^\d+[。、.]/, "").replace(/^\(\d+\)\s*/, "").replace(/（\d+\.\d+分）/, "").replace(/\(..题, \d+?分\)/, "").replace(/\(..题, \d+\.\d+分\)/, "").replace(/[[(【（](..题|名词解释|完形填空|阅读理解)[\])】）]/, "").trim();
+        return { text, images };
       };
+      const chapterTestTaskQuestionTitleTransform = (titles) => chapterTestTaskQuestionTitleTransformWithImages(titles).text;
       const createWorker = (roots) => new HonghuWorker({
         root: roots,
         elements: {
@@ -21615,29 +21912,24 @@ ${lines}`;
         thread: thread != null ? thread : 1,
         answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
         answerer: (elements2, ctx) => {
-          const title = chapterTestTaskQuestionTitleTransform(elements2.title);
+          const titleExtracted = chapterTestTaskQuestionTitleTransformWithImages(elements2.title);
+          const title = titleExtracted.text;
           if (title) {
             const type = resolveQuestionType(elements2);
             if (type && type !== "unknown")
               ctx.type = type;
             const searchFresh = async () => {
               await $.sleep((period != null ? period : 3) * 1e3);
-              const optionTexts = type === "completion" ? [] : ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText);
-              const images = collectQuestionImages([...elements2.title, ...ctx.elements.options]);
-              const questionCard = images.length >= 2 && aiAnswererEnabled(answererWrappers) ? await buildQuestionCardImage({
-                title,
-                options: optionTexts,
-                imageUrls: images,
-                typeLabel: PAPER_TYPE_LABELS[type]
-              }) : void 0;
-              return defaultAnswerWrapperHandler(answererWrappers, {
-                type,
-                title,
-                options: optionTexts.join("\n"),
-                images,
-                imagesLimit: answerImagesLimit(),
-                questionCard
-              });
+              return defaultAnswerWrapperHandler(
+                answererWrappers,
+                await buildCxAnswerEnv({
+                  answererWrappers,
+                  type,
+                  title,
+                  titleImages: titleExtracted.images,
+                  optionElements: ctx.elements.options
+                })
+              );
             };
             if (hasChapterOverride) {
               const redoAnswer = lookupOverrideAnswer(chapterOverride, title);
@@ -21712,7 +22004,10 @@ ${lines}`;
             }
           }
           if (type && (type === "completion" || type === "multiple" || type === "judgement" || type === "single")) {
-            const resolver = createDefaultQuestionResolver(ctx)[type];
+            const resolver = createDefaultQuestionResolver(
+              ctx,
+              (option) => extractTextWithImages(option).text
+            )[type];
             const handler = async (type2, answer, option, ctx2) => {
               var _a3, _b3, _c3, _d2, _e2, _f, _g, _h;
               if (type2 === "judgement" || type2 === "single" || type2 === "multiple") {
@@ -21736,11 +22031,7 @@ ${lines}`;
                 }
               }
             };
-            return await resolver(
-              searchInfos,
-              elements2.options.map((option) => optimizationElementWithImage(option)),
-              handler
-            );
+            return await resolver(searchInfos, elements2.options, handler);
           } else if (type && type === "line") {
             const select = (el, opt_val) => {
               const selected = el.querySelector(`option[selected]`);
@@ -22873,18 +23164,23 @@ ${lines}`;
     lib.$message.info("开始作业");
     CommonProject.scripts.workResults.methods.init();
     console.log({ answererWrappers, period, thread });
-    const titleTransform = (titles) => {
-      return titles.filter((t) => t == null ? void 0 : t.innerText).map((t) => {
+    const titleTransformWithImages = (titles) => {
+      const images = [];
+      const text = titles.filter((t) => !!t && (!!t.innerText || !!t.querySelector("img"))).map((t) => {
         var _a, _b;
         if (t) {
           const title = t.cloneNode(true);
           (_a = title.querySelector('[name*="questionIndex"]')) == null ? void 0 : _a.remove();
           (_b = title.querySelector(".q_score")) == null ? void 0 : _b.remove();
-          return title.innerText.trim().replace(/^、/, "") || "";
+          const extracted = extractTextWithImages(title);
+          images.push(...extracted.images);
+          return extracted.text.trim().replace(/^、/, "") || "";
         }
         return "";
       }).join(",");
+      return { text, images };
     };
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const workResults = [];
     let totalQuestionCount = 0;
     let requestedCount = 0;
@@ -22904,15 +23200,24 @@ ${lines}`;
       thread: thread != null ? thread : 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
+          const type = getType(ctx.elements.options) || "unknown";
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await $.sleep((period != null ? period : 3) * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: getType(ctx.elements.options) || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => o.innerText).join("\n")
-            });
+            const optionExtracts = ctx.elements.options.map((o) => extractTextWithImages(o));
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildAnswererEnv({
+                answererWrappers,
+                type,
+                title,
+                titleImages: titleExtracted.images,
+                optionTexts: optionExtracts.map((r) => r.text),
+                optionImages: optionExtracts.flatMap((r) => r.images)
+              })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
@@ -22938,7 +23243,7 @@ ${lines}`;
             }
           }
         } else {
-          const resolver = createDefaultQuestionResolver(ctx)[type];
+          const resolver = createDefaultQuestionResolver(ctx, (option) => extractTextWithImages(option).text)[type];
           const res = await resolver(ctx.searchInfos, ctx.elements.options, (type2, answer, option) => {
             var _a, _b;
             if (type2 === "judgement" || type2 === "single" || type2 === "multiple") {
@@ -23011,15 +23316,19 @@ ${lines}`;
     lib.$message.info("开始作业");
     CommonProject.scripts.workResults.methods.init();
     console.log({ answererWrappers, period, thread });
-    const titleTransform = (titles) => {
-      return titles.filter((t) => (t == null ? void 0 : t.innerText) || (t == null ? void 0 : t.querySelector("img"))).map((t) => {
+    const titleTransformWithImages = (titles) => {
+      const images = [];
+      const text = titles.filter((t) => !!t && (!!t.innerText || !!t.querySelector("img"))).map((t) => {
         if (t) {
-          const el = optimizationElementWithImage(t, true);
-          return (el.textContent || "").replace(/\s+/g, " ").trim() || "";
+          const extracted = extractTextWithImages(t);
+          images.push(...extracted.images);
+          return extracted.text.replace(/\s+/g, " ").trim() || "";
         }
         return "";
       }).join(",");
+      return { text, images };
     };
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const workResults = [];
     let totalQuestionCount = 0;
     let requestedCount = 0;
@@ -23039,21 +23348,31 @@ ${lines}`;
       thread: thread != null ? thread : 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
+          const type = getType(ctx.elements.options) || "unknown";
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await $.sleep((period != null ? period : 3) * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: getType(ctx.elements.options) || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join("\n")
-            });
+            const optionExtracts = ctx.elements.options.map((o) => extractTextWithImages(o));
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildAnswererEnv({
+                answererWrappers,
+                type,
+                title,
+                titleImages: titleExtracted.images,
+                optionTexts: optionExtracts.map((r) => r.text),
+                optionImages: optionExtracts.flatMap((r) => r.images)
+              })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => extractTextWithImages(option).text,
         type: (ctx) => {
           return getType(ctx.elements.options);
         },
@@ -23077,9 +23396,7 @@ ${lines}`;
         }
       },
       onElementSearched(elements2, root2) {
-        var _a;
         console.log("elements", elements2);
-        (_a = elements2.options) == null ? void 0 : _a.forEach((option) => optimizationElementWithImage(option));
       },
       onResultsUpdate(currentResult) {
         var _a;
@@ -23682,9 +23999,14 @@ ${lines}`;
     CommonProject.scripts.workResults.methods.init({
       questionPositionSyncHandlerType: "zjy"
     });
-    const titleTransform = (titles) => {
-      return titles.filter((t) => t == null ? void 0 : t.innerText).map((t) => t == null ? void 0 : t.innerText).join(",");
+    const titleTransformWithImages = (titles) => {
+      const results = (titles || []).filter((t) => {
+        var _a;
+        return !!t && (!!((_a = t.innerText) == null ? void 0 : _a.trim()) || !!t.querySelector("img"));
+      }).map((t) => extractTextWithImages(t));
+      return { text: results.map((r) => r.text).join(","), images: results.flatMap((r) => r.images) };
     };
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const worker = new HonghuWorker({
       root: ".subjectDet",
       elements: {
@@ -23694,21 +24016,30 @@ ${lines}`;
       thread: thread != null ? thread : 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await $.sleep((period != null ? period : 3) * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: ctx.type || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => o.innerText).join("\n")
-            });
+            const optionExtracts = ctx.elements.options.map((o) => extractTextWithImages(o));
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildAnswererEnv({
+                answererWrappers,
+                type: ctx.type || "unknown",
+                title,
+                titleImages: titleExtracted.images,
+                optionTexts: optionExtracts.map((r) => r.text),
+                optionImages: optionExtracts.flatMap((r) => r.images)
+              })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => extractTextWithImages(option).text,
         type(ctx) {
           const options = ctx.elements.options;
           const radio_len = options.map((o) => o.querySelector('[type="radio"]')).reduce((a, b) => {
@@ -24355,18 +24686,22 @@ ${lines}`;
     CommonProject.scripts.workResults.methods.init({
       questionPositionSyncHandlerType: "icourse"
     });
-    const titleTransform = (titles) => {
-      return removeRedundantWords(
-        titles.filter((t) => (t == null ? void 0 : t.innerText) || (t == null ? void 0 : t.querySelector("img"))).map((t) => {
+    const titleTransformWithImages = (titles) => {
+      const images = [];
+      const text = removeRedundantWords(
+        titles.filter((t) => !!t && (!!t.innerHTML || !!t.querySelector("img"))).map((t) => {
           if (t) {
-            const el = optimizationElementWithImage(t, true);
-            return (el.textContent || "").replace(/\s+/g, " ").trim() || "";
+            const extracted = extractTextWithImages(t);
+            images.push(...extracted.images);
+            return extracted.text.replace(/\s+/g, " ").trim() || "";
           }
           return "";
         }).filter((t) => t.trim() !== "").join(",").replace(/[\u200A-\u200F]/g, ""),
         redundanceWordsText.split("\n")
       );
+      return { text, images };
     };
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const work_type = type;
     const worker = new HonghuWorker({
       root: type === "exam" ? "[class*=questionBody]" : ".u-questionItem",
@@ -24377,21 +24712,30 @@ ${lines}`;
       thread: 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await $.sleep(5 * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: ctx.type || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join("\n")
-            });
+            const optionExtracts = ctx.elements.options.map((o) => extractTextWithImages(o));
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildAnswererEnv({
+                answererWrappers,
+                type: ctx.type || "unknown",
+                title,
+                titleImages: titleExtracted.images,
+                optionTexts: optionExtracts.map((r) => r.text),
+                optionImages: optionExtracts.flatMap((r) => r.images)
+              })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => extractTextWithImages(option).text,
         async handler(type2, answer, option) {
           var _a;
           if (type2 === "judgement" || type2 === "single" || type2 === "multiple") {
@@ -24427,7 +24771,6 @@ ${lines}`;
       },
       onElementSearched(elements2, root2) {
         elements2.options.forEach((el) => {
-          optimizationElementWithImage(el);
           const correct = el.querySelector(".u-icon-correct");
           const wrong = el.querySelector(".u-icon-wrong");
           if (correct) {
@@ -24603,18 +24946,22 @@ ${lines}`;
     CommonProject.scripts.workResults.methods.init({
       questionPositionSyncHandlerType: "icourse"
     });
-    const titleTransform = (titles) => {
-      return removeRedundantWords(
-        titles.filter((t) => (t == null ? void 0 : t.innerText) || (t == null ? void 0 : t.querySelector("img"))).map((t) => {
+    const titleTransformWithImages = (titles) => {
+      const images = [];
+      const text = removeRedundantWords(
+        titles.filter((t) => !!t && (!!t.innerHTML || !!t.querySelector("img"))).map((t) => {
           if (t) {
-            const el = optimizationElementWithImage(t, true);
-            return (el.textContent || "").replace(/\s+/g, " ").trim() || "";
+            const extracted = extractTextWithImages(t);
+            images.push(...extracted.images);
+            return extracted.text.replace(/\s+/g, " ").trim() || "";
           }
           return "";
         }).filter((t) => t.trim() !== "").join(",").replace(/[\u200A-\u200F]/g, ""),
         redundanceWordsText.split("\n")
       );
+      return { text, images };
     };
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const worker = new HonghuWorker({
       root: '[data-testid="lesson-quiz-unit"] article',
       elements: {
@@ -24624,21 +24971,30 @@ ${lines}`;
       thread: 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
       answerer: (elements2, ctx) => {
-        const title = titleTransform(elements2.title);
+        const titleExtracted = titleTransformWithImages(elements2.title);
+        const title = titleExtracted.text;
         if (title) {
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await $.sleep(5 * 1e3);
-            return defaultAnswerWrapperHandler(answererWrappers, {
-              type: ctx.type || "unknown",
-              title,
-              options: ctx.elements.options.map((o) => optimizationElementWithImage(o, true).innerText).join("\n")
-            });
+            const optionExtracts = ctx.elements.options.map((o) => extractTextWithImages(o));
+            return defaultAnswerWrapperHandler(
+              answererWrappers,
+              await buildAnswererEnv({
+                answererWrappers,
+                type: ctx.type || "unknown",
+                title,
+                titleImages: titleExtracted.images,
+                optionTexts: optionExtracts.map((r) => r.text),
+                optionImages: optionExtracts.flatMap((r) => r.images)
+              })
+            );
           });
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
       },
       work: {
+        optionText: (option) => extractTextWithImages(option).text,
         async handler(type, answer, option) {
           var _a;
           if (type === "judgement" || type === "single" || type === "multiple") {
@@ -37059,6 +37415,7 @@ ${lines.join("\n")}`);
   exports2.resolveMultiple = resolveMultiple;
   exports2.resolvePlainAnswer = resolvePlainAnswer;
   exports2.resolveSingle = resolveSingle;
+  exports2.restoreQuestionImagePlaceholders = restoreQuestionImagePlaceholders;
   exports2.setAnswerProgressListener = setAnswerProgressListener;
   exports2.setAnswerWebSearchListener = setAnswerWebSearchListener;
   exports2.setPayloadRetryHandler = setPayloadRetryHandler;

@@ -6,7 +6,12 @@ import { waitForMedia, waitForElement } from '../utils/study';
 import { $msg, CommonWorkOptions, playMedia } from '../utils';
 import { $console, BackgroundProject } from './background';
 import { CommonProject } from './common';
-import { commonWork, simplifyWorkResult } from '../utils/work';
+import {
+	buildAnswererEnv,
+	commonWork,
+	extractTextWithImages,
+	simplifyWorkResult
+} from '../utils/work';
 
 type CourseType = {
 	levelName: string;
@@ -647,12 +652,13 @@ function workOrExam(type: 'work' | 'exam', { answererWrappers, period, thread, a
 		questionPositionSyncHandlerType: 'zjy'
 	});
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
-		return titles
-			.filter((t) => t?.innerText)
-			.map((t) => t?.innerText)
-			.join(',');
+	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
+		const results = (titles || [])
+			.filter((t): t is HTMLElement => !!t && (!!t.innerText?.trim() || !!t.querySelector('img')))
+			.map((t) => extractTextWithImages(t));
+		return { text: results.map((r) => r.text).join(','), images: results.flatMap((r) => r.images) };
 	};
+	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
 
 	const worker = new HonghuWorker({
 		root: '.subjectDet',
@@ -664,21 +670,30 @@ function workOrExam(type: 'work' | 'exam', { answererWrappers, period, thread, a
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: (elements, ctx) => {
-			const title = titleTransform(elements.title);
+			const titleExtracted = titleTransformWithImages(elements.title);
+			const title = titleExtracted.text;
 			if (title) {
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep((period ?? 3) * 1000);
-					return defaultAnswerWrapperHandler(answererWrappers, {
-						type: ctx.type || 'unknown',
-						title,
-						options: ctx.elements.options.map((o) => o.innerText).join('\n')
-					});
+					const optionExtracts = ctx.elements.options.map((o) => extractTextWithImages(o));
+					return defaultAnswerWrapperHandler(
+						answererWrappers,
+						await buildAnswererEnv({
+							answererWrappers,
+							type: ctx.type || 'unknown',
+							title,
+							titleImages: titleExtracted.images,
+							optionTexts: optionExtracts.map((r) => r.text),
+							optionImages: optionExtracts.flatMap((r) => r.images)
+						})
+					);
 				});
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
 		},
 		work: {
+			optionText: (option: HTMLElement) => extractTextWithImages(option).text,
 			type(ctx) {
 				const options = ctx.elements.options;
 
