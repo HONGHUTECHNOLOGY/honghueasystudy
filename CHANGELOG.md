@@ -1,6 +1,33 @@
 # Changelog
 
 
+## [5.14.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.13.0...v5.14.0) (2026-12-14)
+
+
+### ✨ 新功能
+
+* **ai:** 参考资料支持追加自定义提示词 ([04973db](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/04973db8808485b23f2b12aa926a8b110e744821))
+* **desktop:** 支持外部扩展插件与简洁模式插件管理 ([7fb729c](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/7fb729ca5e19442c0589c202efc1deeb36650949))
+* **website:** 官网加入蓝牙打卡与签到打卡合并板块 ([6578fae](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/6578faefb91fed11c84f3a5bf2ca90bd8f939de5))
+
+
+### 🐛 问题修复
+
+* **chinahrt:** 学习页上报常显状态，登录 OCR 期间显示提示 ([09cee77](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/09cee77c358837b62a700878f1524a1152e1a847))
+* **ci:** CI 无 Electron 二进制时 keytar 校验不再失败 ([43db565](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/43db565d697413a16aa9f46ba88fc1bb5720cefd))
+* **ci:** 复用产物发布时 GitCode 镜像与清单不再被跳过 ([6f3101f](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/6f3101fe9e4aa260a97d74dcb30f9d4d87d3d9fd))
+* **desktop:** 继续教育按培训计划分页读全课程，进课按课程名二次校验 ([b3b7c69](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/b3b7c69d7feb7d67cea32fb2265c90aa31ff5ab8))
+* **updater:** 差分基准迁出临时目录并从安装包补种，失败不再静默 ([e448b3c](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/e448b3c31ae720a74cdbf4e0586c27bdba509af0))
+* **zhs:** 修复智慧树新版登录中心用户名输入框 ([86525d8](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/86525d8143577cfbe588837eeec7f16cd0b08bb0))
+* **zhs:** 共享课作业答题不再把题号顶出范围，接口取数失败不再静默 ([434eda1](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/434eda13c834c3761ec2b3f7727a8b6a14de7c68))
+
+
+### 📝 文档
+
+* **platform:** 继续教育入口指向 gp.chinahrt.com，官网与 README 补充该平台 ([1b3d68d](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/1b3d68d7b5dd5d5d4ebcb7d506584bc4b36d241c))
+* **readme:** 「下载与安装」移回桌面端章节 ([af29d70](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/af29d70d03e6e5e887da277bebfa1dc39b49ed55))
+* **readme:** 补充蓝牙打卡功能说明，横幅副标题加入蓝牙打卡 ([dc68e1b](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/dc68e1b706575f237903a32434243f4d6e6e5f5a))
+
 ## [5.13.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.12.0...v5.13.0) (2026-12-08)
 
 
