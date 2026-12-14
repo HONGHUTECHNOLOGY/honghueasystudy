@@ -105,6 +105,7 @@ import { applyTheme, initTheme } from './utils/theme';
 import { activeIpcRenderListener } from './utils/ipc';
 import { activeRemoteControlBridge } from './utils/remoteControl';
 import { startAutomationScheduler } from './utils/automationPlan';
+import { refreshPluginRoutes } from './plugins';
 import { getWindowsRelease } from './utils/os';
 import { observeVisibleBrand } from './utils/brand-sanitizer';
 import { currentBrowser } from './fs';
@@ -118,6 +119,10 @@ import BrowserPanelOperators from './components/BrowserPanelOperators.vue';
 import Setup from './components/Setup.vue';
 
 const { ipcRenderer } = electron;
+
+const handlePluginsChanged = () => {
+	refreshPluginRoutes();
+};
 
 /**
  * 浏览器面板的内容快照
@@ -165,6 +170,9 @@ onMounted(async () => {
 
 	/** 开启 Ipc 通道监听 */
 	activeIpcRenderListener();
+
+	/** 插件安装/卸载/升级后刷新侧栏、页签与动态路由 */
+	ipcRenderer.on('plugins-changed', handlePluginsChanged);
 
 	/** 开启远程控制桥接（状态上报 + 命令执行） */
 	activeRemoteControlBridge();
@@ -320,6 +328,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+	(ipcRenderer as any).removeListener('plugins-changed', handlePluginsChanged);
 	closeAllBrowser();
 });
 

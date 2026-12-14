@@ -80,6 +80,21 @@ export const config = reactive({
 				},
 				{
 					/**
+					 * 扩展插件管理
+					 *
+					 * 始终显示：未安装任何插件时这里是唯一入口。
+					 * 插件自己贡献的侧栏项由 plugins/registry.ts 动态追加，未安装不会出现。
+					 */
+					name: 'plugins',
+					path: 'plugins',
+					component: () => import('@/pages/plugins/index.vue'),
+					meta: {
+						icon: 'extension',
+						title: '扩展插件'
+					}
+				},
+				{
+					/**
 					 * 题库与 AI 配置
 					 *
 					 * 和「签到助手」「脚本列表」同级：都在专业模式的侧边栏里，共用一个布局组件。
