@@ -3,7 +3,14 @@ import { resolveSingle, resolveMultiple, resolveJudgement, resolveCompletion, is
 
 /** 默认答案题目处理器 */
 export function createDefaultQuestionResolver<E>(
-	ctx: WorkContext<E>
+	ctx: WorkContext<E>,
+	/**
+	 * 选项文本提取器
+	 *
+	 * 默认取 innerText；部分平台（如雨课堂判断题）选项只有图标没有文本，
+	 * 需要从 input value 等属性合成文本后交给解析器匹配。
+	 */
+	optionText: (option: HTMLElement) => string = (option) => option.innerText
 ): Record<'single' | 'multiple' | 'completion' | 'judgement', QuestionResolver<E>> {
 	return {
 		/**
@@ -12,7 +19,7 @@ export function createDefaultQuestionResolver<E>(
 		 * 委托给 resolveSingle 纯函数，将 DOM 元素适配为字符串
 		 */
 		async single(infos, options, handler) {
-			const optionTexts = options.map((o) => o.innerText);
+			const optionTexts = options.map((o) => optionText(o));
 
 			// 选项具备判断题性质时，直接走判断题处理逻辑
 			if (isJudgementOptions(optionTexts.map((o) => o.trim()))) {
@@ -45,7 +52,7 @@ export function createDefaultQuestionResolver<E>(
 		 */
 		async multiple(infos, options, handler) {
 			const resultAnswers = infos.map((info) => info.results.map((res) => res.answer)).flat();
-			const optionTexts = options.map((o) => o.innerText);
+			const optionTexts = options.map((o) => optionText(o));
 
 			const result = resolveMultiple(resultAnswers, optionTexts, ctx.answerSeparators);
 
@@ -69,7 +76,7 @@ export function createDefaultQuestionResolver<E>(
 		 */
 		async judgement(infos, options, handler) {
 			const answerGroups = infos.map((info) => info.results.map((res) => res.answer));
-			const optionTexts = options.map((o) => o.innerText);
+			const optionTexts = options.map((o) => optionText(o));
 
 			const result = resolveJudgement(answerGroups, optionTexts);
 

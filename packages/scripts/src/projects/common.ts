@@ -318,6 +318,13 @@ const state = {
 					.querySelectorAll<HTMLElement>('.u-questionItem,[class*=questionBody]')
 					.item(index)
 					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			},
+			yuketang_exam: (index: number) => {
+				const subjectItems = document.querySelectorAll<HTMLElement>('.exam-main--content .subject-item');
+				const list = subjectItems.length
+					? subjectItems
+					: document.querySelectorAll<HTMLElement>('.exercise-item');
+				list.item(index)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			}
 		}
 	},

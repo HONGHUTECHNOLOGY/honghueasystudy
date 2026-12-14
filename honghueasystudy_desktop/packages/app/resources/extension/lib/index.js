@@ -3935,10 +3935,10 @@
     }
     return { finish: false };
   }
-  function createDefaultQuestionResolver(ctx) {
+  function createDefaultQuestionResolver(ctx, optionText = (option) => option.innerText) {
     return {
       async single(infos, options, handler) {
-        const optionTexts = options.map((o) => o.innerText);
+        const optionTexts = options.map((o) => optionText(o));
         if (isJudgementOptions(optionTexts.map((o) => o.trim()))) {
           const answerGroups = infos.map((info) => info.results.map((res) => res.answer));
           const result2 = resolveJudgement(answerGroups, optionTexts);
@@ -3961,7 +3961,7 @@
       async multiple(infos, options, handler) {
         var _a;
         const resultAnswers = infos.map((info) => info.results.map((res) => res.answer)).flat();
-        const optionTexts = options.map((o) => o.innerText);
+        const optionTexts = options.map((o) => optionText(o));
         const result = resolveMultiple(resultAnswers, optionTexts, ctx.answerSeparators);
         const resolvedOptions = result.finish ? (_a = result.options) != null ? _a : result.plainOptions : void 0;
         if (result.finish && resolvedOptions) {
@@ -3975,7 +3975,7 @@
       },
       async judgement(infos, options, handler) {
         const answerGroups = infos.map((info) => info.results.map((res) => res.answer));
-        const optionTexts = options.map((o) => o.innerText);
+        const optionTexts = options.map((o) => optionText(o));
         const result = resolveJudgement(answerGroups, optionTexts);
         if (result.finish && result.option !== void 0) {
           const index = optionTexts.indexOf(result.option);
@@ -4665,7 +4665,10 @@ ${options.note}`;
               if (typeof this.opts.work === "object") {
                 if (result.ctx.elements.options) {
                   if (result.ctx.type) {
-                    const resolver = createDefaultQuestionResolver(result.ctx)[result.ctx.type];
+                    const resolver = createDefaultQuestionResolver(
+                      result.ctx,
+                      this.opts.work.optionText
+                    )[result.ctx.type];
                     const handler = this.opts.work.handler;
                     res = await resolver(result.ctx.searchInfos, result.ctx.elements.options, handler);
                   } else {
@@ -7261,6 +7264,12 @@ ${options.note}`;
         icourse: (index) => {
           var _a;
           (_a = document.querySelectorAll(".u-questionItem,[class*=questionBody]").item(index)) == null ? void 0 : _a.scrollIntoView({ behavior: "smooth", block: "center" });
+        },
+        yuketang_exam: (index) => {
+          var _a;
+          const subjectItems = document.querySelectorAll(".exam-main--content .subject-item");
+          const list = subjectItems.length ? subjectItems : document.querySelectorAll(".exercise-item");
+          (_a = list.item(index)) == null ? void 0 : _a.scrollIntoView({ behavior: "smooth", block: "center" });
         }
       }
     },
@@ -8659,8 +8668,8 @@ ${options.note}`;
                 return await whenSearchEmpty();
               }
               let results = [];
-              const caches = this.cfg.localQuestionCaches;
-              for (const cache of caches) {
+              const caches2 = this.cfg.localQuestionCaches;
+              for (const cache of caches2) {
                 if (cache.title.trim() === title.trim()) {
                   results.push({
                     name: cache.from,
@@ -12339,7 +12348,7 @@ ${options.note}`;
                   study2({ next: true });
                   return;
                 }
-                watch(
+                watch$1(
                   processor,
                   {
                     reloadWhenError: this.cfg.reloadWhenError,
@@ -14029,7 +14038,7 @@ ${options.note}`;
       })
     }
   });
-  async function watch(processor, options, actions) {
+  async function watch$1(processor, options, actions) {
     const reload = async (e) => {
       $console.error(e);
       if (options.reloadWhenError) {
@@ -24768,10 +24777,729 @@ ${lines}`;
       msg2 == null ? void 0 : msg2.remove();
     }
   }
-  var yuketangFontMapRaw = '{\r\n  "一": "母",\r\n  "万": "度",\r\n  "三": "损",\r\n  "上": "合",\r\n  "下": "两",\r\n  "不": "先",\r\n  "与": "里",\r\n  "专": "售",\r\n  "且": "断",\r\n  "世": "气",\r\n  "业": "施",\r\n  "东": "面",\r\n  "两": "回",\r\n  "严": "通",\r\n  "个": "封",\r\n  "中": "工",\r\n  "临": "极",\r\n  "为": "场",\r\n  "主": "创",\r\n  "么": "扩",\r\n  "义": "提",\r\n  "之": "全",\r\n  "乐": "验",\r\n  "乙": "估",\r\n  "也": "变",\r\n  "习": "故",\r\n  "书": "难",\r\n  "买": "以",\r\n  "乳": "员",\r\n  "了": "轮",\r\n  "予": "备",\r\n  "争": "产",\r\n  "事": "须",\r\n  "二": "格",\r\n  "于": "马",\r\n  "互": "理",\r\n  "五": "退",\r\n  "亚": "温",\r\n  "些": "在",\r\n  "交": "币",\r\n  "产": "申",\r\n  "人": "他",\r\n  "什": "直",\r\n  "介": "釆",\r\n  "从": "研",\r\n  "他": "们",\r\n  "付": "杂",\r\n  "代": "记",\r\n  "令": "免",\r\n  "以": "仿",\r\n  "仪": "固",\r\n  "们": "石",\r\n  "件": "用",\r\n  "价": "酸",\r\n  "任": "元",\r\n  "份": "海",\r\n  "仿": "养",\r\n  "企": "乐",\r\n  "众": "阳",\r\n  "优": "可",\r\n  "会": "呼",\r\n  "传": "慢",\r\n  "伤": "天",\r\n  "估": "于",\r\n  "但": "状",\r\n  "位": "密",\r\n  "低": "维",\r\n  "住": "完",\r\n  "体": "足",\r\n  "何": "花",\r\n  "余": "描",\r\n  "作": "形",\r\n  "你": "低",\r\n  "使": "南",\r\n  "例": "率",\r\n  "供": "圆",\r\n  "依": "升",\r\n  "侧": "充",\r\n  "便": "循",\r\n  "促": "打",\r\n  "保": "急",\r\n  "信": "运",\r\n  "修": "外",\r\n  "借": "事",\r\n  "债": "织",\r\n  "值": "围",\r\n  "假": "我",\r\n  "偏": "软",\r\n  "做": "衡",\r\n  "停": "旅",\r\n  "健": "择",\r\n  "储": "符",\r\n  "像": "内",\r\n  "儿": "社",\r\n  "元": "死",\r\n  "充": "支",\r\n  "先": "张",\r\n  "光": "段",\r\n  "克": "初",\r\n  "免": "费",\r\n  "党": "普",\r\n  "入": "践",\r\n  "全": "益",\r\n  "公": "括",\r\n  "共": "女",\r\n  "关": "规",\r\n  "兴": "况",\r\n  "其": "银",\r\n  "具": "布",\r\n  "养": "之",\r\n  "内": "训",\r\n  "再": "质",\r\n  "写": "脂",\r\n  "军": "前",\r\n  "农": "真",\r\n  "冲": "某",\r\n  "决": "泽",\r\n  "况": "材",\r\n  "冷": "食",\r\n  "准": "首",\r\n  "减": "每",\r\n  "凝": "器",\r\n  "几": "建",\r\n  "出": "折",\r\n  "击": "反",\r\n  "函": "诊",\r\n  "分": "释",\r\n  "切": "票",\r\n  "划": "名",\r\n  "列": "住",\r\n  "则": "敏",\r\n  "创": "着",\r\n  "初": "视",\r\n  "判": "照",\r\n  "利": "容",\r\n  "别": "三",\r\n  "到": "日",\r\n  "制": "筑",\r\n  "剂": "余",\r\n  "前": "模",\r\n  "力": "作",\r\n  "办": "频",\r\n  "功": "差",\r\n  "加": "终",\r\n  "务": "家",\r\n  "动": "毛",\r\n  "助": "监",\r\n  "劳": "胎",\r\n  "势": "手",\r\n  "包": "叶",\r\n  "化": "降",\r\n  "北": "公",\r\n  "区": "负",\r\n  "医": "门",\r\n  "十": "什",\r\n  "升": "长",\r\n  "半": "距",\r\n  "华": "取",\r\n  "协": "正",\r\n  "单": "换",\r\n  "南": "适",\r\n  "卡": "引",\r\n  "卫": "疾",\r\n  "印": "王",\r\n  "危": "总",\r\n  "即": "位",\r\n  "历": "药",\r\n  "压": "战",\r\n  "原": "配",\r\n  "去": "十",\r\n  "参": "书",\r\n  "又": "投",\r\n  "及": "静",\r\n  "双": "自",\r\n  "反": "被",\r\n  "发": "法",\r\n  "取": "去",\r\n  "受": "甲",\r\n  "变": "高",\r\n  "叙": "要",\r\n  "口": "假",\r\n  "古": "非",\r\n  "句": "重",\r\n  "只": "优",\r\n  "可": "势",\r\n  "台": "机",\r\n  "史": "职",\r\n  "右": "表",\r\n  "叶": "爱",\r\n  "号": "超",\r\n  "司": "承",\r\n  "各": "空",\r\n  "合": "买",\r\n  "同": "列",\r\n  "名": "律",\r\n  "后": "脑",\r\n  "向": "纤",\r\n  "否": "审",\r\n  "含": "件",\r\n  "吸": "起",\r\n  "告": "伤",\r\n  "员": "缺",\r\n  "周": "溶",\r\n  "呼": "突",\r\n  "命": "右",\r\n  "和": "那",\r\n  "品": "函",\r\n  "响": "革",\r\n  "哪": "或",\r\n  "售": "种",\r\n  "商": "线",\r\n  "善": "议",\r\n  "器": "违",\r\n  "四": "美",\r\n  "回": "思",\r\n  "因": "和",\r\n  "团": "象",\r\n  "围": "借",\r\n  "固": "续",\r\n  "国": "输",\r\n  "图": "眼",\r\n  "圆": "调",\r\n  "土": "身",\r\n  "在": "校",\r\n  "地": "束",\r\n  "场": "此",\r\n  "址": "共",\r\n  "均": "式",\r\n  "坏": "办",\r\n  "块": "当",\r\n  "坚": "更",\r\n  "型": "糖",\r\n  "城": "者",\r\n  "域": "细",\r\n  "培": "始",\r\n  "基": "弹",\r\n  "塞": "化",\r\n  "填": "你",\r\n  "境": "个",\r\n  "增": "尿",\r\n  "士": "得",\r\n  "声": "营",\r\n  "处": "分",\r\n  "备": "动",\r\n  "复": "幼",\r\n  "外": "严",\r\n  "多": "端",\r\n  "够": "疗",\r\n  "大": "约",\r\n  "天": "并",\r\n  "太": "址",\r\n  "央": "成",\r\n  "失": "将",\r\n  "头": "测",\r\n  "女": "融",\r\n  "好": "活",\r\n  "如": "兴",\r\n  "始": "需",\r\n  "委": "情",\r\n  "子": "碱",\r\n  "孔": "协",\r\n  "字": "粒",\r\n  "存": "司",\r\n  "学": "点",\r\n  "它": "院",\r\n  "安": "持",\r\n  "宋": "果",\r\n  "完": "签",\r\n  "定": "太",\r\n  "宜": "发",\r\n  "实": "何",\r\n  "审": "信",\r\n  "客": "话",\r\n  "室": "改",\r\n  "宫": "如",\r\n  "害": "定",\r\n  "家": "系",\r\n  "容": "黑",\r\n  "密": "该",\r\n  "富": "侧",\r\n  "察": "饮",\r\n  "对": "国",\r\n  "导": "排",\r\n  "封": "载",\r\n  "射": "务",\r\n  "将": "腺",\r\n  "小": "语",\r\n  "少": "救",\r\n  "尔": "清",\r\n  "就": "间",\r\n  "尺": "子",\r\n  "尿": "交",\r\n  "局": "水",\r\n  "层": "修",\r\n  "展": "闭",\r\n  "属": "有",\r\n  "山": "网",\r\n  "岁": "头",\r\n  "工": "青",\r\n  "左": "好",\r\n  "差": "米",\r\n  "己": "助",\r\n  "已": "辑",\r\n  "巴": "习",\r\n  "币": "际",\r\n  "市": "很",\r\n  "布": "杆",\r\n  "师": "划",\r\n  "带": "已",\r\n  "常": "到",\r\n  "干": "账",\r\n  "平": "息",\r\n  "年": "写",\r\n  "并": "则",\r\n  "幼": "层",\r\n  "广": "安",\r\n  "床": "古",\r\n  "序": "破",\r\n  "库": "论",\r\n  "应": "所",\r\n  "底": "念",\r\n  "府": "牙",\r\n  "度": "若",\r\n  "康": "程",\r\n  "延": "周",\r\n  "建": "次",\r\n  "开": "强",\r\n  "异": "评",\r\n  "式": "深",\r\n  "引": "级",\r\n  "张": "稳",\r\n  "弹": "时",\r\n  "强": "早",\r\n  "当": "磁",\r\n  "录": "算",\r\n  "形": "肺",\r\n  "影": "介",\r\n  "往": "予",\r\n  "征": "血",\r\n  "径": "灭",\r\n  "很": "再",\r\n  "律": "尔",\r\n  "得": "整",\r\n  "循": "画",\r\n  "微": "病",\r\n  "德": "略",\r\n  "心": "的",\r\n  "必": "角",\r\n  "志": "复",\r\n  "快": "文",\r\n  "念": "临",\r\n  "态": "意",\r\n  "思": "都",\r\n  "急": "剂",\r\n  "性": "士",\r\n  "总": "附",\r\n  "息": "劳",\r\n  "患": "育",\r\n  "情": "功",\r\n  "想": "压",\r\n  "意": "教",\r\n  "感": "亚",\r\n  "慢": "标",\r\n  "成": "导",\r\n  "我": "皮",\r\n  "或": "微",\r\n  "战": "氧",\r\n  "户": "针",\r\n  "房": "库",\r\n  "所": "说",\r\n  "手": "阴",\r\n  "才": "考",\r\n  "打": "究",\r\n  "托": "富",\r\n  "执": "障",\r\n  "扩": "属",\r\n  "批": "群",\r\n  "承": "景",\r\n  "技": "一",\r\n  "把": "坚",\r\n  "投": "致",\r\n  "抗": "操",\r\n  "折": "阻",\r\n  "护": "染",\r\n  "报": "炎",\r\n  "抽": "款",\r\n  "担": "期",\r\n  "拉": "裂",\r\n  "择": "二",\r\n  "括": "检",\r\n  "持": "展",\r\n  "指": "集",\r\n  "按": "塞",\r\n  "损": "字",\r\n  "换": "范",\r\n  "据": "然",\r\n  "排": "互",\r\n  "接": "义",\r\n  "控": "装",\r\n  "推": "德",\r\n  "措": "笞",\r\n  "描": "疫",\r\n  "提": "使",\r\n  "播": "响",\r\n  "操": "胸",\r\n  "支": "激",\r\n  "收": "人",\r\n  "改": "命",\r\n  "放": "凝",\r\n  "政": "球",\r\n  "故": "相",\r\n  "效": "序",\r\n  "敏": "么",\r\n  "救": "性",\r\n  "教": "连",\r\n  "散": "近",\r\n  "数": "停",\r\n  "整": "车",\r\n  "文": "基",\r\n  "斗": "干",\r\n  "料": "样",\r\n  "断": "品",\r\n  "斯": "因",\r\n  "新": "联",\r\n  "方": "大",\r\n  "施": "察",\r\n  "旅": "轻",\r\n  "旋": "告",\r\n  "族": "股",\r\n  "无": "缩",\r\n  "日": "拉",\r\n  "早": "队",\r\n  "时": "据",\r\n  "明": "岁",\r\n  "易": "肿",\r\n  "映": "供",\r\n  "是": "双",\r\n  "显": "后",\r\n  "普": "胃",\r\n  "景": "其",\r\n  "曲": "能",\r\n  "更": "选",\r\n  "最": "填",\r\n  "月": "城",\r\n  "有": "开",\r\n  "服": "措",\r\n  "期": "少",\r\n  "未": "量",\r\n  "本": "中",\r\n  "术": "加",\r\n  "机": "史",\r\n  "杂": "观",\r\n  "权": "入",\r\n  "杆": "西",\r\n  "李": "移",\r\n  "材": "卫",\r\n  "束": "混",\r\n  "条": "称",\r\n  "来": "径",\r\n  "板": "肌",\r\n  "极": "货",\r\n  "构": "处",\r\n  "析": "离",\r\n  "果": "世",\r\n  "某": "获",\r\n  "染": "月",\r\n  "查": "销",\r\n  "标": "由",\r\n  "校": "团",\r\n  "样": "项",\r\n  "核": "胞",\r\n  "根": "板",\r\n  "格": "判",\r\n  "案": "识",\r\n  "档": "防",\r\n  "检": "偏",\r\n  "楷": "报",\r\n  "概": "液",\r\n  "模": "土",\r\n  "次": "构",\r\n  "款": "案",\r\n  "止": "包",\r\n  "正": "脉",\r\n  "此": "力",\r\n  "步": "击",\r\n  "死": "特",\r\n  "段": "多",\r\n  "母": "对",\r\n  "每": "斗",\r\n  "毒": "万",\r\n  "比": "做",\r\n  "毛": "图",\r\n  "民": "传",\r\n  "气": "决",\r\n  "氧": "这",\r\n  "氨": "流",\r\n  "水": "盘",\r\n  "求": "章",\r\n  "汽": "孔",\r\n  "没": "够",\r\n  "油": "但",\r\n  "治": "关",\r\n  "法": "实",\r\n  "波": "常",\r\n  "注": "镜",\r\n  "泽": "游",\r\n  "活": "生",\r\n  "流": "单",\r\n  "测": "良",\r\n  "济": "氨",\r\n  "浓": "脏",\r\n  "海": "走",\r\n  "消": "置",\r\n  "润": "客",\r\n  "液": "广",\r\n  "深": "切",\r\n  "混": "便",\r\n  "清": "别",\r\n  "温": "心",\r\n  "游": "录",\r\n  "湿": "就",\r\n  "源": "现",\r\n  "溶": "矛",\r\n  "滑": "纳",\r\n  "满": "族",\r\n  "激": "制",\r\n  "火": "四",\r\n  "灭": "培",\r\n  "灯": "计",\r\n  "炎": "注",\r\n  "点": "税",\r\n  "热": "远",\r\n  "然": "财",\r\n  "照": "环",\r\n  "燃": "易",\r\n  "爱": "技",\r\n  "片": "增",\r\n  "牙": "控",\r\n  "物": "治",\r\n  "特": "农",\r\n  "状": "达",\r\n  "独": "艺",\r\n  "率": "向",\r\n  "王": "乙",\r\n  "环": "按",\r\n  "现": "解",\r\n  "班": "平",\r\n  "球": "康",\r\n  "理": "冲",\r\n  "生": "浓",\r\n  "用": "往",\r\n  "由": "宜",\r\n  "甲": "各",\r\n  "申": "言",\r\n  "电": "见",\r\n  "男": "问",\r\n  "画": "患",\r\n  "界": "指",\r\n  "留": "委",\r\n  "略": "上",\r\n  "疗": "进",\r\n  "疫": "等",\r\n  "疾": "即",\r\n  "病": "局",\r\n  "症": "播",\r\n  "痛": "界",\r\n  "瘤": "效",\r\n  "癌": "最",\r\n  "白": "光",\r\n  "的": "肝",\r\n  "皮": "接",\r\n  "益": "责",\r\n  "监": "盾",\r\n  "盘": "域",\r\n  "目": "析",\r\n  "直": "步",\r\n  "相": "示",\r\n  "盾": "路",\r\n  "看": "继",\r\n  "真": "根",\r\n  "眼": "山",\r\n  "着": "才",\r\n  "矛": "比",\r\n  "知": "健",\r\n  "短": "编",\r\n  "石": "越",\r\n  "码": "原",\r\n  "研": "汽",\r\n  "破": "异",\r\n  "础": "确",\r\n  "硬": "脱",\r\n  "确": "医",\r\n  "碱": "本",\r\n  "磁": "课",\r\n  "示": "储",\r\n  "社": "吸",\r\n  "神": "准",\r\n  "票": "还",\r\n  "离": "军",\r\n  "种": "蛋",\r\n  "科": "膜",\r\n  "积": "小",\r\n  "称": "风",\r\n  "移": "第",\r\n  "程": "误",\r\n  "税": "概",\r\n  "稳": "又",\r\n  "究": "铁",\r\n  "空": "黄",\r\n  "突": "许",\r\n  "立": "任",\r\n  "站": "价",\r\n  "章": "络",\r\n  "端": "征",\r\n  "符": "菌",\r\n  "第": "滑",\r\n  "等": "旋",\r\n  "筑": "查",\r\n  "答": "键",\r\n  "策": "抗",\r\n  "签": "纪",\r\n  "简": "简",\r\n  "算": "类",\r\n  "管": "燃",\r\n  "米": "领",\r\n  "类": "护",\r\n  "粒": "付",\r\n  "精": "留",\r\n  "糖": "认",\r\n  "系": "经",\r\n  "素": "企",\r\n  "索": "主",\r\n  "紧": "胆",\r\n  "红": "科",\r\n  "纤": "错",\r\n  "约": "随",\r\n  "级": "地",\r\n  "纪": "冷",\r\n  "纳": "组",\r\n  "线": "源",\r\n  "组": "止",\r\n  "细": "华",\r\n  "织": "资",\r\n  "终": "独",\r\n  "经": "波",\r\n  "结": "也",\r\n  "给": "红",\r\n  "络": "政",\r\n  "绝": "为",\r\n  "统": "火",\r\n  "继": "预",\r\n  "续": "了",\r\n  "维": "善",\r\n  "综": "知",\r\n  "编": "片",\r\n  "缩": "础",\r\n  "缺": "湿",\r\n  "网": "句",\r\n  "置": "术",\r\n  "美": "斯",\r\n  "群": "给",\r\n  "老": "室",\r\n  "考": "及",\r\n  "者": "英",\r\n  "而": "市",\r\n  "职": "落",\r\n  "联": "必",\r\n  "肌": "依",\r\n  "肝": "房",\r\n  "肠": "积",\r\n  "股": "众",\r\n  "肢": "存",\r\n  "育": "卡",\r\n  "肺": "物",\r\n  "肾": "些",\r\n  "肿": "管",\r\n  "胃": "读",\r\n  "胆": "区",\r\n  "胎": "散",\r\n  "胞": "轴",\r\n  "胸": "腹",\r\n  "能": "声",\r\n  "脂": "是",\r\n  "脉": "金",\r\n  "脏": "至",\r\n  "脑": "台",\r\n  "脱": "未",\r\n  "腔": "船",\r\n  "腹": "央",\r\n  "腺": "失",\r\n  "膜": "神",\r\n  "自": "统",\r\n  "至": "硬",\r\n  "致": "站",\r\n  "航": "尺",\r\n  "般": "利",\r\n  "船": "短",\r\n  "良": "坏",\r\n  "色": "仪",\r\n  "艺": "从",\r\n  "节": "服",\r\n  "花": "透",\r\n  "若": "宫",\r\n  "英": "让",\r\n  "范": "且",\r\n  "药": "顺",\r\n  "获": "延",\r\n  "菌": "减",\r\n  "营": "肠",\r\n  "落": "放",\r\n  "虑": "虫",\r\n  "虫": "补",\r\n  "蛋": "速",\r\n  "融": "历",\r\n  "血": "电",\r\n  "行": "绝",\r\n  "衡": "边",\r\n  "补": "快",\r\n  "表": "儿",\r\n  "被": "府",\r\n  "裂": "来",\r\n  "装": "应",\r\n  "西": "不",\r\n  "要": "李",\r\n  "见": "影",\r\n  "观": "色",\r\n  "规": "道",\r\n  "视": "癌",\r\n  "觉": "而",\r\n  "角": "限",\r\n  "解": "触",\r\n  "触": "巴",\r\n  "言": "托",\r\n  "警": "业",\r\n  "计": "航",\r\n  "认": "境",\r\n  "让": "额",\r\n  "训": "新",\r\n  "议": "求",\r\n  "记": "无",\r\n  "许": "执",\r\n  "论": "党",\r\n  "设": "消",\r\n  "证": "条",\r\n  "评": "把",\r\n  "识": "过",\r\n  "诊": "同",\r\n  "词": "乳",\r\n  "试": "送",\r\n  "话": "印",\r\n  "该": "否",\r\n  "语": "警",\r\n  "误": "曲",\r\n  "说": "例",\r\n  "请": "精",\r\n  "读": "音",\r\n  "课": "参",\r\n  "调": "己",\r\n  "象": "看",\r\n  "负": "份",\r\n  "财": "师",\r\n  "责": "词",\r\n  "账": "与",\r\n  "货": "痛",\r\n  "质": "造",\r\n  "购": "几",\r\n  "费": "紧",\r\n  "资": "带",\r\n  "走": "节",\r\n  "起": "没",\r\n  "超": "宋",\r\n  "越": "综",\r\n  "足": "油",\r\n  "距": "肢",\r\n  "路": "除",\r\n  "践": "代",\r\n  "身": "志",\r\n  "车": "底",\r\n  "转": "题",\r\n  "轮": "白",\r\n  "软": "料",\r\n  "轴": "险",\r\n  "轻": "页",\r\n  "载": "民",\r\n  "较": "瘤",\r\n  "辑": "北",\r\n  "输": "债",\r\n  "边": "索",\r\n  "达": "转",\r\n  "过": "哪",\r\n  "运": "映",\r\n  "近": "商",\r\n  "还": "行",\r\n  "这": "左",\r\n  "进": "均",\r\n  "远": "担",\r\n  "违": "床",\r\n  "连": "收",\r\n  "述": "权",\r\n  "退": "证",\r\n  "送": "它",\r\n  "适": "射",\r\n  "选": "毒",\r\n  "透": "酒",\r\n  "通": "请",\r\n  "速": "症",\r\n  "造": "批",\r\n  "道": "令",\r\n  "避": "目",\r\n  "那": "结",\r\n  "部": "下",\r\n  "都": "会",\r\n  "配": "述",\r\n  "酒": "策",\r\n  "酶": "码",\r\n  "酸": "型",\r\n  "采": "老",\r\n  "释": "零",\r\n  "里": "态",\r\n  "重": "显",\r\n  "量": "抽",\r\n  "金": "含",\r\n  "针": "想",\r\n  "钟": "钟",\r\n  "铁": "害",\r\n  "银": "口",\r\n  "链": "只",\r\n  "销": "觉",\r\n  "错": "保",\r\n  "键": "五",\r\n  "镜": "像",\r\n  "长": "感",\r\n  "门": "润",\r\n  "闭": "楷",\r\n  "问": "试",\r\n  "间": "值",\r\n  "队": "明",\r\n  "防": "虑",\r\n  "阳": "专",\r\n  "阴": "年",\r\n  "阶": "出",\r\n  "阻": "促",\r\n  "附": "阶",\r\n  "际": "济",\r\n  "降": "酶",\r\n  "限": "素",\r\n  "院": "户",\r\n  "除": "热",\r\n  "险": "核",\r\n  "随": "灯",\r\n  "隔": "体",\r\n  "障": "数",\r\n  "难": "半",\r\n  "雅": "设",\r\n  "集": "购",\r\n  "零": "档",\r\n  "需": "学",\r\n  "青": "隔",\r\n  "静": "叙",\r\n  "非": "满",\r\n  "面": "避",\r\n  "革": "雅",\r\n  "音": "骨",\r\n  "页": "部",\r\n  "项": "争",\r\n  "顺": "立",\r\n  "须": "肾",\r\n  "预": "般",\r\n  "领": "方",\r\n  "频": "具",\r\n  "题": "克",\r\n  "额": "男",\r\n  "风": "推",\r\n  "食": "较",\r\n  "饮": "东",\r\n  "首": "班",\r\n  "马": "链",\r\n  "验": "号",\r\n  "骨": "腔",\r\n  "高": "受",\r\n  "黄": "块",\r\n  "黑": "危"\r\n}';
+  const refTableCache = /* @__PURE__ */ new Map();
+  const REVALIDATE_WITH_VALIDATOR_MS = 60 * 60 * 1e3;
+  const REVALIDATE_NO_VALIDATOR_MS = 7 * 24 * 60 * 60 * 1e3;
+  const CACHE_NAME = "ocs-font-decrypt-ref-table-v1";
+  let cachePromise;
+  function openCache() {
+    if (!cachePromise) {
+      cachePromise = typeof caches === "undefined" ? Promise.resolve(void 0) : caches.open(CACHE_NAME).catch(() => void 0);
+    }
+    return cachePromise;
+  }
+  async function readPersistedRecord(url) {
+    var _a, _b;
+    const cache = await openCache();
+    if (!cache)
+      return void 0;
+    try {
+      const res = await cache.match(url);
+      if (!res)
+        return void 0;
+      const updatedAt = Number(res.headers.get("x-ocs-updated-at") || 0);
+      if (!updatedAt)
+        return void 0;
+      const data = await res.arrayBuffer();
+      return {
+        updatedAt,
+        etag: (_a = res.headers.get("etag")) != null ? _a : void 0,
+        lastModified: (_b = res.headers.get("last-modified")) != null ? _b : void 0,
+        data
+      };
+    } catch {
+      return void 0;
+    }
+  }
+  function buildCachedResponse(record) {
+    const headers = new Headers({ "x-ocs-updated-at": String(record.updatedAt) });
+    if (record.etag)
+      headers.set("etag", record.etag);
+    if (record.lastModified)
+      headers.set("last-modified", record.lastModified);
+    return new Response(record.data, { headers });
+  }
+  async function persist(url, buf, etag, lastModified) {
+    const cache = await openCache();
+    if (!cache)
+      return;
+    try {
+      await cache.put(url, buildCachedResponse({ updatedAt: Date.now(), etag, lastModified, data: buf }));
+    } catch {
+    }
+  }
+  async function touchPersisted(url, record) {
+    const cache = await openCache();
+    if (!cache)
+      return;
+    try {
+      await cache.put(url, buildCachedResponse({ ...record, updatedAt: Date.now() }));
+    } catch {
+    }
+  }
+  async function deletePersisted(url) {
+    const cache = await openCache();
+    if (!cache)
+      return;
+    try {
+      await cache.delete(url);
+    } catch {
+    }
+  }
+  function unpackBits(packed, offset, count, dims) {
+    const bytesPerGlyph = dims / 8;
+    const out = new Uint8Array(count * dims);
+    for (let i = 0; i < count; i++) {
+      const pBase = offset + i * bytesPerGlyph;
+      const oBase = i * dims;
+      for (let b = 0; b < bytesPerGlyph; b++) {
+        const byte = packed[pBase + b];
+        for (let k = 0; k < 8; k++) {
+          out[oBase + b * 8 + k] = byte >> 7 - k & 1;
+        }
+      }
+    }
+    return out;
+  }
+  function parseRefTable(buf) {
+    const dv = new DataView(buf);
+    const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+    if (magic !== "FRB2") {
+      throw new Error("[font-decrypt] 无效的特征表格式: " + magic);
+    }
+    const count = dv.getUint32(4, true);
+    const threshold = dv.getUint32(8, true);
+    const gc = dv.getUint32(12, true);
+    const gf = dv.getUint32(16, true);
+    const cps = new Uint32Array(count);
+    let off = 20;
+    for (let i = 0; i < count; i++, off += 4) {
+      cps[i] = dv.getUint32(off, true);
+    }
+    const packed = new Uint8Array(buf);
+    const coarse = unpackBits(packed, off, count, gc * gc);
+    off += count * gc * gc / 8;
+    const fine = unpackBits(packed, off, count, gf * gf);
+    return { count, cps, coarse, fine, gc, gf, threshold };
+  }
+  async function fetchAndParseRefTable(url) {
+    var _a, _b;
+    const record = await readPersistedRecord(url);
+    const hasValidator = !!((record == null ? void 0 : record.etag) || (record == null ? void 0 : record.lastModified));
+    const interval = hasValidator ? REVALIDATE_WITH_VALIDATOR_MS : REVALIDATE_NO_VALIDATOR_MS;
+    const parseRecord = (r) => parseRefTable(r.data);
+    if (record && Date.now() - record.updatedAt <= interval) {
+      try {
+        console.debug("[font-decrypt] 特征表命中本地缓存：", url);
+        return parseRecord(record);
+      } catch {
+        await deletePersisted(url);
+      }
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3e4);
+    try {
+      const headers = {};
+      if (record == null ? void 0 : record.etag) {
+        headers["If-None-Match"] = record.etag;
+      } else if (record == null ? void 0 : record.lastModified) {
+        headers["If-Modified-Since"] = record.lastModified;
+      }
+      const res = await fetch(url, { signal: controller.signal, headers });
+      if (res.status === 304 && record) {
+        console.debug("[font-decrypt] 特征表服务端未变更（304），沿用本地缓存：", url);
+        await touchPersisted(url, record);
+        return parseRecord(record);
+      }
+      if (!res.ok) {
+        throw new Error("[font-decrypt] 特征表下载失败: HTTP " + res.status);
+      }
+      const buf = await res.arrayBuffer();
+      const table = parseRefTable(buf);
+      await persist(url, buf, (_a = res.headers.get("etag")) != null ? _a : void 0, (_b = res.headers.get("last-modified")) != null ? _b : void 0);
+      console.debug("[font-decrypt] 特征表已从网络加载并缓存：", url);
+      return table;
+    } catch (err) {
+      if (record) {
+        try {
+          console.warn("[font-decrypt] 特征表网络加载失败，回退使用本地缓存：", url);
+          return parseRecord(record);
+        } catch {
+          await deletePersisted(url);
+        }
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function loadRefTable(url) {
+    let cached = refTableCache.get(url);
+    if (!cached) {
+      cached = fetchAndParseRefTable(url).catch((err) => {
+        refTableCache.delete(url);
+        throw err;
+      });
+      refTableCache.set(url, cached);
+    }
+    return cached;
+  }
+  const WORKER_TIMEOUT = 3e4;
+  const WORKER_SOURCE = `
+'use strict';
+var RENDER = 360, SQ = 480, BASELINE = 384, SHORTLIST = 40, INK_THRESHOLD = 40;
+
+var renderCv = null;
+function getRenderCtx() {
+	if (!renderCv) {
+		renderCv = new OffscreenCanvas(SQ, SQ);
+		renderCv.ctx = renderCv.getContext('2d', { willReadFrequently: true });
+	}
+	return renderCv.ctx;
+}
+
+var covCv = {};
+function isCoveredByFont(fontFamily, ch) {
+	var render = function (fallback) {
+		var cv = covCv[fallback];
+		if (!cv) {
+			cv = new OffscreenCanvas(200, 200);
+			cv.ctx = cv.getContext('2d', { willReadFrequently: true });
+			covCv[fallback] = cv;
+		}
+		var ctx = cv.ctx;
+		ctx.clearRect(0, 0, 200, 200);
+		ctx.fillStyle = '#fff';
+		ctx.font = '120px "' + fontFamily + '", ' + fallback;
+		ctx.textBaseline = 'middle';
+		ctx.fillText(ch, 10, 100);
+		return ctx.getImageData(0, 0, 200, 200).data;
+	};
+	var a = render('serif');
+	var b = render('sans-serif');
+	var diff = 0;
+	for (var i = 3; i < a.length; i += 4) {
+		diff += Math.abs(a[i] - b[i]);
+	}
+	return diff < 1000;
+}
+
+function renderGlyph(fontFamily, ch, table) {
+	var ctx = getRenderCtx();
+	ctx.clearRect(0, 0, SQ, SQ);
+	ctx.fillStyle = '#fff';
+	ctx.font = RENDER + 'px "' + fontFamily + '"';
+	ctx.textBaseline = 'alphabetic';
+	var advance = ctx.measureText(ch).width;
+	ctx.fillText(ch, (SQ - advance) / 2, BASELINE);
+	var px = ctx.getImageData(0, 0, SQ, SQ).data;
+
+	var hasInk = false;
+	for (var i = 3; i < px.length; i += 4) {
+		if (px[i] > INK_THRESHOLD) { hasInk = true; break; }
+	}
+	if (!hasInk) {
+		return null;
+	}
+
+	var W = SQ + 1;
+	var ii = new Uint32Array(W * W);
+	for (var y = 0; y < SQ; y++) {
+		var rowSum = 0;
+		var srcRow = y * SQ * 4;
+		var dstRow = (y + 1) * W;
+		var upRow = y * W;
+		for (var x = 0; x < SQ; x++) {
+			rowSum += px[srcRow + x * 4 + 3];
+			ii[dstRow + x + 1] = ii[upRow + x + 1] + rowSum;
+		}
+	}
+
+	var box = function (n) {
+		var b = SQ / n;
+		var area = b * b;
+		var out = new Uint8Array(n * n);
+		for (var gy = 0; gy < n; gy++) {
+			for (var gx = 0; gx < n; gx++) {
+				var y0 = gy * b;
+				var x0 = gx * b;
+				var sum = ii[(y0 + b) * W + x0 + b] - ii[y0 * W + x0 + b] - ii[(y0 + b) * W + x0] + ii[y0 * W + x0];
+				out[gy * n + gx] = sum / area > table.threshold ? 1 : 0;
+			}
+		}
+		return out;
+	};
+
+	return { coarse: box(table.gc), fine: box(table.gf) };
+}
+
+function bitDistance(tableArr, idx, dims, q) {
+	var s = 0;
+	var base = idx * dims;
+	for (var i = 0; i < dims; i++) {
+		if (tableArr[base + i] !== q[i]) { s++; }
+	}
+	return s;
+}
+
+function crackChar(table, feat) {
+	var count = table.count;
+	var dists = new Float64Array(count);
+	for (var i = 0; i < count; i++) {
+		dists[i] = bitDistance(table.coarse, i, table.gc * table.gc, feat.coarse);
+	}
+	var sorted = Float64Array.from(dists);
+	sorted.sort();
+	var threshold = sorted[Math.min(SHORTLIST, count) - 1];
+	var idx = [];
+	for (var j = 0; j < count; j++) {
+		if (dists[j] <= threshold) { idx.push(j); }
+	}
+	var bestI = -1, best = Infinity, second = Infinity;
+	for (var k = 0; k < idx.length; k++) {
+		var d = bitDistance(table.fine, idx[k], table.gf * table.gf, feat.fine);
+		if (d < best) { second = best; best = d; bestI = idx[k]; }
+		else if (d < second) { second = d; }
+	}
+	return {
+		ch: String.fromCodePoint(table.cps[bestI]),
+		margin: second > 0 ? 1 - best / second : 1
+	};
+}
+
+self.onmessage = function (e) {
+	var msg = e.data;
+	(async function () {
+		if (typeof FontFace === 'undefined' || typeof OffscreenCanvas === 'undefined' || !self.fonts) {
+			throw new Error('worker env unsupported');
+		}
+		var family = 'font-decrypt-w-' + Math.random().toString(36).slice(2);
+		var source = typeof msg.fontSource === 'string' ? 'url("' + msg.fontSource + '")' : msg.fontSource;
+		var face = new FontFace(family, source, msg.fontWeight ? { weight: msg.fontWeight } : {});
+		await face.load();
+		self.fonts.add(face);
+		var table = {
+			count: msg.count, cps: msg.cps, coarse: msg.coarse, fine: msg.fine,
+			gc: msg.gc, gf: msg.gf, threshold: msg.threshold
+		};
+		var map = {};
+		var details = [];
+		var uniq = msg.chars;
+		for (var i = 0; i < uniq.length; i++) {
+			var ch = uniq[i];
+			if (!isCoveredByFont(family, ch)) { map[ch] = ch; continue; }
+			var feat = renderGlyph(family, ch, table);
+			if (!feat) { map[ch] = ch; continue; }
+			var r = crackChar(table, feat);
+			map[ch] = r.ch;
+			details.push({ from: ch, to: r.ch, margin: +r.margin.toFixed(3) });
+			self.postMessage({ type: 'progress', done: i + 1, total: uniq.length });
+		}
+		self.postMessage({ type: 'result', map: map, details: details });
+	})().catch(function (err) {
+		self.postMessage({ type: 'error', message: String((err && err.message) || err) });
+	});
+};
+`;
+  function crackFontInWorker(fontSource, chars, config2, table) {
+    return new Promise((resolve) => {
+      if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") {
+        return resolve(null);
+      }
+      let worker;
+      try {
+        const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "application/javascript" }));
+        worker = new Worker(url);
+        URL.revokeObjectURL(url);
+      } catch {
+        return resolve(null);
+      }
+      let settled = false;
+      const timer = setTimeout(() => done(null), WORKER_TIMEOUT);
+      const done = (r) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          worker.terminate();
+          resolve(r);
+        }
+      };
+      worker.onerror = () => done(null);
+      worker.onmessage = (e) => {
+        var _a;
+        const msg2 = e.data;
+        if (msg2.type === "progress") {
+          (_a = config2.onProgress) == null ? void 0 : _a.call(config2, msg2.done, msg2.total);
+        } else if (msg2.type === "result") {
+          done({ map: msg2.map, details: msg2.details });
+        } else if (msg2.type === "error") {
+          done(null);
+        }
+      };
+      worker.postMessage({
+        fontSource,
+        chars,
+        fontWeight: config2.fontWeight,
+        count: table.count,
+        cps: table.cps,
+        coarse: table.coarse,
+        fine: table.fine,
+        gc: table.gc,
+        gf: table.gf,
+        threshold: table.threshold
+      });
+    });
+  }
+  const RENDER = 360;
+  const SQ = 480;
+  const BASELINE = 384;
+  const SHORTLIST = 40;
+  const INK_THRESHOLD = 40;
+  let renderCanvas;
+  function getRenderCanvas() {
+    if (!renderCanvas) {
+      const cv = document.createElement("canvas");
+      cv.width = SQ;
+      cv.height = SQ;
+      renderCanvas = { cv, ctx: cv.getContext("2d", { willReadFrequently: true }) };
+    }
+    return renderCanvas;
+  }
+  function renderGlyph(fontFamily, ch, table) {
+    const { ctx } = getRenderCanvas();
+    ctx.clearRect(0, 0, SQ, SQ);
+    ctx.fillStyle = "#fff";
+    ctx.font = `${RENDER}px "${fontFamily}"`;
+    ctx.textBaseline = "alphabetic";
+    const advance = ctx.measureText(ch).width;
+    ctx.fillText(ch, (SQ - advance) / 2, BASELINE);
+    const px = ctx.getImageData(0, 0, SQ, SQ).data;
+    let hasInk = false;
+    for (let i = 3; i < px.length; i += 4) {
+      if (px[i] > INK_THRESHOLD) {
+        hasInk = true;
+        break;
+      }
+    }
+    if (!hasInk) {
+      return null;
+    }
+    const W = SQ + 1;
+    const ii = new Uint32Array(W * W);
+    for (let y = 0; y < SQ; y++) {
+      let rowSum = 0;
+      const srcRow = y * SQ * 4;
+      const dstRow = (y + 1) * W;
+      const upRow = y * W;
+      for (let x = 0; x < SQ; x++) {
+        rowSum += px[srcRow + x * 4 + 3];
+        ii[dstRow + x + 1] = ii[upRow + x + 1] + rowSum;
+      }
+    }
+    const box = (n) => {
+      const b = SQ / n;
+      const area = b * b;
+      const out = new Uint8Array(n * n);
+      for (let gy = 0; gy < n; gy++) {
+        for (let gx = 0; gx < n; gx++) {
+          const y0 = gy * b;
+          const x0 = gx * b;
+          const sum = ii[(y0 + b) * W + x0 + b] - ii[y0 * W + x0 + b] - ii[(y0 + b) * W + x0] + ii[y0 * W + x0];
+          out[gy * n + gx] = sum / area > table.threshold ? 1 : 0;
+        }
+      }
+      return out;
+    };
+    return { coarse: box(table.gc), fine: box(table.gf) };
+  }
+  const coverageCanvasCache = {};
+  function isCoveredByFont(fontFamily, ch) {
+    const render2 = (fallback) => {
+      var _a;
+      const key = fontFamily + "|" + fallback;
+      const cv = (_a = coverageCanvasCache[key]) != null ? _a : coverageCanvasCache[key] = (() => {
+        const c = document.createElement("canvas");
+        c.width = 200;
+        c.height = 200;
+        return c;
+      })();
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      ctx.clearRect(0, 0, 200, 200);
+      ctx.fillStyle = "#fff";
+      ctx.font = `120px "${fontFamily}", ${fallback}`;
+      ctx.textBaseline = "middle";
+      ctx.fillText(ch, 10, 100);
+      return ctx.getImageData(0, 0, 200, 200).data;
+    };
+    const a = render2("serif");
+    const b = render2("sans-serif");
+    let diff = 0;
+    for (let i = 3; i < a.length; i += 4) {
+      diff += Math.abs(a[i] - b[i]);
+    }
+    return diff < 1e3;
+  }
+  function bitDistance(tableArr, idx, dims, q) {
+    let s = 0;
+    const base = idx * dims;
+    for (let i = 0; i < dims; i++) {
+      if (tableArr[base + i] !== q[i]) {
+        s++;
+      }
+    }
+    return s;
+  }
+  function crackChar(table, feat) {
+    const { count, cps, coarse, fine, gc, gf } = table;
+    const dists = new Float64Array(count);
+    for (let i = 0; i < count; i++) {
+      dists[i] = bitDistance(coarse, i, gc * gc, feat.coarse);
+    }
+    const sorted = Float64Array.from(dists);
+    sorted.sort();
+    const threshold = sorted[Math.min(SHORTLIST, count) - 1];
+    const idx = [];
+    for (let i = 0; i < count; i++) {
+      if (dists[i] <= threshold) {
+        idx.push(i);
+      }
+    }
+    let bestI = -1;
+    let best = Infinity;
+    let second = Infinity;
+    for (let k = 0; k < idx.length; k++) {
+      const i = idx[k];
+      const d = bitDistance(fine, i, gf * gf, feat.fine);
+      if (d < best) {
+        second = best;
+        best = d;
+        bestI = i;
+      } else if (d < second) {
+        second = d;
+      }
+    }
+    return {
+      ch: String.fromCodePoint(cps[bestI]),
+      best,
+      second,
+      margin: second > 0 ? 1 - best / second : 1
+    };
+  }
+  async function crackFont(fontSource, chars, config2) {
+    var _a;
+    const table = await loadRefTable(config2.refTableUrl);
+    const uniq = [...new Set(chars)].filter((c) => c.trim() !== "");
+    if (config2.useWorker !== false) {
+      const r = await crackFontInWorker(fontSource, uniq, config2, table);
+      if (r) {
+        return r;
+      }
+    }
+    const family = "font-decrypt-" + Math.random().toString(36).slice(2);
+    const source = typeof fontSource === "string" ? `url("${fontSource}")` : fontSource;
+    const face = new FontFace(family, source, config2.fontWeight ? { weight: config2.fontWeight } : {});
+    await Promise.race([
+      face.load(),
+      new Promise((resolve, reject) => setTimeout(() => reject(new Error("[font-decrypt] 字体加载超时")), 15e3))
+    ]);
+    document.fonts.add(face);
+    const map = {};
+    const details = [];
+    for (let i = 0; i < uniq.length; i++) {
+      const ch = uniq[i];
+      if (!isCoveredByFont(family, ch)) {
+        map[ch] = ch;
+        continue;
+      }
+      const feat = renderGlyph(family, ch, table);
+      if (!feat) {
+        map[ch] = ch;
+        continue;
+      }
+      const r = crackChar(table, feat);
+      map[ch] = r.ch;
+      details.push({ from: ch, to: r.ch, margin: +r.margin.toFixed(3) });
+      (_a = config2.onProgress) == null ? void 0 : _a.call(config2, i + 1, uniq.length);
+      if (i % 10 === 9) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+    return { map, details };
+  }
+  function decryptText(text, map) {
+    return [...text].map((c) => {
+      var _a;
+      return (_a = map[c]) != null ? _a : c;
+    }).join("");
+  }
+  function decryptElements(roots, map) {
+    var _a;
+    for (const root2 of Array.isArray(roots) ? roots : [roots]) {
+      const doc = root2.ownerDocument || document;
+      const walker = doc.createTreeWalker(root2, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) {
+        nodes.push(walker.currentNode);
+      }
+      for (const node of nodes) {
+        node.nodeValue = decryptText((_a = node.nodeValue) != null ? _a : "", map);
+      }
+    }
+  }
+  function collectChars(roots) {
+    var _a;
+    let text = "";
+    for (const root2 of Array.isArray(roots) ? roots : [roots]) {
+      text += (_a = root2.textContent) != null ? _a : "";
+    }
+    return text;
+  }
+  function isFontFaceRule(rule) {
+    var _a;
+    if (typeof CSSFontFaceRule !== "undefined" && rule instanceof CSSFontFaceRule)
+      return true;
+    return ((_a = rule.constructor) == null ? void 0 : _a.name) === "CSSFontFaceRule" || rule.type === 5;
+  }
+  function findFontUrls(doc = document) {
+    var _a, _b;
+    const urls = /* @__PURE__ */ new Set();
+    for (const sheet of Array.from(doc.styleSheets)) {
+      try {
+        for (const rule of Array.from(sheet.cssRules)) {
+          if (isFontFaceRule(rule)) {
+            const m = /url\(["']?([^"')]+)["']?\)/.exec(rule.style.getPropertyValue("src"));
+            if (m) {
+              urls.add(new URL(m[1], location.href).href);
+            }
+          }
+        }
+      } catch {
+      }
+    }
+    const perf = (_b = (_a = doc.defaultView) == null ? void 0 : _a.performance) != null ? _b : performance;
+    for (const entry of perf.getEntriesByType("resource")) {
+      if (/\.(ttf|otf|woff2?)(\?|$)/i.test(entry.name)) {
+        urls.add(entry.name);
+      }
+    }
+    return [...urls];
+  }
+  function listFontFaces(doc = document) {
+    var _a, _b;
+    const faces = [];
+    for (const sheet of Array.from(doc.styleSheets)) {
+      try {
+        for (const rule of Array.from(sheet.cssRules)) {
+          if (isFontFaceRule(rule)) {
+            const family = rule.style.getPropertyValue("font-family").replace(/["']/g, "").trim();
+            const m = /url\(["']?([^"')]+)["']?\)/.exec(rule.style.getPropertyValue("src"));
+            if (family && m) {
+              const base = (_b = (_a = doc.location) == null ? void 0 : _a.href) != null ? _b : location.href;
+              faces.push({ family, src: m[1].startsWith("data:") ? m[1] : new URL(m[1], base).href });
+            }
+          }
+        }
+      } catch {
+      }
+    }
+    return faces;
+  }
+  class FontDecryptor {
+    constructor(fontSource, config2) {
+      this.map = {};
+      this.queue = Promise.resolve();
+      this.fontSource = fontSource;
+      this.config = config2;
+    }
+    static async create(fontSource, config2) {
+      await loadRefTable(config2.refTableUrl);
+      return new FontDecryptor(fontSource, config2);
+    }
+    get size() {
+      return Object.keys(this.map).length;
+    }
+    decrypt(els) {
+      return this.enqueue(async () => {
+        const chars = collectChars(els);
+        const newChars = [...new Set(chars)].filter((c) => c.trim() !== "" && !(c in this.map));
+        if (newChars.length) {
+          const useWorker = newChars.length > 20 ? this.config.useWorker : false;
+          const r = await crackFont(this.fontSource, newChars, { ...this.config, useWorker });
+          Object.assign(this.map, r.map);
+        }
+        decryptElements(els, this.map);
+      });
+    }
+    waitForIdle() {
+      return this.queue;
+    }
+    enqueue(task) {
+      const run = this.queue.then(task, task);
+      this.queue = run.catch(() => void 0);
+      return run;
+    }
+  }
+  function watchElements(root2, selector, onFound, options) {
+    var _a, _b, _c, _d;
+    const target = root2.nodeType === 9 ? (_a = root2.body) != null ? _a : root2.documentElement : root2;
+    if (!target)
+      return { stop: () => {
+      }, isBusy: () => false };
+    const debounceMs = (_b = options == null ? void 0 : options.debounceMs) != null ? _b : 50;
+    let stopped = false;
+    let timer;
+    let running = false;
+    let rescan = false;
+    const scan = async () => {
+      if (stopped || running) {
+        rescan = !stopped;
+        return;
+      }
+      running = true;
+      try {
+        const els = Array.from(target.querySelectorAll(selector));
+        if (els.length) {
+          await onFound(els);
+        }
+      } catch (err) {
+        console.error("[font-decrypt] watchElements 回调执行失败：", err);
+      } finally {
+        running = false;
+        if (rescan && !stopped) {
+          rescan = false;
+          schedule();
+        }
+      }
+    };
+    const schedule = () => {
+      if (stopped) {
+        return;
+      }
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = void 0;
+        scan();
+      }, debounceMs);
+    };
+    const view = (_d = (_c = root2.nodeType === 9 ? root2 : root2.ownerDocument) == null ? void 0 : _c.defaultView) != null ? _d : window;
+    const observer = new (view.MutationObserver || MutationObserver)(schedule);
+    observer.observe(target, { childList: true, subtree: true, characterData: true });
+    scan();
+    return {
+      stop: () => {
+        stopped = true;
+        clearTimeout(timer);
+        timer = void 0;
+        observer.disconnect();
+      },
+      isBusy: () => timer !== void 0 || running || rescan
+    };
+  }
+  const YKT_EXAM_REF_TABLE_URL = "https://cdn.ocsjs.com/resources/font/font_ref_yuketang.bin";
   const state$3 = {
     study: {
-      currentMedia: void 0
+      currentMedia: void 0,
+      is_ai_watch_mode: false
     }
   };
   const changeCurrentLeafJobName = lib.cors.defineTopFunction((name) => {
@@ -24780,16 +25508,37 @@ ${lines}`;
       lib.h("div", { className: "card", style: { marginTop: "12px" } }, ["当前正在学习：" + name])
     );
   });
+  function qs(root2, selector) {
+    return root2.querySelector(selector);
+  }
+  function qsa(root2, selector) {
+    return Array.from(root2.querySelectorAll(selector));
+  }
+  function dispatchYktInput(el) {
+    var _a, _b;
+    const win = (_b = (_a = el.ownerDocument) == null ? void 0 : _a.defaultView) != null ? _b : window;
+    try {
+      const EventCtor = win.Event || Event;
+      el.dispatchEvent(new EventCtor("input", { bubbles: true, composed: true }));
+    } catch {
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
   const YKTProject = lib.Project.create({
     name: "雨课堂",
-    domains: ["yuketang.cn"],
+    domains: [
+      "yuketang.cn",
+      "xuetangx.com",
+      "gdufemooc.cn"
+    ],
     scripts: {
       guide: new lib.Script({
         name: "使用提示",
         matches: [
           ["雨课堂课程列表", "/v2/web/index"],
           ["学习内容界面", "/v2/web/studentLog"],
-          ["长江雨课堂手机版主页", "/m/v2/course/normalcourse/logs"]
+          ["长江雨课堂手机版主页", "/m/v2/course/normalcourse/logs"],
+          ["课堂界面", "/v2/web/student-lesson-report"]
         ],
         namespace: "yuketang.study.guide",
         configs: {
@@ -24799,7 +25548,10 @@ ${lines}`;
         },
         oncomplete(...args) {
           if (location.href.includes("/m/v2/course/normalcourse/logs")) {
-            lib.$message.info("请点击任意视频，进入自动学习。");
+            lib.$message.info("请点击任意视频，进行自动学习。");
+          }
+          if (location.href.includes("/v2/web/student-lesson-report")) {
+            lib.$message.info("课堂任务不支持学习，请切换到视频、作业等任务。");
           }
         }
       }),
@@ -24821,6 +25573,26 @@ ${lines}`;
           };
         }
       }),
+      upsupportNote: new lib.Script({
+        name: "不支持提示",
+        matches: [["课堂界面", "/v2/web/student-lesson-report"]],
+        hideInPanel: true,
+        oncomplete() {
+        }
+      }),
+      ppt: new lib.Script({
+        name: "📚 PPT自动阅读",
+        matches: [["PPT界面", /v2\/web\/studentCards\/.*\/ppt/]],
+        hideInPanel: true,
+        async oncomplete() {
+          lib.$message.info("正在学习PPT中，请耐心等待...");
+          for (const item of qsa(document, ".swiper-container .container").filter((el) => !!el.querySelector(".noRead"))) {
+            await lib.$.sleep(1e3);
+            item.click();
+          }
+          lib.$message.info({ content: "PPT阅读完毕，请手动切换到下一个任务", duration: 0 });
+        }
+      }),
       v2_study: new lib.Script({
         name: "课程学习",
         matches: [
@@ -24835,7 +25607,6 @@ ${lines}`;
             defaultValue: lib.$ui.notes([
               "请点击任意小节，脚本会自动运行，并自动下一节。",
               "修改音量、倍速后请刷新页面使设置生效。",
-              "章节测试自动答题还在开发中，请耐心等待",
               "手动搜题可使用官方题库的在线搜题功能： tk.enncy.cn "
             ]).outerHTML
           },
@@ -24941,7 +25712,10 @@ ${lines}`;
             }, 3e3);
             return;
           }
-          await waitForElement(".chapter-list");
+          const chapterListEl = await waitForElement(".chapter-list");
+          if (!chapterListEl) {
+            return;
+          }
           await lib.$.sleep(2e3);
           const vue_data = document.querySelector(".study-content__container").__vue__;
           const chapter_list = JSON.parse(JSON.stringify(vue_data.chapter_list || []));
@@ -24995,12 +25769,10 @@ ${lines}`;
             let index = this.cfg.currentLeafIndex;
             while (index + 1 < leafs.length) {
               index++;
-              if (["shipin", "taolun1"].some(
-                (name) => {
-                  var _a;
-                  return (_a = leafs[index]) == null ? void 0 : _a.querySelector(`.iconfont.icon--${name}`);
-                }
-              ) && !isLeafFinished(index)) {
+              if (["shipin", "taolun1"].some((name) => {
+                var _a;
+                return (_a = leafs[index]) == null ? void 0 : _a.querySelector(`.iconfont.icon--${name}`);
+              }) && !isLeafFinished(index)) {
                 break;
               }
             }
@@ -25032,7 +25804,7 @@ ${lines}`;
         }
       }),
       ai: new lib.Script({
-        name: "AI学伴",
+        name: "🖥️ 课程学习",
         matches: [
           ["AI学伴课程界面", "/ai-workspace/lms-graph"],
           ["AI学伴课程界面手机版", "/ai-workspace/lms-graph-mobile"]
@@ -25040,9 +25812,33 @@ ${lines}`;
         namespace: "yuketang.study.ai",
         configs: {
           notes: {
-            defaultValue: "请点击任意章节，进入学习。"
+            defaultValue: lib.$ui.notes([
+              "请点击任意小节，脚本会自动运行，并自动下一节。",
+              "课件/PPT 等任务请手动进入触发自动阅读",
+              ["遇到作业任务点时可自动搜题作答", "（需在 通用-全局设置 中配置题库或 AI 答题）。"]
+            ]).outerHTML
           },
           restudy,
+          problemWork: {
+            label: "作业答题",
+            attrs: { type: "checkbox", title: "遇到作业任务点时自动搜题作答并按设置提交（需配置题库）" },
+            defaultValue: true
+          },
+          selfTestWork: {
+            label: "自测答题",
+            attrs: { type: "checkbox", title: "自测一般无需答题，不计入课程学习中，可按需开启。" },
+            defaultValue: true
+          },
+          discussMode: {
+            label: "讨论任务模式",
+            tag: "select",
+            defaultValue: "random",
+            options: [
+              ["random", "随机采用他人评论"],
+              ["first", "采用第一条评论"],
+              ["none", "不评论"]
+            ]
+          },
           reloadWhenError: {
             label: "黑屏自动刷新",
             attrs: { title: "视频黑屏或者检测不到视频时自动刷新页面", type: "checkbox" },
@@ -25063,75 +25859,171 @@ ${lines}`;
         },
         async oncomplete() {
           if (location.href.includes("ai-workspace/lms-graph-mobile")) {
-            await lib.$message.warn("即将切换到电脑版AI课程...");
+            lib.$message.warn("即将切换到电脑版AI课程...");
             await lib.$.sleep(3e3);
             location.href = location.href.replace("lms-graph-mobile", "lms-graph");
             return;
           }
-          await lib.$.sleep(3e3);
+          await lib.$.sleep(1e3);
           CommonProject.scripts.render.methods.pin(this);
-          this.onConfigChange("volume", (curr) => {
-            state$3.study.currentMedia && (state$3.study.currentMedia.volume = curr);
+          this.onConfigChange("volume", (val) => {
+            if (state$3.study.is_ai_watch_mode) {
+              if (state$3.study.currentMedia)
+                state$3.study.currentMedia.volume = val;
+            } else {
+              lib.$message.info("音量设置已修改，刷新页面后生效");
+            }
           });
-          this.onConfigChange("playbackRate", (curr) => {
-            state$3.study.currentMedia && (state$3.study.currentMedia.playbackRate = curr);
+          this.onConfigChange("playbackRate", (val) => {
+            if (state$3.study.is_ai_watch_mode) {
+              if (state$3.study.currentMedia)
+                state$3.study.currentMedia.playbackRate = Number(val);
+            } else {
+              lib.$message.info("倍速设置已修改，刷新页面后生效");
+            }
           });
-          const max_level = 5;
-          for (let i = 0; i < max_level; i++) {
-            document.querySelectorAll(".expand-icon:not(.is-expanded )").forEach((el) => el.click());
-            await lib.$.sleep(100);
-          }
-          const getJobs = () => Array.from(document.querySelectorAll("div.leaf-item"));
+          this.onConfigChange("selfTestWork", (val) => {
+            if (val) {
+              lib.$modal.alert({ content: "提示：目前自测任务一般不需要答题，不计入课程成绩中。", duration: 5 });
+            }
+          });
+          const getJobs = () => qsa(document, "div.leaf-item");
           const getJobName = () => {
             var _a;
             return ((_a = document.querySelector(".leaf-item.is-active .leaf-item-title")) == null ? void 0 : _a.textContent) || "未知任务点";
           };
+          const getJobTag = (el) => {
+            var _a;
+            return (((_a = el.querySelector(".leaf-item-tag")) == null ? void 0 : _a.textContent) || "").trim();
+          };
           const getNextJob = () => {
-            let jobs = getJobs();
+            const jobs = getJobs();
             const active_index = jobs.findIndex((job2) => job2.classList.contains("is-active"));
-            if (!this.cfg.restudy) {
-              jobs = jobs.splice(active_index);
-              jobs = jobs.filter((el) => !el.querySelector(".icon-yuanquangou"));
-              jobs = jobs.filter((el) => {
-                var _a;
-                return !(((_a = el.querySelector(".leaf-item-tag")) == null ? void 0 : _a.textContent) || "").includes("自测");
-              });
-            }
-            const new_active_index = jobs.findIndex((job2) => job2.classList.contains("is-active"));
-            return jobs[new_active_index + 1];
+            return jobs.find((job2, i) => {
+              const tag_text = getJobTag(job2);
+              const support = ["视频", "作业", "讨论", "图文", "自测"].includes(tag_text.trim());
+              const finished = job2.querySelector("[class*=yuanquangou]");
+              return i > active_index && support && (this.cfg.restudy || !finished);
+            });
           };
           try {
             $msg.info("等待任务加载中...");
-            await waitForElement(".detail-container", {
-              timeout_seconds: 10 * 1e3
-            });
-            $msg.info("即将开始自动学习");
+            const detail = await waitForElement(".detail-container", { timeout_seconds: 10 });
+            if (!detail) {
+              lib.$message.error("元素加载失败，请刷新界面重试。");
+              return;
+            }
+            await lib.$.sleep(3e3);
           } catch (e) {
-            lib.$message.error("元素加载失败，请刷新界面重试。");
+            lib.$message.error("元素加载失败，请刷新界面重试。" + e);
+            return;
           }
+          const max_level = 5;
+          for (let i = 0; i < max_level; i++) {
+            document.querySelectorAll(
+              ".expand-icon:not(.is-expanded, .icon-jiantoudan-xiangshang)"
+            ).forEach((el) => el.click());
+            await lib.$.sleep(500);
+          }
+          const runIframeWork = async (iframe, taskType) => {
+            if (!iframe.contentDocument) {
+              $msg.warn("任务点 iframe 无法访问（可能跨域），跳过自动答题。");
+              return;
+            }
+            lib.$message.info("等待题目页面加载...");
+            const questionRoot = await waitForElement(
+              () => {
+                var _a;
+                return iframe.contentDocument ? (_a = qs(iframe.contentDocument, selectors[taskType].questionContainer)) != null ? _a : void 0 : void 0;
+              },
+              { timeout_seconds: 20, check_period_ms: 200 }
+            );
+            if (!questionRoot) {
+              $msg.warn("题目页面加载超时，跳过自动答题。");
+              return;
+            }
+            await new Promise((resolve) => {
+              commonWork(this, {
+                workerProvider: (opts) => {
+                  return createYktEmbeddedWorkLoop(opts, iframe.contentDocument, () => resolve(), taskType);
+                }
+              });
+            });
+            lib.$message.success("答题完成。");
+          };
           const study2 = async () => {
             try {
-              if (lib.$el(".detail-container video")) {
-                $msg.info("即将开始视频学习：" + getJobName());
-                await ai_watch({
-                  volume: this.cfg.volume,
-                  playbackRate: this.cfg.playbackRate
-                });
-                $msg.success("视频学习完成");
+              const wait_cfg = { timeout_seconds: 10 };
+              let article;
+              let video;
+              let forum;
+              let exerciseIframe;
+              let selfTestIframe;
+              await Promise.race([
+                waitForElement(".detail-container .lms-graph-article", wait_cfg).then(
+                  (j) => article = j != null ? j : void 0
+                ),
+                waitForElement(".detail-container video", wait_cfg).then(
+                  (j) => video = j != null ? j : void 0
+                ),
+                waitForElement(".detail-container .lms-graph-forum", wait_cfg).then(
+                  (j) => forum = j != null ? j : void 0
+                ),
+                waitForElement(".detail-container iframe#iframeExerciseId", wait_cfg).then(
+                  (j) => exerciseIframe = j != null ? j : void 0
+                ),
+                waitForElement(".detail-container iframe#iframeSelfTestId", wait_cfg).then(
+                  (j) => selfTestIframe = j != null ? j : void 0
+                )
+              ]).catch(() => void 0);
+              if (article) {
+                $msg.info(getJobName() + " 图文已完成，即将跳过");
                 await lib.$.sleep(3e3);
-              }
-              if (lib.$el(".detail-container .problem-common")) {
-                $msg.warn("自测任务暂未支持，请联系作者反馈：" + getJobName());
+              } else if (video) {
+                $msg.info("即将开始视频学习：" + getJobName());
+                if (document.querySelector(".digital-human-video-element-selector")) {
+                  await ai_watch({
+                    volume: this.cfg.volume,
+                    playbackRate: this.cfg.playbackRate
+                  });
+                } else {
+                  await watch({
+                    volume: this.cfg.volume,
+                    playbackRate: this.cfg.playbackRate
+                  });
+                }
+                await lib.$.sleep(3e3);
+              } else if (forum) {
+                $msg.info("即将开始自动讨论：" + getJobName());
+                await autoCommentYktForum(forum, this.cfg.discussMode);
+                $msg.success("自动讨论完成");
+                await lib.$.sleep(3e3);
+              } else if (exerciseIframe) {
+                if (this.cfg.problemWork) {
+                  $msg.info("即将开始作业答题：" + getJobName());
+                  await runIframeWork(exerciseIframe, "work");
+                } else {
+                  $msg.info("作业自动答题已关闭，即将跳过");
+                }
+                await lib.$.sleep(3e3);
+              } else if (selfTestIframe) {
+                if (this.cfg.selfTestWork) {
+                  $msg.info("即将开始自测答题：" + getJobName());
+                  await runIframeWork(selfTestIframe, "selfTest");
+                } else {
+                  $msg.info("自测自动答题已关闭，即将跳过");
+                }
                 await lib.$.sleep(3e3);
               }
             } catch (e) {
-              lib.$message.error(`当前任务点无法完成，即将跳转下一节（${e}）`);
+              $msg.error(`当前任务点无法完成，即将跳转下一节（${String(e)}）`);
             }
             const next2 = getNextJob();
             if (!next2) {
-              return lib.$modal.alert({
+              lib.$modal.alert({
                 content: "检测到当前视频全部播放完毕，如果还有未完成的视频请刷新重试，或者打开复习模式。"
               });
+              return;
             }
             next2.click();
             await lib.$.sleep(200);
@@ -25142,55 +26034,911 @@ ${lines}`;
           study2();
         }
       }),
+      exam: new lib.Script({
+        name: "自动考试",
+        matches: [
+          ["考试界面", "examination.xuetangx.com/exam/"],
+          ["长江雨课堂考试界面", "changjiang-exam.yuketang.cn/exam"]
+        ],
+        namespace: "yuketang.study.exam",
+        configs: {
+          notes: workNotes$1
+        },
+        async onhistorychanged(type) {
+          if (type !== "pushed")
+            return;
+          await waitForElement(selectors.exam.question);
+          try {
+            await ensureYktFontDecrypt(document);
+          } catch (err) {
+            $console.error("字体解密初始化失败：", String(err));
+          }
+          commonWork(this, {
+            workerProvider: (opts) => examination(opts)
+          });
+        },
+        async oncomplete() {
+          var _a;
+          await ((_a = this.onhistorychanged) == null ? void 0 : _a.call(this, "pushed"));
+        }
+      }),
       "font-decrypt": new lib.Script({
         name: "字体解密",
         matches: [
           ["AI伴学自测界面", "/v2/web/iframe-self-test"],
-          ["V2学习内容-作业界面", "/v2/web/cloud/student/exercise"]
+          ["V2学习内容-作业界面", "/v2/web/cloud/student/exercise"],
+          ["作业任务点", "/v2/web/iframe-exercise"],
+          ["考试界面", "examination.xuetangx.com/exam/"],
+          ["长江雨课堂考试界面", "changjiang-exam.yuketang.cn/exam"]
         ],
         async oncomplete() {
-          var _a;
-          const mapping = await loadFontMapping();
-          console.log(mapping);
-          const els = Array.from(document.querySelectorAll(".xuetangx-com-encrypted-font"));
-          for (const el of els) {
-            for (const _char in mapping) {
-              if ((_a = el.textContent) == null ? void 0 : _a.includes(_char)) {
-                el.textContent = el.textContent.replace(new RegExp(_char, "g"), mapping[_char]);
-              }
-            }
+          try {
+            await ensureYktFontDecrypt(document);
+            await decryptYktNow(document);
+          } catch (err) {
+            $console.error("[font-decrypt] 初始化失败：", String(err));
           }
-          console.log("字体替换完成");
         }
       })
     }
   });
-  async function loadFontMapping() {
-    $msg.info("正在解析字体");
-    return JSON.parse(yuketangFontMapRaw);
+  async function autoCommentYktForum(forum, discussMode) {
+    var _a, _b;
+    const speakStatus = (_b = (_a = forum.querySelector(".learning-space-control-unit .control-right .f12")) == null ? void 0 : _a.textContent) == null ? void 0 : _b.trim();
+    if (speakStatus == null ? void 0 : speakStatus.includes("已发言")) {
+      lib.$message.info("当前讨论已发言，跳过评论步骤。");
+      return;
+    }
+    if (discussMode === "none") {
+      lib.$message.info("已设置为不进行评论，跳过评论步骤。");
+      return;
+    }
+    const textarea = await waitForElement(
+      () => {
+        var _a2;
+        return (_a2 = forum.querySelector(".forum-publish textarea.el-textarea__inner")) != null ? _a2 : void 0;
+      },
+      { timeout_seconds: 20, check_period_ms: 500 }
+    );
+    if (!textarea) {
+      throw new Error("讨论区输入框加载超时。");
+    }
+    const discusses = Array.from(forum.querySelectorAll(".forum-content .forum-item .comment-text")).map((el) => (el.textContent || "").trim()).filter(Boolean);
+    if (discusses.length === 0) {
+      throw new Error("讨论区暂无评论可参考，无法自动评论。");
+    }
+    const content = discussMode === "first" ? discusses[0] : discusses[Math.floor(Math.random() * discusses.length)];
+    textarea.value = content;
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    const send_btn = await waitForElement(
+      () => {
+        var _a2;
+        return (_a2 = forum.querySelector(".prompt-send-btn:not(.disabled)")) != null ? _a2 : void 0;
+      },
+      { timeout_seconds: 10, check_period_ms: 500 }
+    );
+    if (!send_btn) {
+      throw new Error("讨论区发送按钮未解除禁用，评论提交失败。");
+    }
+    send_btn.click();
+    await lib.$.sleep(1e3);
+  }
+  const selectors = {
+    font: {
+      encrypted: ".xuetangx-com-encrypted-font",
+      decrypting: ".xuetangx-com-font-decrypting",
+      decrypted: ".xuetangx-com-font-decrypted",
+      decryptFailed: ".xuetangx-com-font-decrypt-failed"
+    },
+    work: {
+      navItem: ".problems-aside .subject-item.J_order",
+      navOrderAttr: "data-order",
+      questionContainer: ".container-problem .subject-item",
+      body: ".container-problem .problem-body",
+      submitButton: ".problem-fixedbar button.el-button--primary, .problem-box .student-problem-footer__action .rain-btn.student-action-button",
+      statusIcon: ".icon-status",
+      statusText: ".text-status"
+    },
+    selfTest: {
+      navItem: ".exam-aside .subject-item",
+      navOrderAttr: "examasideclosesubjectitem",
+      questionContainer: ".container-problem .subject-item",
+      body: ".container-problem .problem-body",
+      submitButton: ".problem-fixedbar button.el-button--primary",
+      statusIcon: ".dot.dot-success, .dot.dot-danger",
+      statusText: ".text-status"
+    },
+    question: {
+      type: ".item-type",
+      titleBody: ".problem-body",
+      titleBodyFallback: ".item-body > div",
+      optionLabel: 'ul[class*="list-unstyled"] li label',
+      optionText: ".radioText, .checkboxText",
+      checkedClass: "is-checked",
+      checkIcon: ".el-icon-check",
+      blank: 'input.blank-item-dynamic, input[placeholder="输入答案"]',
+      ueditor: 'iframe[id^="ueditor_"]',
+      textarea: "textarea"
+    },
+    exam: {
+      question: ".exam-main--content .subject-item",
+      title: ["h3", "h4", "h5", "h6"].map((h2) => `${h2}.clearfix.exam-font`).join(","),
+      option: "ul.list-unstyled li, ul.list-inline.list-unstyled-radio li, ul.list-unstyled.list-unstyled-checkbox li"
+    },
+    captcha: "#homework-automation-risk-challenge",
+    confirmDialog: ".homework-problem-change-guard-dialog,.homework-problem-batch-submit-dialog"
+  };
+  function getYktNavOrder(el, taskType) {
+    var _a;
+    return (_a = el.getAttribute(selectors[taskType].navOrderAttr)) != null ? _a : "";
+  }
+  const fontDecryptors = /* @__PURE__ */ new Map();
+  let fontWatchController;
+  let activeDecryptHandler;
+  let decryptChain = Promise.resolve();
+  let fontDecryptSetupPromise;
+  let fontDecryptSetupDoc;
+  async function setupYuketangFontDecrypt(doc = document) {
+    fontWatchController == null ? void 0 : fontWatchController.stop();
+    fontWatchController = void 0;
+    const dec_msg = lib.$message.info({ content: "字体解密中...", duration: 0 });
+    const waitStart = Date.now();
+    let noCipherStable = 0;
+    while (!doc.querySelector(selectors.font.encrypted) && Date.now() - waitStart < 3e3) {
+      const bodyRendered = !!doc.querySelector(
+        `${selectors.work.body}, ${selectors.selfTest.body}, .exam-body, .subject-item`
+      );
+      noCipherStable = bodyRendered ? noCipherStable + 1 : 0;
+      if (noCipherStable >= 3) {
+        $console.log("题目已渲染且未检测到加密文字，跳过初始解密等待。");
+        break;
+      }
+      await lib.$.sleep(200);
+    }
+    if (!doc.querySelector(selectors.font.encrypted)) {
+      $console.log("暂未检测到加密文字，将持续监听页面变化。");
+      dec_msg == null ? void 0 : dec_msg.remove();
+    }
+    let firstDecrypt = true;
+    const decryptEls = async (els) => {
+      var _a, _b;
+      els = els.filter((el) => el.classList.contains(selectors.font.encrypted.replace(".", "")));
+      if (els.length === 0) {
+        return;
+      }
+      for (const el of els) {
+        el.classList.remove(selectors.font.encrypted.replace(".", ""));
+        el.classList.add(selectors.font.decrypting.replace(".", ""));
+      }
+      const markFailed = (groupEls) => {
+        for (const el of groupEls) {
+          el.classList.remove(selectors.font.decrypting.replace(".", ""));
+          el.classList.add(selectors.font.decryptFailed.replace(".", ""));
+        }
+      };
+      const findExamFontUrl = () => {
+        const faces = listFontFaces(doc);
+        const face = faces.find((f) => /exam|decrypt/i.test(f.family) || /exam_font|fe_font/.test(f.src));
+        if (face) {
+          return face.src;
+        }
+        return findFontUrls(doc).find((u) => /exam_font|fe_font/.test(u));
+      };
+      let examFontUrl = findExamFontUrl();
+      const fontWaitStart = Date.now();
+      while (!examFontUrl && Date.now() - fontWaitStart < 1e4) {
+        await lib.$.sleep(300);
+        examFontUrl = findExamFontUrl();
+      }
+      if (!examFontUrl) {
+        $console.warn(
+          `[font-decrypt] 等待考试字体超时（@font-face=[${listFontFaces(doc).map((f) => f.family).join(", ")}], 字体文件=[${findFontUrls(doc).join(", ")}]），跳过解密。`
+        );
+        markFailed(els);
+        return;
+      }
+      const resolveFontSource = (family) => {
+        var _a2, _b2;
+        const faces = listFontFaces(doc);
+        return (_b2 = (_a2 = faces.find((f) => family.includes(f.family) || f.family.includes(family))) == null ? void 0 : _a2.src) != null ? _b2 : examFontUrl;
+      };
+      const groups = /* @__PURE__ */ new Map();
+      for (const el of els) {
+        const view = (_a = el.ownerDocument.defaultView) != null ? _a : window;
+        const family = (view.getComputedStyle(el).fontFamily || "").split(",")[0].replace(/["']/g, "").trim();
+        const group = (_b = groups.get(family)) != null ? _b : [];
+        group.push(el);
+        groups.set(family, group);
+      }
+      for (const [family, groupEls] of groups) {
+        const fontSource = resolveFontSource(family);
+        if (!fontSource) {
+          $console.warn(`[font-decrypt] 未找到字体 ${family} 对应的字体文件，跳过解密。`);
+          markFailed(groupEls);
+          continue;
+        }
+        try {
+          let decryptor = fontDecryptors.get(fontSource);
+          if (!decryptor) {
+            decryptor = await FontDecryptor.create(fontSource, {
+              refTableUrl: YKT_EXAM_REF_TABLE_URL,
+              fontWeight: "250"
+            });
+            fontDecryptors.set(fontSource, decryptor);
+          }
+          await decryptor.decrypt(groupEls);
+          for (const el of groupEls) {
+            el.classList.remove(selectors.font.decrypting.replace(".", ""));
+            el.classList.add(selectors.font.decrypted.replace(".", ""));
+          }
+          if (firstDecrypt) {
+            firstDecrypt = false;
+            if (dec_msg)
+              dec_msg.textContent = "字体解密完成，切换题目时将自动解密新内容。";
+          }
+        } catch (err) {
+          $console.error(`[font-decrypt] 字体 ${family} 解密失败：`, String(err));
+          markFailed(groupEls);
+        }
+      }
+      setTimeout(() => {
+        dec_msg == null ? void 0 : dec_msg.remove();
+      }, 3e3);
+    };
+    activeDecryptHandler = decryptEls;
+    fontWatchController = watchElements(doc, selectors.font.encrypted, (found) => enqueueYktDecrypt(found));
+    $console.log("字体动态解密已启动。");
+  }
+  function enqueueYktDecrypt(els) {
+    const run = decryptChain.then(() => activeDecryptHandler == null ? void 0 : activeDecryptHandler(els));
+    decryptChain = run.then(
+      () => void 0,
+      () => void 0
+    );
+    return run;
+  }
+  async function decryptYktNow(doc) {
+    await ensureYktFontDecrypt(doc);
+    const els = Array.from(doc.querySelectorAll(selectors.font.encrypted));
+    if (els.length) {
+      await enqueueYktDecrypt(els);
+    }
+    await decryptChain;
+  }
+  function ensureYktFontDecrypt(doc = document) {
+    if (!fontDecryptSetupPromise || fontDecryptSetupDoc !== doc) {
+      fontDecryptSetupDoc = doc;
+      fontDecryptSetupPromise = setupYuketangFontDecrypt(doc).catch((err) => {
+        fontDecryptSetupPromise = void 0;
+        fontDecryptSetupDoc = void 0;
+        throw err;
+      });
+    }
+    return fontDecryptSetupPromise;
+  }
+  function parseYktQuestionType(typeText) {
+    if (typeText.includes("单选")) {
+      return "single";
+    }
+    if (typeText.includes("多选")) {
+      return "multiple";
+    }
+    if (typeText.includes("判断")) {
+      return "judgement";
+    }
+    if (typeText.includes("填空") || typeText.includes("简答") || typeText.includes("问答") || typeText.includes("主观")) {
+      return "completion";
+    }
+    return void 0;
+  }
+  function currentYktQuestionMarker(doc, taskType) {
+    var _a, _b, _c;
+    return (_c = (_b = (_a = doc.querySelector(`${selectors[taskType].questionContainer} ${selectors.question.type}`)) == null ? void 0 : _a.textContent) == null ? void 0 : _b.replace(/\s+/g, "")) != null ? _c : "";
+  }
+  function extractYktTextWithImages(root2) {
+    const images = [];
+    const parts = [];
+    const walk = (node) => {
+      var _a, _b, _c;
+      if (node.nodeType === Node.TEXT_NODE) {
+        parts.push((node.textContent || "").replace(/\s+/g, " "));
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE)
+        return;
+      const el = node;
+      if (el.tagName === "IMG") {
+        const img = el;
+        const url = img.src || img.currentSrc || img.getAttribute("data-src") || "";
+        if (url) {
+          parts.push(` ${url} `);
+          images.push(url);
+        }
+        return;
+      }
+      if (el.tagName === "BR") {
+        parts.push("\n");
+        return;
+      }
+      let display = (_b = (_a = el.style) == null ? void 0 : _a.display) != null ? _b : "";
+      try {
+        const view = (_c = el.ownerDocument) == null ? void 0 : _c.defaultView;
+        if (view && el.isConnected)
+          display = view.getComputedStyle(el).display;
+      } catch {
+      }
+      if (display === "none")
+        return;
+      const block = /^(DIV|P|LI|UL|OL|H[1-6]|SECTION|ARTICLE|TABLE|TR|BLOCKQUOTE|PRE)$/.test(el.tagName);
+      if (block)
+        parts.push("\n");
+      Array.from(el.childNodes).forEach(walk);
+      if (block)
+        parts.push("\n");
+    };
+    walk(root2);
+    const text = parts.join("").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{2,}/g, "\n").trim();
+    return { text, images };
+  }
+  function cloneYktForTextExtract(el) {
+    const clone = el.cloneNode(true);
+    for (const img of Array.from(clone.querySelectorAll("img.kfformula"))) {
+      const latex = img.getAttribute("data-latex") || (img.getAttribute("data-slatex") || "").replace(/\\\\/g, "\\");
+      img.replaceWith(latex.trim() ? ` $${latex}$ ` : " [公式] ");
+    }
+    return clone;
+  }
+  function extractYktTitle(el) {
+    const clone = cloneYktForTextExtract(el);
+    for (const input of Array.from(clone.querySelectorAll(selectors.question.blank))) {
+      input.replaceWith("____");
+    }
+    return extractYktTextWithImages(clone);
+  }
+  function yktAnswerImagesLimit() {
+    var _a;
+    try {
+      const raw = Number((_a = CommonProject.scripts.settings.cfg) == null ? void 0 : _a.answerImagesLimit);
+      if (Number.isFinite(raw) && raw >= 1)
+        return Math.floor(raw);
+    } catch {
+    }
+    return 30;
+  }
+  function createYktAnswerer(options) {
+    return async (elements2, ctx) => {
+      var _a;
+      const titleResult = options.titleTransform(elements2, ctx);
+      const title = titleResult.text;
+      if (!title) {
+        throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
+      }
+      const optResult = options.optionsTransform ? options.optionsTransform(elements2, ctx) : {
+        text: ((_a = ctx.elements.options) != null ? _a : []).filter(Boolean).map((o) => o.innerText).join("\n"),
+        images: []
+      };
+      const images = Array.from(/* @__PURE__ */ new Set([...titleResult.images || [], ...optResult.images || []]));
+      const search = async () => {
+        var _a2;
+        await lib.$.sleep(((_a2 = options.period) != null ? _a2 : 3) * 1e3);
+        const searchInfos = await defaultAnswerWrapperHandler(options.answererWrappers, {
+          type: ctx.type || "unknown",
+          title,
+          options: optResult.text,
+          images,
+          imagesLimit: yktAnswerImagesLimit()
+        });
+        if (images.length) {
+          for (const info of searchInfos) {
+            for (const res of info.results) {
+              if (res.answer && /图片\d+/.test(res.answer)) {
+                res.answer = res.answer.replace(
+                  /[\[［]图片(\d+)[\]］]/g,
+                  (m, n) => {
+                    var _a3;
+                    return (_a3 = images[Number(n) - 1]) != null ? _a3 : m;
+                  }
+                );
+              }
+            }
+          }
+        }
+        return searchInfos;
+      };
+      return await CommonProject.scripts.apps.methods.searchAnswerInCaches(title, search);
+    };
+  }
+  function fillYktUEditor(iframe, answer) {
+    var _a, _b, _c;
+    const html = "<p>" + answer.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n+/g, "</p><p>") + "</p>";
+    const containerId = (_a = iframe.closest('[id^="ueditor-"]')) == null ? void 0 : _a.id;
+    const ue = (_b = iframe.ownerDocument.defaultView) == null ? void 0 : _b.UE;
+    if (containerId && ue) {
+      try {
+        const editor = ue.getEditor(containerId);
+        editor.ready(() => editor.setContent(html));
+        return;
+      } catch (err) {
+        $console.warn("[answer] UEditor API 填充失败，尝试直接写入：", String(err));
+      }
+    }
+    const body = (_c = iframe.contentDocument) == null ? void 0 : _c.body;
+    if (body) {
+      body.innerHTML = html;
+      dispatchYktInput(body);
+    }
+  }
+  function fillYktCompletionInput(option, answer) {
+    if (!option)
+      return;
+    if (option.tagName === "IFRAME") {
+      fillYktUEditor(option, answer);
+      return;
+    }
+    const input = option.tagName === "TEXTAREA" || option.tagName === "INPUT" ? option : option.querySelector("textarea,input");
+    if (input) {
+      input.value = answer;
+      dispatchYktInput(input);
+    }
+  }
+  function createYktAnswerWorker(opts, allResultsRef) {
+    const { answererWrappers, period, thread, redundanceWordsText, answerSeparators } = opts;
+    const redundanceWords = redundanceWordsText.split("\n").filter(Boolean);
+    const titleTransformWithImages = (titles) => {
+      const results = titles.filter((t) => {
+        var _a;
+        return !!t && (!!((_a = t.textContent) == null ? void 0 : _a.trim()) || !!t.querySelector("img"));
+      }).map((t) => {
+        const extracted = extractYktTitle(t);
+        return {
+          text: removeRedundantWords(
+            StringUtils.of(extracted.text).nowrap(" ").nospace().toString().trim(),
+            redundanceWords
+          ),
+          images: extracted.images
+        };
+      });
+      return { text: results.map((r) => r.text).join(","), images: results.flatMap((r) => r.images) };
+    };
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
+    const optionExtract = (option) => {
+      const input = option.querySelector("input");
+      if ((input == null ? void 0 : input.value) === "true") {
+        return { text: "对", images: [] };
+      }
+      if ((input == null ? void 0 : input.value) === "false") {
+        return { text: "错", images: [] };
+      }
+      const textEl = option.querySelector(selectors.question.optionText);
+      return extractYktTextWithImages(cloneYktForTextExtract(textEl != null ? textEl : option));
+    };
+    const optionText = (option) => optionExtract(option).text;
+    const questionRootRef = [];
+    const worker = new HonghuWorker({
+      root: questionRootRef,
+      elements: {
+        title: (root2) => {
+          const pb = qsa(root2, selectors.question.titleBody);
+          return pb.length ? pb : qsa(root2, selectors.question.titleBodyFallback).slice(0, 1);
+        },
+        type: selectors.question.type,
+        options: (root2) => {
+          const labels = qsa(root2, selectors.question.optionLabel);
+          if (labels.length) {
+            return labels;
+          }
+          const editors = qsa(root2, selectors.question.ueditor);
+          if (editors.length) {
+            return editors;
+          }
+          const blanks = qsa(root2, selectors.question.blank);
+          return blanks.length ? blanks : qsa(root2, selectors.question.textarea);
+        }
+      },
+      thread: thread != null ? thread : 1,
+      answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
+      answerer: createYktAnswerer({
+        answererWrappers,
+        period,
+        titleTransform: (elements2) => {
+          var _a;
+          return titleTransformWithImages((_a = elements2.title) != null ? _a : []);
+        },
+        optionsTransform: (elements2, ctx) => {
+          var _a, _b, _c, _d;
+          ctx.type = parseYktQuestionType((_c = (_b = (_a = elements2.type) == null ? void 0 : _a[0]) == null ? void 0 : _b.textContent) != null ? _c : "");
+          if (ctx.type === "completion") {
+            return { text: "", images: [] };
+          }
+          const results = ((_d = elements2.options) != null ? _d : []).map((o) => optionExtract(o));
+          return { text: results.map((r) => r.text).join("\n"), images: results.flatMap((r) => r.images) };
+        }
+      }),
+      work: async (ctx) => {
+        var _a, _b, _c;
+        const type = (_b = (_a = ctx.type) != null ? _a : defaultYktWorkType(ctx)) != null ? _b : "single";
+        const resolver = createDefaultQuestionResolver(ctx, (o) => optionText(o))[type];
+        if (!resolver) {
+          return { finish: false };
+        }
+        return await resolver(ctx.searchInfos, (_c = ctx.elements.options) != null ? _c : [], async (t, answer, option) => {
+          var _a2;
+          if (t === "judgement" || t === "single" || t === "multiple") {
+            if (option && !option.classList.contains(selectors.question.checkedClass) && ((_a2 = option.querySelector("input")) == null ? void 0 : _a2.checked) !== true) {
+              option.click();
+              await lib.$.sleep(300);
+            }
+          } else if (t === "completion" && answer.trim()) {
+            fillYktCompletionInput(option, answer);
+            await lib.$.sleep((option == null ? void 0 : option.tagName) === "IFRAME" ? 300 : 200);
+          }
+        });
+      },
+      onResultsUpdate(curr, _, res) {
+        var _a;
+        const merged = [...allResultsRef, ...res];
+        CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(merged, titleTransform));
+        CommonProject.scripts.workResults.methods.updateWorkStateByResults(merged);
+        if ((_a = curr.result) == null ? void 0 : _a.finish) {
+          CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
+            simplifyWorkResult([curr], titleTransform)
+          );
+        }
+      }
+    });
+    return { worker, questionRootRef, titleTransform };
+  }
+  function defaultYktWorkType(ctx) {
+    var _a;
+    const options = (_a = ctx.elements.options) != null ? _a : [];
+    const radioCount = options.filter((o) => o.querySelector('[type="radio"]')).length;
+    if (radioCount === 2)
+      return "judgement";
+    if (radioCount > 2)
+      return "single";
+    if (options.some((o) => o.querySelector('[type="checkbox"]')))
+      return "multiple";
+    if (options.some((o) => o.tagName === "TEXTAREA" || o.tagName === "IFRAME" || o.querySelector("textarea,input"))) {
+      return "completion";
+    }
+    return void 0;
+  }
+  async function submitYktCurrentQuestion(doc, order, taskType) {
+    const hasStatusMark = () => {
+      var _a, _b;
+      const item = Array.from(doc.querySelectorAll(selectors[taskType].navItem)).find(
+        (el) => getYktNavOrder(el, taskType) === order
+      );
+      return !!(item == null ? void 0 : item.querySelector(selectors[taskType].statusIcon)) || !!((_b = (_a = item == null ? void 0 : item.querySelector(selectors[taskType].statusText)) == null ? void 0 : _a.textContent) == null ? void 0 : _b.includes("未批改"));
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const submitBtn = Array.from(doc.querySelectorAll(selectors[taskType].submitButton)).find((b) => {
+        var _a;
+        const disabled = Boolean(b.disabled) || b.classList.contains("is-disabled") || b.classList.contains("disabled") || b.getAttribute("aria-disabled") === "true";
+        return ((_a = b.textContent) == null ? void 0 : _a.trim().includes("提交")) && !disabled;
+      });
+      if (!submitBtn) {
+        return attempt > 0 ? hasStatusMark() : false;
+      }
+      submitBtn.click();
+      await lib.$.sleep(1e3);
+      const waitStart = Date.now();
+      while (Date.now() - waitStart < 1e4) {
+        if (hasStatusMark()) {
+          return true;
+        }
+        await lib.$.sleep(300);
+      }
+    }
+    $console.error("未检测到完成状态。");
+    return false;
+  }
+  async function waitYktQuestionReady(prevMarker, doc, taskType, timeoutMs = 15e3) {
+    var _a;
+    const start2 = Date.now();
+    while (Date.now() - start2 < timeoutMs) {
+      const marker = currentYktQuestionMarker(doc, taskType);
+      if (marker && marker !== prevMarker) {
+        break;
+      }
+      await lib.$.sleep(200);
+    }
+    const scope = ".container-problem";
+    let stable = 0;
+    while (Date.now() - start2 < timeoutMs) {
+      await decryptYktNow(doc);
+      const body = doc.querySelector(selectors[taskType].body);
+      const hasContent = !!((_a = body == null ? void 0 : body.textContent) == null ? void 0 : _a.trim()) || !!(body == null ? void 0 : body.querySelector("img"));
+      const hasCipher = !!doc.querySelector(
+        `${scope} ${selectors.font.encrypted}, ${scope} ${selectors.font.decrypting}`
+      );
+      if (hasContent && !hasCipher) {
+        stable++;
+        if (stable >= 2) {
+          return;
+        }
+      } else {
+        stable = 0;
+      }
+      await lib.$.sleep(200);
+    }
+    $console.warn(`[answer] 等待题目就绪超时（${timeoutMs}ms），将就绪状态降级继续。`);
+  }
+  async function waitYktCaptcha(doc) {
+    const getCaptcha = () => doc.querySelector(selectors.captcha) || (doc !== document ? document.querySelector(selectors.captcha) : null);
+    if (!getCaptcha()) {
+      return;
+    }
+    $msg.warn("[answer] 检测到平台风控验证码，等待手动完成...");
+    const message2 = lib.$message.warn({
+      content: "检测到平台风控验证码，请手动完成验证，完成后将自动继续答题。",
+      duration: 0
+    });
+    CommonProject.scripts.settings.methods.notificationBySetting(
+      "雨课堂脚本：检测到平台风控验证码，请手动完成验证，完成后将自动继续答题。",
+      { duration: 0 }
+    );
+    await new Promise((resolve) => {
+      const interval = setInterval(() => {
+        if (!getCaptcha()) {
+          clearInterval(interval);
+          resolve();
+        }
+      }, 1e3);
+    });
+    message2 == null ? void 0 : message2.remove();
+    lib.$message.success("验证码已完成，继续自动答题。");
+  }
+  async function waitYktWorkConfirmDialog(doc) {
+    const getDialog = () => {
+      const els = Array.from(doc.querySelectorAll(selectors.confirmDialog));
+      return els.some((e) => {
+        const parent = e == null ? void 0 : e.parentElement;
+        return !!parent && parent.classList.contains("el-dialog__wrapper") && parent.style.display !== "none";
+      });
+    };
+    if (!getDialog()) {
+      return;
+    }
+    $msg.warn("[answer] 检测到作业存在未保存答案，等待手动确认...");
+    const message2 = lib.$message.warn({
+      content: "检测到作业存在未保存答案，请手动确认 。",
+      duration: 0
+    });
+    CommonProject.scripts.settings.methods.notificationBySetting(
+      "雨课堂脚本：检测到作业存在未保存答案，请手动确认 。",
+      { duration: 0 }
+    );
+    await new Promise((resolve) => {
+      const interval = setInterval(() => {
+        if (!getDialog()) {
+          clearInterval(interval);
+          resolve();
+        }
+      }, 1e3);
+    });
+    message2 == null ? void 0 : message2.remove();
+  }
+  async function runYktAnswerLoop(worker, questionRootRef, doc, taskType, allResults) {
+    var _a, _b;
+    try {
+      await ensureYktFontDecrypt(doc);
+    } catch (err) {
+      $console.error("字体解密初始化失败：", String(err));
+    }
+    const getUnfinishedNavItems = () => Array.from(doc.querySelectorAll(selectors[taskType].navItem)).filter((el) => {
+      var _a2, _b2;
+      if (el.querySelector(selectors[taskType].statusIcon)) {
+        return false;
+      }
+      if ((_b2 = (_a2 = el.querySelector(selectors[taskType].statusText)) == null ? void 0 : _a2.textContent) == null ? void 0 : _b2.includes("未批改")) {
+        return false;
+      }
+      return true;
+    });
+    const processedOrders = /* @__PURE__ */ new Set();
+    const processedMarkers = /* @__PURE__ */ new Set();
+    let prevMarker = null;
+    let completedAll = false;
+    while (worker.isClose === false) {
+      await waitYktCaptcha(doc);
+      if (worker.isClose) {
+        break;
+      }
+      const unfinished = getUnfinishedNavItems().filter(
+        (el) => !processedOrders.has(getYktNavOrder(el, taskType))
+      );
+      if (unfinished.length === 0) {
+        completedAll = true;
+        break;
+      }
+      let target = unfinished.find((n) => n.classList.contains("active"));
+      if (!target) {
+        target = unfinished[0];
+        prevMarker = currentYktQuestionMarker(doc, taskType);
+        target.click();
+        await lib.$.sleep(1e3);
+        await waitYktWorkConfirmDialog(doc);
+      }
+      await waitYktQuestionReady(prevMarker, doc, taskType);
+      const marker = currentYktQuestionMarker(doc, taskType);
+      if (marker && processedMarkers.has(marker)) {
+        $console.warn(`[answer] 题目 "${marker}" 重复出现（切换失败或状态未刷新），终止作答以防死循环。`);
+        break;
+      }
+      if (marker) {
+        processedMarkers.add(marker);
+        prevMarker = marker;
+      }
+      const order = getYktNavOrder(target, taskType);
+      processedOrders.add(order);
+      questionRootRef.splice(
+        0,
+        questionRootRef.length,
+        ...Array.from(doc.querySelectorAll(selectors[taskType].questionContainer))
+      );
+      if (questionRootRef.length === 0) {
+        break;
+      }
+      try {
+        const results = await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
+        allResults.push(...results);
+        const finished = !!((_b = (_a = results[0]) == null ? void 0 : _a.result) == null ? void 0 : _b.finish);
+        if (finished) {
+          const submitted = await submitYktCurrentQuestion(doc, order, taskType);
+          if (!submitted) {
+            $console.warn(`[answer] 本题提交失败: ${marker}`);
+          }
+        }
+        await lib.$.sleep(1e3);
+        await waitYktWorkConfirmDialog(doc);
+      } catch (err) {
+        $msg.error("[answer] 答题异常，终止作答：" + String(err));
+        break;
+      }
+    }
+    return { results: allResults, completedAll };
+  }
+  function createYktEmbeddedWorkLoop(opts, doc, onDone, taskType) {
+    CommonProject.scripts.workResults.methods.init();
+    const allResults = [];
+    const { worker, questionRootRef, titleTransform } = createYktAnswerWorker(opts, allResults);
+    (async () => {
+      try {
+        const { results, completedAll } = await runYktAnswerLoop(
+          worker,
+          questionRootRef,
+          doc,
+          taskType,
+          allResults
+        );
+        CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(results, titleTransform));
+        CommonProject.scripts.workResults.methods.updateWorkStateByResults(results);
+        const finishCount = results.filter((r) => {
+          var _a;
+          return (_a = r.result) == null ? void 0 : _a.finish;
+        }).length;
+        if (!completedAll) {
+          $msg.warn(
+            `题目未全部完成（已作答提交 ${finishCount}/${results.length} 题），请手动检查剩余题目。`
+          );
+        } else {
+          $msg.success(`作业完成，全部 ${finishCount} 题已作答并逐题提交。`);
+        }
+      } catch (err) {
+        $msg.error("[answer] 答题异常：" + String(err));
+      } finally {
+        worker.emit("done");
+        onDone();
+      }
+    })();
+    return worker;
+  }
+  async function watch(options) {
+    const set = async () => {
+      var _a, _b;
+      await lib.$.sleep(1e3);
+      const video_vue_data = (_a = document.querySelector(".xtplayer")) == null ? void 0 : _a.__vue__;
+      if ((_b = video_vue_data == null ? void 0 : video_vue_data.player) == null ? void 0 : _b.options) {
+        video_vue_data.player.options.speed.value = parseFloat(options.playbackRate.toString());
+        video_vue_data.player.options.volume.value = options.volume;
+        video_vue_data.player.init();
+      }
+      const media = await waitForElement("video", {
+        timeout_seconds: 10
+      });
+      console.log("media", media);
+      await lib.$.sleep(1e3);
+      if (media) {
+        state$3.study.currentMedia = media;
+        state$3.study.is_ai_watch_mode = false;
+        const rate = Number(options.playbackRate);
+        if (media.playbackRate !== rate) {
+          media.playbackRate = rate;
+        }
+        media.currentTime = 1;
+      }
+      return media;
+    };
+    lib.$message.info("开始播放");
+    return new Promise((resolve, reject) => {
+      let currentVideo;
+      let videoCheckInterval;
+      let failCount = 0;
+      const clearCheckInterval = () => {
+        if (videoCheckInterval !== void 0) {
+          clearInterval(videoCheckInterval);
+          videoCheckInterval = void 0;
+        }
+      };
+      const bindEvents = (video) => {
+        video.onpause = async () => {
+          if (!video.ended) {
+            await lib.$.sleep(1e3);
+            video.play();
+          }
+        };
+        video.onended = () => {
+          clearCheckInterval();
+          $msg.success("视频学习完成");
+          resolve();
+        };
+      };
+      const watchLoop = async () => {
+        try {
+          const media = await set();
+          if (!media) {
+            failCount++;
+            if (failCount >= 5) {
+              reject(new Error("video not found!"));
+              return;
+            }
+            lib.$message.info({ content: "未检测到视频，稍后重试..." });
+            setTimeout(watchLoop, 3e3);
+            return;
+          }
+          failCount = 0;
+          currentVideo = media;
+          bindEvents(media);
+          playMedia(() => media.play());
+          clearCheckInterval();
+          videoCheckInterval = setInterval(() => {
+            if ((currentVideo == null ? void 0 : currentVideo.isConnected) === false) {
+              clearCheckInterval();
+              lib.$message.info({ content: "检测到视频切换..." });
+              resolve();
+            }
+          }, 3e3);
+        } catch (e) {
+          clearCheckInterval();
+          reject(e);
+        }
+      };
+      watchLoop();
+    });
   }
   async function ai_watch(options) {
     const set = async () => {
       await lib.$.sleep(1e3);
       const media = await waitForElement(".detail-container video", {
-        timeout_seconds: 10 * 1e3
+        timeout_seconds: 10
       });
+      if (!media) {
+        throw new Error("AI数字人视频元素加载超时");
+      }
       console.log("media", media);
       await lib.$.sleep(1e3);
-      state$3.study.currentMedia = media;
-      if (media) {
-        media.currentTime = 1;
-        media.volume = options.volume;
-        media.playbackRate = options.playbackRate;
-      }
-      return state$3.study.currentMedia;
+      const video2 = media;
+      state$3.study.currentMedia = video2;
+      state$3.study.is_ai_watch_mode = true;
+      video2.currentTime = 1;
+      video2.volume = options.volume;
+      video2.playbackRate = options.playbackRate;
+      return video2;
     };
     lib.$message.info("开始播放");
     const video = await set();
-    if (!video) {
-      throw new Error("video not found!");
-    }
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const videoCheckInterval = setInterval(async () => {
         if ((video == null ? void 0 : video.isConnected) === false) {
           clearInterval(videoCheckInterval);
@@ -25211,6 +26959,143 @@ ${lines}`;
       };
     });
   }
+  function examination(opts) {
+    var _a;
+    lib.$message.info("开始考试");
+    CommonProject.scripts.workResults.methods.init({
+      questionPositionSyncHandlerType: "yuketang_exam"
+    });
+    const redundanceWords = opts.redundanceWordsText.split("\n").filter(Boolean);
+    const titleTransformWithImages = (titles) => {
+      const results = titles.filter((t) => {
+        var _a2;
+        return !!t && (!!((_a2 = t.textContent) == null ? void 0 : _a2.trim()) || !!t.querySelector("img"));
+      }).map((t) => {
+        const extracted = extractYktTitle(t);
+        return {
+          text: removeRedundantWords(
+            StringUtils.of(extracted.text).nowrap(" ").nospace().toString().trim(),
+            redundanceWords
+          ),
+          images: extracted.images
+        };
+      });
+      return { text: results.map((r) => r.text).join(","), images: results.flatMap((r) => r.images) };
+    };
+    const titleTransform = (titles) => titleTransformWithImages(titles).text;
+    const optionTransform = (options) => {
+      const results = options.map((o) => extractYktTextWithImages(cloneYktForTextExtract(o)));
+      return { text: results.map((r) => r.text).join("\n"), images: results.flatMap((r) => r.images) };
+    };
+    const worker = new HonghuWorker({
+      root: selectors.exam.question,
+      elements: {
+        title: selectors.exam.title,
+        options: selectors.exam.option,
+        textareas: (root2) => {
+          const editors = qsa(root2, selectors.question.ueditor);
+          if (editors.length) {
+            return editors;
+          }
+          const blanks = qsa(root2, selectors.question.blank);
+          return blanks.length ? blanks : qsa(root2, selectors.question.textarea);
+        }
+      },
+      thread: (_a = opts.thread) != null ? _a : 1,
+      answerSeparators: opts.answerSeparators.split(",").map((s) => s.trim()),
+      answerer: createYktAnswerer({
+        answererWrappers: opts.answererWrappers,
+        period: opts.period,
+        titleTransform: (elements2) => {
+          var _a2;
+          return titleTransformWithImages((_a2 = elements2.title) != null ? _a2 : []);
+        },
+        optionsTransform: (elements2, ctx) => {
+          var _a2, _b, _c, _d;
+          ctx.type = parseYktQuestionType(
+            ((_c = (_b = (_a2 = ctx.root) == null ? void 0 : _a2.querySelector(selectors.question.type)) == null ? void 0 : _b.textContent) != null ? _c : "").trim()
+          );
+          return optionTransform((_d = elements2.options) != null ? _d : []);
+        }
+      }),
+      onElementSearched: async () => {
+        try {
+          await decryptYktNow(document);
+        } catch {
+        }
+      },
+      work: async (ctx) => {
+        var _a2, _b, _c, _d, _e, _f;
+        const { elements: elements2, searchInfos } = ctx;
+        const type = parseYktQuestionType(
+          ((_c = (_b = (_a2 = ctx.root) == null ? void 0 : _a2.querySelector(selectors.question.type)) == null ? void 0 : _b.textContent) != null ? _c : "").trim()
+        );
+        if (type && (type === "multiple" || type === "single")) {
+          const resolver = createDefaultQuestionResolver(
+            ctx,
+            (o) => extractYktTextWithImages(cloneYktForTextExtract(o)).text
+          )[type];
+          return await resolver(searchInfos, (_d = elements2.options) != null ? _d : [], async (_type, _answer, option) => {
+            const label = option.querySelector("label");
+            if (!(label == null ? void 0 : label.classList.contains(selectors.question.checkedClass)) && !option.querySelector(selectors.question.checkIcon)) {
+              label == null ? void 0 : label.click();
+              await lib.$.sleep(500);
+            }
+          });
+        } else if (type && type === "judgement") {
+          const answersGroup = searchInfos.map((info) => info.results.map((res) => res.answer));
+          const optionTexts = ["对", "错"];
+          const result = resolveJudgement(answersGroup, optionTexts);
+          if (result.finish && result.option) {
+            const index = optionTexts.indexOf(result.option);
+            const option = ((_e = elements2.options) != null ? _e : [])[index];
+            if (option) {
+              const label = option.querySelector("label");
+              if (!(label == null ? void 0 : label.classList.contains(selectors.question.checkedClass)) && !option.querySelector(selectors.question.checkIcon)) {
+                (label != null ? label : option).click();
+                await lib.$.sleep(500);
+              }
+            }
+            return { finish: true };
+          }
+          return { finish: false };
+        } else if (type === "completion") {
+          const resolver = createDefaultQuestionResolver(
+            ctx,
+            (o) => extractYktTextWithImages(cloneYktForTextExtract(o)).text
+          ).completion;
+          return await resolver(searchInfos, (_f = elements2.textareas) != null ? _f : [], async (t, answer, option) => {
+            if ((option == null ? void 0 : option.tagName) === "IFRAME") {
+              fillYktUEditor(option, answer);
+              await lib.$.sleep(300);
+            } else {
+              fillYktCompletionInput(option, answer);
+              await lib.$.sleep(200);
+            }
+          });
+        }
+        return { finish: false };
+      },
+      onResultsUpdate(curr, _, res) {
+        var _a2;
+        CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(res, titleTransform));
+        if ((_a2 = curr.result) == null ? void 0 : _a2.finish) {
+          CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
+            simplifyWorkResult([curr], titleTransform)
+          );
+        }
+        CommonProject.scripts.workResults.methods.updateWorkStateByResults(res);
+      }
+    });
+    worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug }).then(() => {
+      lib.$message.info({ content: "随堂练习完成，请自行检查后保存或提交。", duration: 0 });
+      worker.emit("done");
+    }).catch((err) => {
+      console.error(err);
+      lib.$message.error("答题程序发生错误 : " + ((err == null ? void 0 : err.message) || err));
+    });
+    return worker;
+  }
   async function v2_watch(options) {
     const set = async () => {
       await lib.$.sleep(1e3);
@@ -25224,20 +27109,22 @@ ${lines}`;
         video_vue_data.player.init();
       }
       const media = await waitForElement("video", {
-        timeout_seconds: 10 * 1e3
+        timeout_seconds: 10
       });
+      if (!media) {
+        throw new Error("video not found!");
+      }
       console.log("media", media);
       await lib.$.sleep(1e3);
-      state$3.study.currentMedia = media;
-      media.currentTime = 1;
-      return state$3.study.currentMedia;
+      const video2 = media;
+      state$3.study.currentMedia = video2;
+      state$3.study.is_ai_watch_mode = false;
+      video2.currentTime = 1;
+      return video2;
     };
     lib.$message.info("开始播放");
     const video = await set();
-    if (!video) {
-      throw new Error("video not found!");
-    }
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       playMedia(() => video == null ? void 0 : video.play());
       video.onpause = async () => {
         if (!(video == null ? void 0 : video.ended)) {
@@ -26295,8 +28182,8 @@ ${lines}`;
     const wrap_content = wrap == null ? void 0 : wrap.childNodes[0];
     const canRun = () => !!(wrap_content == null ? void 0 : wrap_content.isConnected);
     await waitFor$1(() => state$2.starting);
-    const matches2 = (...selectors) => {
-      return selectors.every((selector) => {
+    const matches2 = (...selectors2) => {
+      return selectors2.every((selector) => {
         return !!document.querySelector(selector);
       });
     };
@@ -27535,7 +29422,7 @@ ${lines}`;
       $msg.error("未找到任务内容区域，跳过该任务");
       return;
     }
-    const matches2 = (...selectors) => selectors.every((s) => !!document.querySelector(s));
+    const matches2 = (...selectors2) => selectors2.every((s) => !!document.querySelector(s));
     await (async () => {
       if (matches2(".question-wrap .video-box, .video-container, video")) {
         $msg.info("检测到视频任务，请自行观看完成");
@@ -34571,13 +36458,13 @@ ${lines.join("\n")}`);
   async function fetchSections(courseId, trainplanId, platformId) {
     var _a, _b;
     const token = sessionStorage.getItem("jwtToken") || "";
-    const qs = new URLSearchParams({
+    const qs2 = new URLSearchParams({
       courseId,
       trainplanId,
       platformId: platformId || sessionStorage.getItem("platformId") || "",
       t: String(Date.now())
     });
-    const res = await fetch("/gp6/lms/stu/course/courseDetail?" + qs.toString(), {
+    const res = await fetch("/gp6/lms/stu/course/courseDetail?" + qs2.toString(), {
       headers: token ? { hrttoken: token } : {},
       credentials: "include"
     }).then((r) => r.json());
@@ -34660,8 +36547,8 @@ ${lines.join("\n")}`);
   }
   function currentCourseName() {
     var _a;
-    const selectors = [".video-catalog .catalog .ul > a", ".course-name", ".course-detail h2", ".course-detail h3"];
-    for (const selector of selectors) {
+    const selectors2 = [".video-catalog .catalog .ul > a", ".course-name", ".course-detail h2", ".course-detail h3"];
+    for (const selector of selectors2) {
       const text = (((_a = document.querySelector(selector)) == null ? void 0 : _a.innerText) || "").replace(/\s+/g, " ").trim();
       if (text.length >= 4 && text.length <= 60)
         return text;
@@ -34679,14 +36566,14 @@ ${lines.join("\n")}`);
     }
   }
   function enterSection(courseId, trainplanId, platformId, section) {
-    const qs = new URLSearchParams({
+    const qs2 = new URLSearchParams({
       courseId,
       trainplanId,
       platformId: platformId || sessionStorage.getItem("platformId") || "",
       sectionId: section.id,
       sectionName: section.name
     });
-    location.hash = "#/v_video?" + qs.toString();
+    location.hash = "#/v_video?" + qs2.toString();
   }
   async function goNextSection() {
     const q = hashQuery();
@@ -34873,7 +36760,7 @@ ${lines.join("\n")}`);
             return;
           await sleep(2e3);
           const token = sessionStorage.getItem("jwtToken") || "";
-          const qs = new URLSearchParams({
+          const qs2 = new URLSearchParams({
             trainplanId,
             platformId,
             curPage: "1",
@@ -34888,7 +36775,7 @@ ${lines.join("\n")}`);
           let list = [];
           for (let i = 0; i < 3 && !list.length; i++) {
             try {
-              const res = await fetch("/gp6/lms/stu/trainplanCourseHandle/selected_course?" + qs.toString(), {
+              const res = await fetch("/gp6/lms/stu/trainplanCourseHandle/selected_course?" + qs2.toString(), {
                 headers: token ? { hrttoken: token } : {},
                 credentials: "include"
               }).then((r) => r.json());
@@ -35154,10 +37041,12 @@ ${lines.join("\n")}`);
   exports2.defaultAnswerWrapperHandler = defaultAnswerWrapperHandler;
   exports2.defaultWorkTypeResolver = defaultWorkTypeResolver;
   exports2.definedProjects = definedProjects;
+  exports2.disambiguateSimilarOptions = disambiguateSimilarOptions;
   exports2.domSearch = domSearch;
   exports2.domSearchAll = domSearchAll;
   exports2.emitAnswerWebSearch = emitAnswerWebSearch;
   exports2.extractWebSearchInfo = extractWebSearchInfo;
+  exports2.isJudgementOptions = isJudgementOptions;
   exports2.isPlainAnswer = isPlainAnswer;
   exports2.isProgramAnswer = isProgramAnswer;
   exports2.normalizeString = normalizeString;
@@ -35165,7 +37054,11 @@ ${lines.join("\n")}`);
   exports2.questionImagePlaceholder = questionImagePlaceholder;
   exports2.removeRedundant = removeRedundant;
   exports2.request = request;
+  exports2.resolveCompletion = resolveCompletion;
+  exports2.resolveJudgement = resolveJudgement;
+  exports2.resolveMultiple = resolveMultiple;
   exports2.resolvePlainAnswer = resolvePlainAnswer;
+  exports2.resolveSingle = resolveSingle;
   exports2.setAnswerProgressListener = setAnswerProgressListener;
   exports2.setAnswerWebSearchListener = setAnswerWebSearchListener;
   exports2.setPayloadRetryHandler = setPayloadRetryHandler;

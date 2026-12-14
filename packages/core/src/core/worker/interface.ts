@@ -110,6 +110,13 @@ export interface DefaultWork<E extends RawElements> {
 	/** 工作器的题目类型 */
 	type?: QuestionTypes | { (ctx: WorkContext<E>): QuestionTypes };
 	/**
+	 * 选项文本提取器
+	 *
+	 * 覆盖默认的 `option.innerText`，用于选项文本需要特殊合成的平台
+	 * （如判断题选项只有图标、图片选项需带图片 URL）。
+	 */
+	optionText?: (option: HTMLElement) => string;
+	/**
      * 处理器， 每个题目的处理器， 实例可看默认的 zhs `作业脚本` 写法 : https://github.com/HONGHUTECHNOLOGY/honghueasystudy/blob/3.0/packages/scripts/src/browser/zhs/work.ts
      *
      *
