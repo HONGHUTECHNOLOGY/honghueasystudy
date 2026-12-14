@@ -89,12 +89,17 @@ import { remote } from '../utils/remote';
 import { checkAppUpdate } from '../utils/ipc';
 import Icon from '../components/Icon.vue';
 import CommonEditActionDropdown from '../components/CommonEditActionDropdown.vue';
+import { pluginMenuItems } from '../plugins/registry';
 
 const currentRoute = useRouter().currentRoute;
 
-/** 菜单项来自路由表，保证「加页面只改一处」 */
+/** 内置页面来自静态路由表；插件入口来自已安装插件快照，未安装时不会出现 */
 const menuItems = computed(
-	() => (routes.find((r) => r.name === 'index')?.children || []) as (RouteRecordRaw & { meta: any })[]
+	() =>
+		[
+			...(routes.find((r) => r.name === 'index')?.children || []),
+			...pluginMenuItems.value
+		] as (RouteRecordRaw & { meta: any })[]
 );
 
 /**
@@ -143,7 +148,7 @@ async function handleCheckUpdate() {
 function clickMenu(route: RouteRecordRaw & { meta: { title: string } }) {
 	if (route.name === currentRoute.value.name) return;
 
-	router.push(route.path);
+	router.push({ name: route.name as string });
 	remote.win.call('setTitle', `鸿鹄易学 - ${route.meta.title}`);
 	/**
 	 * 侧栏切换后回到顶部。

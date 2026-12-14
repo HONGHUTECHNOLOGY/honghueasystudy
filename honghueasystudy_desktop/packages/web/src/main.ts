@@ -27,6 +27,8 @@ import { notify } from './utils/notify';
 import { inBrowser } from './utils/node';
 import { store } from './store';
 import { applyTheme } from './utils/theme';
+import { electron } from './utils/node';
+import { syncPluginRoutes } from './plugins';
 
 window.addEventListener('error', function (e) {
 	console.error(e);
@@ -99,6 +101,15 @@ function errorFilter(str: string) {
 			.mount('#app');
 		return;
 	}
+
+	/**
+	 * 插件 UI 与宿主共用同一个渲染进程：把 store/remote/electron 放到全局，
+	 * 插件 bundle 里的 shim 只读这几个对象，不必再各自 require。
+	 */
+	(window as any).__HH_PLUGIN_HOST__ = { store, remote, electron };
+
+	/** 必须先同步插件路由，首个页面渲染时侧栏/页签才是最终状态 */
+	syncPluginRoutes();
 
 	createApp(App)
 		.use(router)

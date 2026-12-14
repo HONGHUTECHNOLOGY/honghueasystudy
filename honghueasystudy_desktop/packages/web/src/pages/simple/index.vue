@@ -204,6 +204,27 @@
 				>
 					<BlePanel />
 				</div>
+
+				<!-- 扩展插件管理：简洁模式也能安装/卸载/打开插件 -->
+				<div
+					v-show="state.activeTab === 'plugins'"
+					class="panel-in"
+				>
+					<PluginManagerPanel />
+				</div>
+
+				<!-- 扩展插件页签：由已安装插件的 plugin.json 决定是否出现 -->
+				<div
+					v-for="tab in pluginTabs"
+					:key="tab.key"
+					v-show="state.activeTab === tab.key"
+					class="panel-in"
+				>
+					<PluginMount
+						:plugin="tab.plugin"
+						:active="state.activeTab === tab.key"
+					/>
+				</div>
 			</div>
 		</div>
 	</CommonEditActionDropdown>
@@ -229,6 +250,10 @@ import ScriptsPage from '../../components/ScriptsPage.vue';
 import SigninPanel from '../../components/signin/SigninPanel.vue';
 import BlePanel from '../../components/bluetooth/BlePanel.vue';
 import EnvironmentAlert from '../../components/EnvironmentAlert.vue';
+import PluginMount from '../../components/plugins/PluginMount.vue';
+import PluginManagerPanel from '../../components/plugins/PluginManagerPanel.vue';
+import { pluginById, pluginSimpleTabs } from '../../plugins/registry';
+import type { PluginView } from '@honghu-desktop/app';
 
 /**
  * 页面局部状态
@@ -251,13 +276,28 @@ const state = reactive({
  * 浏览器项的计数做成 badge 后缀，而不是把「浏览器 - 3」写进文字里：
  * 数字经常变，混在文字里会让按钮宽度跳动，页签位置随之左右移动。
  */
+/**
+ * 插件页签：只包含已加载成功、声明了 simpleTab 且 UI 可用的插件。
+ * 把插件对象一起带上，模板里不用再查一次，也避免 v-if 与 :plugin 之间的类型收窄问题。
+ */
+const pluginTabs = computed(() => {
+	const list: Array<{ key: string; label: string; icon: string; badge: string; plugin: PluginView }> = [];
+	for (const tab of pluginSimpleTabs.value) {
+		const plugin = pluginById(tab.pluginId);
+		if (plugin) list.push({ ...tab, plugin });
+	}
+	return list;
+});
+
 const tabs = computed(() => [
 	{ key: 'browsers', label: '浏览器', icon: 'web', badge: allBrowsers.value.length || '' },
 	{ key: 'signin', label: '签到', icon: 'fact_check', badge: '' },
 	{ key: 'bluetooth', label: '蓝牙打卡', icon: 'bluetooth', badge: '' },
 	{ key: 'scripts', label: '脚本', icon: 'code', badge: '' },
+	{ key: 'plugins', label: '扩展插件', icon: 'extension', badge: '' },
 	{ key: 'setting', label: '软件设置', icon: 'settings', badge: '' },
-	{ key: 'answer', label: '题库与 AI', icon: 'quiz', badge: '' }
+	{ key: 'answer', label: '题库与 AI', icon: 'quiz', badge: '' },
+	...pluginTabs.value.map((tab) => ({ key: tab.key, label: tab.label, icon: tab.icon, badge: tab.badge }))
 ]);
 
 /** 滚动容器（.simple-page 自己滚，不是里面那个 div） */
@@ -280,6 +320,13 @@ watch(
 /** 获取所有浏览器（递归） */
 const allBrowsers = computed(() => {
 	return root().findAll((e) => e.type === 'browser') as BrowserOptions[];
+});
+
+/** 当前页签所属插件被卸载时，不能把用户留在一个空白面板上 */
+watch(tabs, (list) => {
+	if (!list.some((tab) => tab.key === state.activeTab)) {
+		state.activeTab = 'browsers';
+	}
 });
 
 /** 获取浏览器实例 */

@@ -26,6 +26,17 @@ export type {
 	BleTemplate
 } from './src/bluetooth/types';
 
+/** 外部扩展插件类型 */
+export type {
+	PluginActivation,
+	PluginManifest,
+	PluginMenuContribution,
+	PluginPermissions,
+	PluginSimpleTabContribution,
+	PluginUiContribution,
+	PluginView
+} from './src/plugins/types';
+
 export { ScriptWorker };
 
 export interface UserScripts {

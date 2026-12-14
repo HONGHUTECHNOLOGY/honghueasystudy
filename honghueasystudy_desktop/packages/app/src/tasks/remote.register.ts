@@ -27,6 +27,7 @@ import type { SigninAccountConfig, SigninActivity } from '../signin/core/types';
 import type { PerformSignOptions } from '../signin/core/sign';
 import * as bluetooth from '../bluetooth';
 import type { BleAdvertConfig } from '../bluetooth/types';
+import { pluginRemoteMethods, setHostMethods } from '../plugins';
 
 export type RawAutomationScript = Pick<AutomationScript, 'configs' | 'name' | 'recommend'>;
 
@@ -274,7 +275,11 @@ const methods = {
 	blePreview: (config: BleAdvertConfig) => bluetooth.preview(config),
 	bleStart: (config: BleAdvertConfig) => bluetooth.startAdvertising(config),
 	bleStop: () => bluetooth.stopAdvertising(),
-	bleGetState: () => bluetooth.getState()
+	bleGetState: () => bluetooth.getState(),
+
+	// ------------------------------------------------------------ 外部扩展插件
+	// 插件方法只通过 pluginsCall 路由；pluginsHostCall 负责按 plugin.json 白名单转发宿主能力。
+	...pluginRemoteMethods
 };
 
 export type RemoteMethods = typeof methods;
@@ -298,6 +303,9 @@ export function remoteRegister(_win: BrowserWindow) {
 	registerRemoteEvent('methods', methods);
 	registerRemoteEvent('logger', Logger('render'));
 	registerRemoteEvent('desktopCapturer', desktopCapturer);
+
+	// 插件 UI 的 hostCall 需要访问宿主方法表：在方法表建好后注入，避免插件模块反向依赖 remote.register。
+	setHostMethods(methods);
 
 	/** 远程控制：渲染进程上报状态 / 回传命令结果 */
 	ipcMain.on('remote-ctl:state', (_event, snapshot) => {

@@ -24,6 +24,7 @@ import * as bluetooth from './src/bluetooth';
 import { hideToTray, initTray } from './src/tasks/tray';
 import { initGpuGuard, isGpuAccelerationEnabled, reportGpuStatus } from './src/tasks/gpu.guard';
 import { Logger } from './src/logger';
+import { activatePlugins, disposePlugins } from './src/plugins';
 
 const logger = Logger('launch');
 
@@ -208,6 +209,8 @@ function bootstrap() {
 				});
 
 				task('初始化远程通信模块', () => remoteRegister(window));
+				// 插件必须在页面加载前激活：渲染端启动时会同步读取 pluginsList 决定菜单/页签。
+				await task('加载扩展插件', () => activatePlugins(window));
 				task('初始化远程控制服务', () =>
 					initRemoteControl(window).catch((e) => console.error('远程控制服务初始化失败', e))
 				);
@@ -264,5 +267,12 @@ process.on('exit', () => {
 		bluetooth.dispose(true);
 	} catch (e) {
 		console.error('清理蓝牙广播进程失败', e);
+	}
+
+	try {
+		// 只清插件定时器/子进程，插件文件保留
+		disposePlugins();
+	} catch (e) {
+		console.error('清理扩展插件失败', e);
 	}
 });
