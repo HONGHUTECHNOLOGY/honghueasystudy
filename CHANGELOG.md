@@ -1,6 +1,17 @@
 # Changelog
 
 
+## [5.15.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.14.0...v5.15.0) (2026-12-15)
+
+
+### ✨ 新功能
+
+* **ai:** 联网搜索适配符合 DeepSeek 联网搜索 API 规范的接口 ([22f13b5](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/22f13b59517774d0ec327c7cb6d612e5415ef826))
+* **ble:** 支持蓝牙信标配置导入导出 ([a6222f8](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/a6222f885684c0cc66a2a75d789e7c06fb559a0d))
+* **work:** 优化动态结果展示与平台适配 ([0b1c8fc](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/0b1c8fc4d5dfcc010e4b3cd503238d03c721779e))
+* **work:** 优化带图题提取与多模态作答 ([64b44e7](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/64b44e70b79616c16a5d93da91bc2634b8a73ef3))
+* **yuketang:** 支持作业自测逐题作答、自动考试与字体动态解密 ([bbbd0c8](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/bbbd0c8aad239b8537b027fa76754b889fb3fc43))
+
 ## [5.14.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.13.0...v5.14.0) (2026-12-14)
 
 
