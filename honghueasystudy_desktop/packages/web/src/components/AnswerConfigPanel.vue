@@ -76,8 +76,8 @@
 					<a-checkbox v-model="form.webSearch">允许 AI 联网搜索</a-checkbox>
 					<template #extra>
 						<span class="ac-extra">
-							仅 DeepSeek 官方接口（api.deepseek.com）生效：模型判断题目需要查证时先联网检索再作答。
-							搜索由官方服务端完成、不计费，但每题会多等几秒。
+							符合 DeepSeek 联网搜索 API 规范（支持 deepseek_web_search 服务端工具）的接口均可使用：
+							模型判断题目需要查证时先联网检索再作答，搜索由服务端完成、不计费，但每题会多等几秒；接口不支持时会自动去掉工具重试。
 						</span>
 					</template>
 				</a-form-item>
@@ -114,7 +114,7 @@ const KEYS = {
 	endpoint: 'common.ai-settings.aiEndpoint',
 	model: 'common.ai-settings.aiModel',
 	apiKey: 'common.ai-settings.aiApiKey',
-	/** 联网搜索：只在 DeepSeek 官方接口生效，扩展侧默认也是开 */
+	/** 联网搜索：符合 DeepSeek 联网搜索 API 规范的接口生效，扩展侧默认也是开 */
 	webSearch: 'common.ai-settings.aiWebSearch'
 } as const;
 

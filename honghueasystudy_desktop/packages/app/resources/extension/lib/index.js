@@ -4189,6 +4189,7 @@ ${options.note}`;
   function setPayloadRetryHandler(fn) {
     _payloadRetryHandler = fn;
   }
+  const toolsUnsupportedUrls = /* @__PURE__ */ new Set();
   const setSizeErrorRetryHandler = setPayloadRetryHandler;
   let _questionImageResolver;
   function setQuestionImageResolver(fn) {
@@ -4211,12 +4212,20 @@ ${options.note}`;
     if (/413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(msg2)) {
       return true;
     }
-    if (/deepseek_web_search|deepseek_read_url|server_tool|tools?:/i.test(msg2)) {
+    if (/deepseek_web_search|deepseek_read_url|server_tool|\btools?\b|tool_choice/i.test(msg2)) {
       return true;
     }
     return /image_url|image[\s_-]?url|not support.*image|image.*not.*support|vision|multimodal|invalid type: sequence|expected a string/i.test(
       msg2
     );
+  }
+  function hasServerTools(data) {
+    return Array.isArray(data == null ? void 0 : data.tools) && data.tools.length > 0;
+  }
+  function isTimeoutOrNetworkError(error) {
+    var _a;
+    const msg2 = typeof error === "string" ? error : (error == null ? void 0 : error.message) || ((_a = error == null ? void 0 : error.toString) == null ? void 0 : _a.call(error)) || String(error || "");
+    return /题库请求超时|请求超时|timeout|network|failed to fetch|networkerror|load failed/i.test(msg2);
   }
   function assertFinalAnswerPresent(responseData, results) {
     var _a, _b, _c, _d;
@@ -4262,7 +4271,7 @@ ${options.note}`;
     }
     await Promise.all(
       temp.map(async (wrapper) => {
-        var _a;
+        var _a, _b;
         const {
           name = "未知题库",
           homepage = "#",
@@ -4305,6 +4314,9 @@ ${options.note}`;
             requestData = data;
           } else {
             throw new Error("不支持的请求方式");
+          }
+          if (toolsUnsupportedUrls.has(url.toString()) && hasServerTools(requestData)) {
+            delete requestData.tools;
           }
           const imageLimit = Math.max(1, Number(env == null ? void 0 : env.imagesLimit) || 30);
           const sourceImages = Array.isArray(env == null ? void 0 : env.images) ? env.images.filter((u) => typeof u === "string" && u).slice(0, imageLimit) : [];
@@ -4383,10 +4395,15 @@ ${options.note}`;
           }
           collect(responseData, requestData);
         } catch (error) {
-          if (_payloadRetryHandler && isRetryablePayloadError(error) && url && requestData) {
+          const errorMsg = typeof error === "string" ? error : (error == null ? void 0 : error.message) || ((_b = error == null ? void 0 : error.toString) == null ? void 0 : _b.call(error)) || String(error || "");
+          const canRetryPayload = isRetryablePayloadError(error) || !!requestData && hasServerTools(requestData) && !isTimeoutOrNetworkError(errorMsg);
+          if (_payloadRetryHandler && canRetryPayload && url && requestData) {
             try {
+              const hadTools = hasServerTools(requestData);
               const newData = await _payloadRetryHandler(error, JSON.parse(JSON.stringify(requestData)));
               if (newData) {
+                if (hadTools && !hasServerTools(newData))
+                  toolsUnsupportedUrls.add(url.toString());
                 const retryResponse = await Promise.race([
                   request(url.toString(), {
                     method,
@@ -8325,7 +8342,7 @@ ${options.note}`;
               "兼容 OpenAI 接口格式（OpenAI / DeepSeek / 智谱 GLM / Kimi / 硅基流动等）。",
               "API 地址可只填域名（如 https://api.deepseek.com），将自动补全 /v1/chat/completions；若已含完整路径则保持不变。",
               "思考模式默认开启（正确率更高）；关掉能让每题快十几秒，但多选题、判断题更容易出错。",
-              "「允许 AI 联网搜索」只在 DeepSeek 官方接口（api.deepseek.com）生效：模型判断需要时先联网检索再作答，搜索本身不计费，但每题会多等几秒。",
+              "「允许 AI 联网搜索」在符合 DeepSeek 联网搜索 API 规范、支持 deepseek_web_search 服务端工具的接口生效：模型判断需要时先联网检索再作答，搜索本身不计费，但每题会多等几秒；接口不支持时会自动去掉工具重试。",
               "API Key 仅保存在本地，不会上传到任何第三方服务器。"
             ]).outerHTML
           },
@@ -9410,7 +9427,13 @@ ${options.note}`;
       changed = true;
     }
     const errMsg = typeof _error === "string" ? _error : (_error == null ? void 0 : _error.message) || String(_error || "");
-    if (Array.isArray(data.tools) && /deepseek_web_search|deepseek_read_url|server_tool|tools?:\s/i.test(errMsg)) {
+    const toolError = /deepseek_web_search|deepseek_read_url|server_tool|\btools?\b|tool_choice|unknown\s+(?:parameter|field|argument)|unrecognized|extra\s+(?:field|input|parameter)|not\s+support|unsupported/i.test(
+      errMsg
+    );
+    const imageOrSizeError = /image_url|image[\s_-]?url|not support.*image|image.*not.*support|vision|multimodal|invalid type: sequence|expected a string|413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(
+      errMsg
+    );
+    if (Array.isArray(data.tools) && (toolError || !imageOrSizeError)) {
       delete data.tools;
       changed = true;
       console.log("接口不接受联网搜索工具，已去掉 tools 后重试");
@@ -9763,7 +9786,7 @@ ${options.note}`;
       ];
     }
   }
-  function aiSendTestMessageRaw(endpoint, apiKey, model, messages) {
+  function aiSendTestMessageRaw(endpoint, apiKey, model, messages, withWebSearch = true) {
     const fullEndpoint = normalizeAiEndpoint(endpoint);
     return new Promise((resolve, reject) => {
       try {
@@ -9776,7 +9799,7 @@ ${options.note}`;
             messages,
             temperature: 0,
             ...aiThinkingPayload(endpoint),
-            ...aiWebSearchPayload(endpoint)
+            ...withWebSearch ? aiWebSearchPayload(endpoint) : {}
           }),
           responseType: "json",
           onload: (resp) => {
@@ -9811,14 +9834,25 @@ ${options.note}`;
     try {
       return await aiSendTestMessageRaw(endpoint, apiKey, model, messages);
     } catch (error) {
-      const errStr = typeof error === "string" ? error : (error == null ? void 0 : error.message) || String(error);
+      let lastError = error;
+      let errStr = typeof error === "string" ? error : (error == null ? void 0 : error.message) || String(error);
+      let retryMessages = messages;
       if (/413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(errStr)) {
         const compressed = await compressMessagesForRetry(messages);
         if (compressed) {
-          return await aiSendTestMessageRaw(endpoint, apiKey, model, compressed);
+          retryMessages = compressed;
+          try {
+            return await aiSendTestMessageRaw(endpoint, apiKey, model, compressed);
+          } catch (retryError) {
+            lastError = retryError;
+            errStr = typeof retryError === "string" ? retryError : (retryError == null ? void 0 : retryError.message) || String(retryError);
+          }
         }
       }
-      throw error;
+      if (aiWebSearchActive() && !/题库请求超时|请求超时|timeout|network|failed to fetch|networkerror|load failed/i.test(errStr)) {
+        return await aiSendTestMessageRaw(endpoint, apiKey, model, retryMessages, false);
+      }
+      throw lastError;
     }
   }
   function createReferenceArea(onChange) {
@@ -10136,11 +10170,11 @@ ${options.note}`;
       return true;
     }
   }
-  function aiWebSearchActive(endpoint) {
-    return aiWebSearchEnabled() && isDeepSeekOfficialEndpoint(endpoint);
+  function aiWebSearchActive(_endpoint) {
+    return aiWebSearchEnabled();
   }
   function aiWebSearchPayload(endpoint) {
-    if (!aiWebSearchActive(endpoint))
+    if (!aiWebSearchActive())
       return {};
     return { tools: [{ type: "deepseek_web_search" }] };
   }
@@ -10149,13 +10183,13 @@ ${options.note}`;
     const next2 = { ...data || {} };
     delete next2.thinking;
     delete next2.tools;
-    return Object.assign(next2, aiThinkingPayload(endpoint), aiWebSearchPayload(endpoint));
+    return Object.assign(next2, aiThinkingPayload(endpoint), aiWebSearchPayload());
   }
   function applyAiTimeout(wrapper, endpoint) {
     if (!wrapper)
       return;
     delete wrapper.timeout_seconds;
-    if (aiWebSearchActive(endpoint))
+    if (aiWebSearchActive())
       wrapper.timeout_seconds = AI_WEB_SEARCH_TIMEOUT;
   }
   function aiTestConnection(endpoint, apiKey, model) {
@@ -10279,7 +10313,7 @@ ${options.note}`;
       const wrappers = CommonProject.scripts.settings.cfg.answererWrappers || [];
       const hasAiWrapper = wrappers.some((w) => w && w.name === "AI答题");
       const aiFilled = !!(aiCfg.aiEndpoint && aiCfg.aiApiKey && aiCfg.aiModel);
-      const webTag = isDeepSeekOfficialEndpoint(aiCfg.aiEndpoint) ? aiWebSearchEnabled() ? "，联网搜索开" : "，联网搜索关" : "";
+      const webTag = aiWebSearchEnabled() ? "，联网搜索开" : "，联网搜索关";
       if (hasAiWrapper) {
         statusText = `当前 AI：已启用（模型 ${aiCfg.aiModel || "?"}${webTag}）`;
       } else if (aiFilled) {
@@ -10466,7 +10500,7 @@ ${options.note}`;
         handler: "return (res)=>{ var c = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content; return [undefined, c ? String(c).trim() : undefined] }",
         inlineImages: true
       };
-      applyAiTimeout(wrapper, aiEndpoint);
+      applyAiTimeout(wrapper);
       const aws = CommonProject.scripts.settings.cfg.answererWrappers || [];
       CommonProject.scripts.settings.cfg.answererWrappers = [...aws.filter((w) => w.name !== "AI答题"), wrapper];
       lib.$message.success({ content: "AI 答题已启用，刷新网页后生效" });
@@ -10538,7 +10572,7 @@ ${options.note}`;
         lib.h("span", {}, "允许 AI 联网搜索"),
         lib.h("span", {
           className: "ai-cfg-check-hint"
-        }, "（仅 DeepSeek 官方接口生效；模型判断题目需要查证时才联网，搜索不计费但每题会多等几秒）")
+        }, "（符合 DeepSeek 联网搜索 API 规范、支持 deepseek_web_search 服务端工具的接口生效；模型判断题目需要查证时才联网，不计费但每题会多等几秒，接口不支持时自动回退）")
       ]),
       lib.h("label", { className: "ai-cfg-check" }, [
         questionCardInput,

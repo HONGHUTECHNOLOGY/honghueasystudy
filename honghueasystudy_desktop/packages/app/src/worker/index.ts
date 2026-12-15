@@ -5600,7 +5600,7 @@ const ANSWER_CONFIG_KEYS = [
 	'common.ai-settings.aiEndpoint',
 	'common.ai-settings.aiApiKey',
 	'common.ai-settings.aiModel',
-	/** 联网搜索开关（只在 DeepSeek 官方接口生效） */
+	/** 联网搜索开关（符合 DeepSeek 联网搜索 API 规范的接口生效） */
 	'common.ai-settings.aiWebSearch',
 	'common.ai-settings.referenceDocs'
 ];

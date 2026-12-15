@@ -16,6 +16,14 @@ export function setPayloadRetryHandler(fn: ((error: any, data: any) => Promise<a
 	_payloadRetryHandler = fn;
 }
 
+/**
+ * 已确认不认服务端联网搜索工具（`tools`）的接口
+ *
+ * 不符合 DeepSeek 联网搜索 API 规范、不支持 `deepseek_web_search` 的接口；第一次被拒后记住 URL，
+ * 同一页面后续请求直接不带 tools，避免每题都先白挨一次 400。
+ */
+const toolsUnsupportedUrls = new Set<string>();
+
 /** @deprecated 旧名字，保留兼容；新代码用 {@link setPayloadRetryHandler} */
 export const setSizeErrorRetryHandler = setPayloadRetryHandler;
 
@@ -73,12 +81,23 @@ function isRetryablePayloadError(error: any): boolean {
 		return true;
 	}
 	/** 服务端工具（联网搜索）不被接受时也要能降级：少联网总比整题答不了强 */
-	if (/deepseek_web_search|deepseek_read_url|server_tool|tools?:/i.test(msg)) {
+	if (/deepseek_web_search|deepseek_read_url|server_tool|\btools?\b|tool_choice/i.test(msg)) {
 		return true;
 	}
 	return /image_url|image[\s_-]?url|not support.*image|image.*not.*support|vision|multimodal|invalid type: sequence|expected a string/i.test(
 		msg
 	);
+}
+
+/** 请求里是否带了服务端工具（目前只有联网搜索） */
+function hasServerTools(data: any): boolean {
+	return Array.isArray(data?.tools) && data.tools.length > 0;
+}
+
+/** 超时 / 断网重试只会把等待翻倍，去掉 tools 也解决不了 */
+function isTimeoutOrNetworkError(error: any): boolean {
+	const msg = typeof error === 'string' ? error : error?.message || error?.toString?.() || String(error || '');
+	return /题库请求超时|请求超时|timeout|network|failed to fetch|networkerror|load failed/i.test(msg);
 }
 
 /**
@@ -252,6 +271,11 @@ export async function defaultAnswerWrapperHandler(
 					throw new Error('不支持的请求方式');
 				}
 
+				/** 该接口之前已确认不认联网搜索工具：直接不带 tools，避免每题都先失败一次 */
+				if (toolsUnsupportedUrls.has(url.toString()) && hasServerTools(requestData)) {
+					delete requestData.tools;
+				}
+
 				/**
 				 * 题目里带图片（公式/图表）时，以多模态 `image_url` 段附加到消息里
 				 *
@@ -375,13 +399,26 @@ export async function defaultAnswerWrapperHandler(
 				/**
 				 * 载荷问题自动重试：
 				 * - 体积超限 → 宿主压缩后再发；
-				 * - 模型不支持多模态 → 宿主去掉 `image_url` 段，按纯文字再发。
+				 * - 模型不支持多模态 → 宿主去掉 `image_url` 段，按纯文字再发；
+				 * - 接口不认联网搜索工具（`tools`）→ 宿主去掉 tools 再发。
 				 * 重发之前不能把这道题判死，否则「带公式的题」永远是空答案。
 				 */
-				if (_payloadRetryHandler && isRetryablePayloadError(error) && url && requestData) {
+				const errorMsg =
+					typeof error === 'string' ? error : (error as any)?.message || (error as any)?.toString?.() || String(error || '');
+				/**
+				 * 带 tools 的请求遇到非超时/断网的报错都兜底重试一次：
+				 * 不支持 `deepseek_web_search` 的接口报错文案五花八门，不能只靠关键字匹配。
+				 */
+				const canRetryPayload =
+					isRetryablePayloadError(error) ||
+					(!!requestData && hasServerTools(requestData) && !isTimeoutOrNetworkError(errorMsg));
+				if (_payloadRetryHandler && canRetryPayload && url && requestData) {
 					try {
+						const hadTools = hasServerTools(requestData);
 						const newData = await _payloadRetryHandler(error, JSON.parse(JSON.stringify(requestData)));
 						if (newData) {
+							/** 去掉 tools 后才重试，说明这个接口不认服务端联网搜索工具，记住它 */
+							if (hadTools && !hasServerTools(newData)) toolsUnsupportedUrls.add(url.toString());
 							const retryResponse = await Promise.race([
 								request(url.toString(), {
 									method,

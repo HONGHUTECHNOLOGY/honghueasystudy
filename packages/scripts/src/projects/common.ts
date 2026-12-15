@@ -1291,7 +1291,7 @@ export const CommonProject = Project.create({
 						'兼容 OpenAI 接口格式（OpenAI / DeepSeek / 智谱 GLM / Kimi / 硅基流动等）。',
 						'API 地址可只填域名（如 https://api.deepseek.com），将自动补全 /v1/chat/completions；若已含完整路径则保持不变。',
 						'思考模式默认开启（正确率更高）；关掉能让每题快十几秒，但多选题、判断题更容易出错。',
-						'「允许 AI 联网搜索」只在 DeepSeek 官方接口（api.deepseek.com）生效：模型判断需要时先联网检索再作答，搜索本身不计费，但每题会多等几秒。',
+						'「允许 AI 联网搜索」在符合 DeepSeek 联网搜索 API 规范、支持 deepseek_web_search 服务端工具的接口生效：模型判断需要时先联网检索再作答，搜索本身不计费，但每题会多等几秒；接口不支持时会自动去掉工具重试。',
 						'API Key 仅保存在本地，不会上传到任何第三方服务器。'
 					]).outerHTML
 				},
@@ -1313,11 +1313,12 @@ export const CommonProject = Project.create({
 					extra: { appConfigSync: false }
 				},
 				/**
-				 * 联网搜索：只在 DeepSeek 官方接口生效
+				 * 联网搜索：符合 DeepSeek 联网搜索 API 规范（支持 deepseek_web_search）的接口均可使用
 				 *
 				 * 官方把「联网搜索」做成了服务端工具（`deepseek_web_search`），
 				 * 模型自己判断要不要搜，搜索和抓取都在服务端完成、不计费；
 				 * 代价是每题多等几秒（开思考时是深度思考搜索，更久）。
+				 * 接口不认这个工具时由载荷重试自动去掉 tools 再发，并记住该接口。
 				 */
 				aiWebSearch: {
 					defaultValue: true,
@@ -2678,11 +2679,21 @@ setPayloadRetryHandler(async (_error: any, data: any) => {
 	/**
 	 * 3) 接口不认联网搜索工具：去掉 tools 再发
 	 *
-	 * `deepseek_web_search` 只在官方接口存在，走中转/代理、或官方改了字段时
-	 * 整个请求会 400（`tools: ... is not supported`）。少联网总比整题答不了强。
+	 * `deepseek_web_search` 需要接口支持/转发 DeepSeek 服务端工具；官方接口之外的
+	 * 普通第三方网关、或官方改了字段时会 400。少联网总比整题答不了强。
+	 * 各家接口的报错文案差异很大，不能只靠关键字：只要请求带着 tools 且不是
+	 * 明确的图片/体积报错，就统一去掉 tools 兜底。
 	 */
 	const errMsg = typeof _error === 'string' ? _error : (_error as any)?.message || String(_error || '');
-	if (Array.isArray(data.tools) && /deepseek_web_search|deepseek_read_url|server_tool|tools?:\s/i.test(errMsg)) {
+	const toolError =
+		/deepseek_web_search|deepseek_read_url|server_tool|\btools?\b|tool_choice|unknown\s+(?:parameter|field|argument)|unrecognized|extra\s+(?:field|input|parameter)|not\s+support|unsupported/i.test(
+			errMsg
+		);
+	const imageOrSizeError =
+		/image_url|image[\s_-]?url|not support.*image|image.*not.*support|vision|multimodal|invalid type: sequence|expected a string|413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(
+			errMsg
+		);
+	if (Array.isArray(data.tools) && (toolError || !imageOrSizeError)) {
 		delete data.tools;
 		changed = true;
 		console.log('接口不接受联网搜索工具，已去掉 tools 后重试');
@@ -3137,7 +3148,13 @@ function buildAiTestMessages(customText: string, referenceDocs: ReferenceDoc[]) 
 	}
 }
 
-function aiSendTestMessageRaw(endpoint: string, apiKey: string, model: string, messages: any[]): Promise<string> {
+function aiSendTestMessageRaw(
+	endpoint: string,
+	apiKey: string,
+	model: string,
+	messages: any[],
+	withWebSearch = true
+): Promise<string> {
 	const fullEndpoint = normalizeAiEndpoint(endpoint);
 	return new Promise((resolve, reject) => {
 		try {
@@ -3151,7 +3168,7 @@ function aiSendTestMessageRaw(endpoint: string, apiKey: string, model: string, m
 					messages,
 					temperature: 0,
 					...aiThinkingPayload(endpoint),
-					...aiWebSearchPayload(endpoint)
+					...(withWebSearch ? aiWebSearchPayload(endpoint) : {})
 				}),
 				responseType: 'json',
 				onload: (resp: any) => {
@@ -3189,14 +3206,34 @@ async function aiSendTestMessage(endpoint: string, apiKey: string, model: string
 	try {
 		return await aiSendTestMessageRaw(endpoint, apiKey, model, messages);
 	} catch (error) {
-		const errStr = typeof error === 'string' ? error : (error as any)?.message || String(error);
+		let lastError = error;
+		let errStr = typeof error === 'string' ? error : (error as any)?.message || String(error);
+		let retryMessages = messages;
 		if (/413|too large|too long|payload|entity|size.*limit|max.*size|request.*large|body.*limit/i.test(errStr)) {
 			const compressed = await compressMessagesForRetry(messages);
 			if (compressed) {
-				return await aiSendTestMessageRaw(endpoint, apiKey, model, compressed);
+				retryMessages = compressed;
+				try {
+					return await aiSendTestMessageRaw(endpoint, apiKey, model, compressed);
+				} catch (retryError) {
+					lastError = retryError;
+					errStr = typeof retryError === 'string' ? retryError : (retryError as any)?.message || String(retryError);
+				}
 			}
 		}
-		throw error;
+		/**
+		 * 接口不认联网搜索工具：去掉 tools 重试一次
+		 *
+		 * 与答题载荷重试保持同一兜底：不支持该工具的接口报错文案不固定，
+		 * 这里只要是带 tools 的请求失败且不是超时/断网就先去掉重试。
+		 */
+		if (
+			aiWebSearchActive(endpoint) &&
+			!/题库请求超时|请求超时|timeout|network|failed to fetch|networkerror|load failed/i.test(errStr)
+		) {
+			return await aiSendTestMessageRaw(endpoint, apiKey, model, retryMessages, false);
+		}
+		throw lastError;
 	}
 }
 
@@ -3551,8 +3588,9 @@ function aiThinkingPayload(endpoint: string): Record<string, any> {
 /**
  * 是否走 DeepSeek 官方接口
  *
- * 判断依据只有域名：官方私有字段/工具（`thinking`、`deepseek_web_search`）
- * 只能下发给官方接口，第三方 OpenAI 兼容网关收到会直接 400。
+ * 用于判断官方私有字段（`thinking`）能否直接下发：第三方 OpenAI 兼容网关
+ * 遇到不认识的字段可能直接 400。联网搜索工具不再按域名限制 ——
+ * 符合 DeepSeek 联网搜索 API 规范的接口都能用，不支持的接口由载荷重试自动去掉 tools 兜底。
  */
 function isDeepSeekOfficialEndpoint(endpoint: string): boolean {
 	return /api\.deepseek\.com/i.test(String(endpoint || ''));
@@ -3572,9 +3610,9 @@ function aiWebSearchEnabled(): boolean {
 	}
 }
 
-/** 联网搜索是否真的会生效：开关打开 + 走官方接口 */
-function aiWebSearchActive(endpoint: string): boolean {
-	return aiWebSearchEnabled() && isDeepSeekOfficialEndpoint(endpoint);
+/** 联网搜索是否启用：只看开关，不再限制域名（符合 DeepSeek 联网搜索 API 规范的接口均可使用） */
+function aiWebSearchActive(_endpoint: string): boolean {
+	return aiWebSearchEnabled();
 }
 
 /**
@@ -3585,7 +3623,8 @@ function aiWebSearchActive(endpoint: string): boolean {
  * 响应仍是普通的 `choices[0].message.content`（引用放在 `annotations` 里，不影响取答案）。
  *
  * 几条硬约束（违反直接 400）：
- * - 只能下发给官方接口（见 {@link isDeepSeekOfficialEndpoint}）；
+ * - 接口需要符合 DeepSeek 联网搜索 API 规范（支持服务端工具 deepseek_web_search）；不支持的
+ *   接口会由载荷重试自动去掉 tools 再发，并记住该接口不再重试；
  * - 不能和其它工具混用、不能再传 `web_search_options`；
  * - 不能用 `tool_choice` 强制，是否联网由模型决定。
  */
@@ -3813,12 +3852,8 @@ function createDesktopConfigTip() {
 		const wrappers: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
 		const hasAiWrapper = wrappers.some((w) => w && w.name === 'AI答题');
 		const aiFilled = !!(aiCfg.aiEndpoint && aiCfg.aiApiKey && aiCfg.aiModel);
-		/** 联网搜索只有官方接口有，第三方网关配了也不生效，所以只在官方接口时标出来 */
-		const webTag = isDeepSeekOfficialEndpoint(aiCfg.aiEndpoint)
-			? aiWebSearchEnabled()
-				? '，联网搜索开'
-				: '，联网搜索关'
-			: '';
+		/** 联网搜索对任意接口都会尝试（接口符合 DeepSeek 联网搜索 API 规范即可），不支持时自动回退 */
+		const webTag = aiWebSearchEnabled() ? '，联网搜索开' : '，联网搜索关';
 		if (hasAiWrapper) {
 			statusText = `当前 AI：已启用（模型 ${aiCfg.aiModel || '?'}${webTag}）`;
 		} else if (aiFilled) {
@@ -4116,7 +4151,7 @@ function createAiConfigCard() {
 			h('span', {}, '允许 AI 联网搜索'),
 			h('span', {
 				className: 'ai-cfg-check-hint'
-			}, '（仅 DeepSeek 官方接口生效；模型判断题目需要查证时才联网，搜索不计费但每题会多等几秒）')
+			}, '（符合 DeepSeek 联网搜索 API 规范、支持 deepseek_web_search 服务端工具的接口生效；模型判断题目需要查证时才联网，不计费但每题会多等几秒，接口不支持时自动回退）')
 		]),
 		h('label', { className: 'ai-cfg-check' }, [
 			questionCardInput,

@@ -1515,9 +1515,9 @@ async function requestPaperRedoByAI(
 	rememberAiPaper({ round, count: targets.length, images: imageUrls.length, text: prompt });
 
 	/**
-	 * 联网搜索字段（只在 DeepSeek 官方接口 + 开关打开时非空）
+	 * 联网搜索字段（开关打开时非空，符合 DeepSeek 联网搜索 API 规范的接口均可）
 	 *
-	 * 重做和单题走同一套边界：第三方网关拿不到 `tools`，否则会直接 400。
+	 * 重做和单题走同一套逻辑：接口不支持 `tools` 时由载荷重试自动去掉再发。
 	 */
 	const webSearchPayload = aiWebSearchPayload(aiWrapper.url);
 	const wrapper: any = {
@@ -1544,8 +1544,9 @@ async function requestPaperRedoByAI(
 			/**
 			 * 联网搜索：和单题提问用同一套开关与边界
 			 *
-			 * `aiWebSearchPayload` 只在 DeepSeek 官方接口 + 用户开着「允许 AI 联网搜索」时
-			 * 才返回字段，第三方网关不会收到这个工具。整卷题量大、又常是课程里现编的题，
+			 * `aiWebSearchPayload` 只在用户开着「允许 AI 联网搜索」时返回字段，
+			 * 符合 DeepSeek 联网搜索 API 规范的接口同样生效；接口不支持时会自动去掉 tools 重试。
+			 * 整卷题量大、又常是课程里现编的题，
 			 * 需要查证的题不少，所以重做同样要能联网。
 			 */
 			...webSearchPayload,
