@@ -140,6 +140,7 @@
       }
     ],
     "category": "Utility",
+    "maintainer": "honghutechnology <honghutechnology@126.com>",
     "extraResources": [
       {
         "from": "../../bin/chrome/linux-${arch}/",
