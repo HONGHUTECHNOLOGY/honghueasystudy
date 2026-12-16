@@ -3899,9 +3899,14 @@
     return { finish: false };
   }
   function matches(target, words) {
-    return words.some(
-      (word) => clearString(removeRedundant(word), "√", "×") === clearString(removeRedundant(target), "√", "×")
-    );
+    const normalizedTarget = normalizeJudgementText(target);
+    if (!normalizedTarget)
+      return false;
+    return words.some((word) => normalizeJudgementText(word) === normalizedTarget);
+  }
+  function normalizeJudgementText(input) {
+    const cleaned = removeRedundant(String(input != null ? input : "")).replace(/^[A-Ha-h]\s*[.、,:：)）]\s*/, "").replace(/[✓✔☑✅]/g, "√").replace(/[✗✘✕✖❌]/g, "×");
+    return clearString(cleaned, "√", "×");
   }
   function normalizeJudgementAnswer(answer, options) {
     const text = stripAnswerDecoration(answer);
@@ -24451,6 +24456,44 @@ ${lines}`;
     }
     return extractYktTextWithImages(clone);
   }
+  function extractYktJudgementOptionText(option) {
+    var _a, _b;
+    const input = option.querySelector("input");
+    const value = ((input == null ? void 0 : input.value) || (input == null ? void 0 : input.getAttribute("value")) || "").trim().toLowerCase();
+    if (value === "true")
+      return "对";
+    if (value === "false")
+      return "错";
+    const text = extractYktTextWithImages(cloneYktForTextExtract(option)).text.trim();
+    if (text)
+      return text;
+    const attrs = [
+      input == null ? void 0 : input.getAttribute("aria-label"),
+      input == null ? void 0 : input.getAttribute("title"),
+      option.getAttribute("aria-label"),
+      option.getAttribute("title"),
+      option.getAttribute("data-value"),
+      (_a = option.querySelector("label")) == null ? void 0 : _a.getAttribute("aria-label"),
+      (_b = option.querySelector("label")) == null ? void 0 : _b.getAttribute("title")
+    ].filter(Boolean).join(" ").trim();
+    if (attrs) {
+      const normalized = attrs.toLowerCase();
+      if (normalized === "true" || normalized === "1")
+        return "对";
+      if (normalized === "false" || normalized === "0")
+        return "错";
+      return attrs;
+    }
+    const contentEl = option.querySelector(selectors.question.optionText);
+    if (contentEl) {
+      const html = contentEl.innerHTML || "";
+      if (/el-icon-check|icon-(?:dui|right|correct)/i.test(html))
+        return "对";
+      if (/el-icon-close|icon-(?:cuo|wrong|error)/i.test(html))
+        return "错";
+    }
+    return "";
+  }
   function yktAnswerImagesLimit() {
     var _a;
     try {
@@ -24537,7 +24580,7 @@ ${lines}`;
       dispatchYktInput(input);
     }
   }
-  function createYktAnswerWorker(opts, allResultsRef) {
+  function createYktAnswerWorker(opts) {
     const { answererWrappers, period, thread, redundanceWordsText, answerSeparators } = opts;
     const redundanceWords = redundanceWordsText.split("\n").filter(Boolean);
     const titleTransformWithImages = (titles) => {
@@ -24559,14 +24602,20 @@ ${lines}`;
     const titleTransform = (titles) => titleTransformWithImages(titles).text;
     const optionExtract = (option) => {
       const input = option.querySelector("input");
-      if ((input == null ? void 0 : input.value) === "true") {
+      const inputValue2 = ((input == null ? void 0 : input.value) || (input == null ? void 0 : input.getAttribute("value")) || "").trim().toLowerCase();
+      if (inputValue2 === "true") {
         return { text: "对", images: [] };
       }
-      if ((input == null ? void 0 : input.value) === "false") {
+      if (inputValue2 === "false") {
         return { text: "错", images: [] };
       }
       const textEl = option.querySelector(selectors.question.optionText);
-      return extractYktTextWithImages(cloneYktForTextExtract(textEl != null ? textEl : option));
+      const extracted = extractYktTextWithImages(cloneYktForTextExtract(textEl != null ? textEl : option));
+      if (extracted.text.trim()) {
+        return extracted;
+      }
+      const judgementText = extractYktJudgementOptionText(option);
+      return judgementText ? { text: judgementText, images: [] } : extracted;
     };
     const optionText = (option) => optionExtract(option).text;
     const questionRootRef = [];
@@ -24630,11 +24679,12 @@ ${lines}`;
           }
         });
       },
-      onResultsUpdate(curr, _, res) {
+      onQuestionDetected(current) {
+        updateDynamicResult(current, titleTransform);
+      },
+      async onResultsUpdate(curr) {
         var _a;
-        const merged = [...allResultsRef, ...res];
-        CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(merged, titleTransform));
-        CommonProject.scripts.workResults.methods.updateWorkStateByResults(merged);
+        await updateDynamicResult(curr, titleTransform);
         if ((_a = curr.result) == null ? void 0 : _a.finish) {
           CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
             simplifyWorkResult([curr], titleTransform)
@@ -24858,7 +24908,8 @@ ${lines}`;
   function createYktEmbeddedWorkLoop(opts, doc, onDone, taskType) {
     CommonProject.scripts.workResults.methods.init();
     const allResults = [];
-    const { worker, questionRootRef, titleTransform } = createYktAnswerWorker(opts, allResults);
+    const { worker, questionRootRef, titleTransform } = createYktAnswerWorker(opts);
+    dynamicWorkTips(worker);
     (async () => {
       try {
         const { results, completedAll } = await runYktAnswerLoop(
@@ -25043,6 +25094,10 @@ ${lines}`;
       const results = options.map((o) => extractYktTextWithImages(cloneYktForTextExtract(o)));
       return { text: results.map((r) => r.text).join("\n"), images: results.flatMap((r) => r.images) };
     };
+    const examOptionText = (option) => {
+      const text = extractYktTextWithImages(cloneYktForTextExtract(option)).text.trim();
+      return text || extractYktJudgementOptionText(option);
+    };
     const worker = new HonghuWorker({
       root: selectors.exam.question,
       elements: {
@@ -25071,7 +25126,12 @@ ${lines}`;
           ctx.type = parseYktQuestionType(
             ((_c = (_b = (_a2 = ctx.root) == null ? void 0 : _a2.querySelector(selectors.question.type)) == null ? void 0 : _b.textContent) != null ? _c : "").trim()
           );
-          return optionTransform((_d = elements2.options) != null ? _d : []);
+          const options = (_d = elements2.options) != null ? _d : [];
+          if (ctx.type === "judgement") {
+            const texts = options.map((o) => examOptionText(o));
+            return { text: texts.join("\n"), images: [] };
+          }
+          return optionTransform(options);
         }
       }),
       onElementSearched: async () => {
@@ -25087,10 +25147,7 @@ ${lines}`;
           ((_c = (_b = (_a2 = ctx.root) == null ? void 0 : _a2.querySelector(selectors.question.type)) == null ? void 0 : _b.textContent) != null ? _c : "").trim()
         );
         if (type && (type === "multiple" || type === "single")) {
-          const resolver = createDefaultQuestionResolver(
-            ctx,
-            (o) => extractYktTextWithImages(cloneYktForTextExtract(o)).text
-          )[type];
+          const resolver = createDefaultQuestionResolver(ctx, (o) => examOptionText(o))[type];
           return await resolver(searchInfos, (_d = elements2.options) != null ? _d : [], async (_type, _answer, option) => {
             const label = option.querySelector("label");
             if (!(label == null ? void 0 : label.classList.contains(selectors.question.checkedClass)) && !option.querySelector(selectors.question.checkIcon)) {
@@ -25099,18 +25156,17 @@ ${lines}`;
             }
           });
         } else if (type && type === "judgement") {
+          const options = (_e = elements2.options) != null ? _e : [];
           const answersGroup = searchInfos.map((info) => info.results.map((res) => res.answer));
-          const optionTexts = ["对", "错"];
+          const optionTexts = options.map((o) => examOptionText(o));
           const result = resolveJudgement(answersGroup, optionTexts);
           if (result.finish && result.option) {
             const index = optionTexts.indexOf(result.option);
-            const option = ((_e = elements2.options) != null ? _e : [])[index];
+            const option = options[index];
             if (option) {
               const label = option.querySelector("label");
-              if (!(label == null ? void 0 : label.classList.contains(selectors.question.checkedClass)) && !option.querySelector(selectors.question.checkIcon)) {
-                (label != null ? label : option).click();
-                await lib.$.sleep(500);
-              }
+              (label != null ? label : option).click();
+              await lib.$.sleep(500);
             }
             return { finish: true };
           }
@@ -25132,17 +25188,25 @@ ${lines}`;
         }
         return { finish: false };
       },
-      onResultsUpdate(curr, _, res) {
+      async onResultsInit(_curr, _index, res) {
+        await CommonProject.scripts.workResults.methods.fillAll(
+          res.map((r, i) => simplifyWorkResultItem(r, titleTransform, i))
+        );
+      },
+      async onResultsUpdate(curr, index) {
         var _a2;
-        CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(res, titleTransform));
         if ((_a2 = curr.result) == null ? void 0 : _a2.finish) {
           CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
             simplifyWorkResult([curr], titleTransform)
           );
         }
-        CommonProject.scripts.workResults.methods.updateWorkStateByResults(res);
+        await CommonProject.scripts.workResults.methods.update(
+          index,
+          simplifyWorkResultItem(curr, titleTransform, index)
+        );
       }
     });
+    dynamicWorkTips(worker);
     worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug }).then(() => {
       lib.$message.info({ content: "随堂练习完成，请自行检查后保存或提交。", duration: 0 });
       worker.emit("done");

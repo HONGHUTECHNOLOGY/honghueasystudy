@@ -12,7 +12,14 @@ import { trustedDispatch, OrigEvent } from '../utils/safe-click';
 import { $msg, playMedia, CommonWorkOptions } from '../utils';
 import { restudy, volume, workNotes } from '../utils/configs';
 import { waitForElement } from '../utils/study';
-import { commonWork, removeRedundantWords, simplifyWorkResult } from '../utils/work';
+import {
+	commonWork,
+	dynamicWorkTips,
+	removeRedundantWords,
+	simplifyWorkResult,
+	simplifyWorkResultItem,
+	updateDynamicResult
+} from '../utils/work';
 import { FontDecryptor, findFontUrls, listFontFaces, watchElements } from '../utils/font-decrypt';
 import type { WatchController } from '../utils/font-decrypt';
 import { CommonProject } from './common';
@@ -1057,6 +1064,47 @@ function extractYktTitle(el: HTMLElement): { text: string; images: string[] } {
 	return extractYktTextWithImages(clone);
 }
 
+/**
+ * 判断题选项文本提取：
+ * 优先读 input value（true/false），其次读选项可见文本（√/×/✓/✗/对/错 等），
+ * 文本为空时再按内容区图标兜底，避免无文本的 √ 选项被提取成空串而无法匹配。
+ */
+function extractYktJudgementOptionText(option: HTMLElement): string {
+	const input = option.querySelector('input') as HTMLInputElement | null;
+	const value = (input?.value || input?.getAttribute('value') || '').trim().toLowerCase();
+	if (value === 'true') return '对';
+	if (value === 'false') return '错';
+	const text = extractYktTextWithImages(cloneYktForTextExtract(option)).text.trim();
+	if (text) return text;
+	// 文本为空时读取选项/输入框上的辅助属性（部分图标选项把含义放在 aria-label/title 等）
+	const attrs = [
+		input?.getAttribute('aria-label'),
+		input?.getAttribute('title'),
+		option.getAttribute('aria-label'),
+		option.getAttribute('title'),
+		option.getAttribute('data-value'),
+		option.querySelector('label')?.getAttribute('aria-label'),
+		option.querySelector('label')?.getAttribute('title')
+	]
+		.filter(Boolean)
+		.join(' ')
+		.trim();
+	if (attrs) {
+		const normalized = attrs.toLowerCase();
+		if (normalized === 'true' || normalized === '1') return '对';
+		if (normalized === 'false' || normalized === '0') return '错';
+		return attrs;
+	}
+	// 仅当选项内容区（.radioText/.checkboxText）自带勾叉图标时兜底，避免把考试页选中图标当成选项含义
+	const contentEl = option.querySelector<HTMLElement>(selectors.question.optionText);
+	if (contentEl) {
+		const html = contentEl.innerHTML || '';
+		if (/el-icon-check|icon-(?:dui|right|correct)/i.test(html)) return '对';
+		if (/el-icon-close|icon-(?:cuo|wrong|error)/i.test(html)) return '错';
+	}
+	return '';
+}
+
 function yktAnswerImagesLimit(): number {
 	try {
 		const raw = Number((CommonProject.scripts.settings.cfg as any)?.answerImagesLimit);
@@ -1168,7 +1216,7 @@ function fillYktCompletionInput(option: HTMLElement | undefined, answer: string)
 	}
 }
 
-function createYktAnswerWorker(opts: CommonWorkOptions, allResultsRef: WorkResult<any>[]) {
+function createYktAnswerWorker(opts: CommonWorkOptions) {
 	const { answererWrappers, period, thread, redundanceWordsText, answerSeparators } = opts;
 	const redundanceWords = redundanceWordsText.split('\n').filter(Boolean);
 
@@ -1192,14 +1240,21 @@ function createYktAnswerWorker(opts: CommonWorkOptions, allResultsRef: WorkResul
 	const optionExtract = (option: HTMLElement): YktTextResult => {
 		// 判断题选项为 √/× 图标（无文本，input value="true/false"），用 value 合成文本
 		const input = option.querySelector('input') as HTMLInputElement | null;
-		if (input?.value === 'true') {
+		const inputValue = (input?.value || input?.getAttribute('value') || '').trim().toLowerCase();
+		if (inputValue === 'true') {
 			return { text: '对', images: [] };
 		}
-		if (input?.value === 'false') {
+		if (inputValue === 'false') {
 			return { text: '错', images: [] };
 		}
 		const textEl = option.querySelector<HTMLElement>(selectors.question.optionText);
-		return extractYktTextWithImages(cloneYktForTextExtract(textEl ?? option));
+		const extracted = extractYktTextWithImages(cloneYktForTextExtract(textEl ?? option));
+		if (extracted.text.trim()) {
+			return extracted;
+		}
+		// 文本为空时按图标/属性兜底识别判断题选项
+		const judgementText = extractYktJudgementOptionText(option);
+		return judgementText ? { text: judgementText, images: [] } : extracted;
 	};
 	const optionText = (option: HTMLElement) => optionExtract(option).text;
 
@@ -1266,10 +1321,11 @@ function createYktAnswerWorker(opts: CommonWorkOptions, allResultsRef: WorkResul
 				}
 			});
 		},
-		onResultsUpdate(curr, _, res) {
-			const merged = [...allResultsRef, ...res];
-			CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(merged, titleTransform));
-			CommonProject.scripts.workResults.methods.updateWorkStateByResults(merged);
+		onQuestionDetected(current) {
+			updateDynamicResult(current, titleTransform);
+		},
+		async onResultsUpdate(curr) {
+			await updateDynamicResult(curr, titleTransform);
 			if (curr.result?.finish) {
 				CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
 					simplifyWorkResult([curr], titleTransform)
@@ -1536,7 +1592,8 @@ function createYktEmbeddedWorkLoop(
 	CommonProject.scripts.workResults.methods.init();
 
 	const allResults: WorkResult<any>[] = [];
-	const { worker, questionRootRef, titleTransform } = createYktAnswerWorker(opts, allResults);
+	const { worker, questionRootRef, titleTransform } = createYktAnswerWorker(opts);
+	dynamicWorkTips(worker);
 	(async () => {
 		try {
 			const { results, completedAll } = await runYktAnswerLoop(
@@ -1747,6 +1804,10 @@ function examination(opts: CommonWorkOptions) {
 		const results = options.map((o) => extractYktTextWithImages(cloneYktForTextExtract(o)));
 		return { text: results.map((r) => r.text).join('\n'), images: results.flatMap((r) => r.images) };
 	};
+	const examOptionText = (option: HTMLElement): string => {
+		const text = extractYktTextWithImages(cloneYktForTextExtract(option)).text.trim();
+		return text || extractYktJudgementOptionText(option);
+	};
 
 	const worker = new HonghuWorker({
 		root: selectors.exam.question,
@@ -1772,7 +1833,12 @@ function examination(opts: CommonWorkOptions) {
 				ctx.type = parseYktQuestionType(
 					(ctx.root?.querySelector(selectors.question.type)?.textContent ?? '').trim()
 				);
-				return optionTransform((elements.options ?? []) as HTMLElement[]);
+				const options = (elements.options ?? []) as HTMLElement[];
+				if (ctx.type === 'judgement') {
+					const texts = options.map((o) => examOptionText(o));
+					return { text: texts.join('\n'), images: [] };
+				}
+				return optionTransform(options);
 			}
 		}),
 		onElementSearched: async () => {
@@ -1789,10 +1855,7 @@ function examination(opts: CommonWorkOptions) {
 			);
 
 			if (type && (type === 'multiple' || type === 'single')) {
-				const resolver = createDefaultQuestionResolver(
-					ctx as any,
-					(o: HTMLElement) => extractYktTextWithImages(cloneYktForTextExtract(o)).text
-				)[type];
+				const resolver = createDefaultQuestionResolver(ctx as any, (o: HTMLElement) => examOptionText(o))[type];
 				return await resolver(searchInfos, (elements.options ?? []) as HTMLElement[], async (_type, _answer, option) => {
 					const label = option.querySelector('label');
 					if (
@@ -1804,21 +1867,19 @@ function examination(opts: CommonWorkOptions) {
 					}
 				});
 			} else if (type && type === 'judgement') {
+				const options = (elements.options ?? []) as HTMLElement[];
 				const answersGroup = searchInfos.map((info) => info.results.map((res) => res.answer));
-				const optionTexts = ['对', '错'];
+				// 按页面实际选项文本匹配，兼容选项顺序不固定、图标/√/×/对/错等不同展示
+				const optionTexts = options.map((o) => examOptionText(o));
 				const result = resolveJudgement(answersGroup, optionTexts);
 				if (result.finish && result.option) {
 					const index = optionTexts.indexOf(result.option);
-					const option = ((elements.options ?? []) as HTMLElement[])[index];
+					const option = options[index];
 					if (option) {
 						const label = option.querySelector('label');
-						if (
-							!label?.classList.contains(selectors.question.checkedClass) &&
-							!option.querySelector(selectors.question.checkIcon)
-						) {
-							(label ?? option).click();
-							await $.sleep(500);
-						}
+						// 与 OCS 一致：判断题直接点击，不因选中图标误判跳过
+						(label ?? option).click();
+						await $.sleep(500);
 					}
 					return { finish: true };
 				}
@@ -1840,17 +1901,25 @@ function examination(opts: CommonWorkOptions) {
 			}
 			return { finish: false };
 		},
-		onResultsUpdate(curr, _, res) {
-			CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(res, titleTransform));
+		async onResultsInit(_curr, _index, res) {
+			await CommonProject.scripts.workResults.methods.fillAll(
+				res.map((r, i) => simplifyWorkResultItem(r, titleTransform, i))
+			);
+		},
+		async onResultsUpdate(curr, index) {
 			if (curr.result?.finish) {
 				CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
 					simplifyWorkResult([curr], titleTransform)
 				);
 			}
-			CommonProject.scripts.workResults.methods.updateWorkStateByResults(res);
+			await CommonProject.scripts.workResults.methods.update(
+				index,
+				simplifyWorkResultItem(curr, titleTransform, index)
+			);
 		}
 	});
 
+	dynamicWorkTips(worker);
 	worker
 		.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
 		.then(() => {

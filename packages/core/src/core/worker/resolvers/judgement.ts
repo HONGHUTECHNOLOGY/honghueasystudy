@@ -65,9 +65,23 @@ export function resolveJudgement(answerGroups: string[][], options: string[]): J
 }
 
 function matches(target: string, words: string[]) {
-	return words.some(
-		(word) => clearString(removeRedundant(word), '√', '×') === clearString(removeRedundant(target), '√', '×')
-	);
+	const normalizedTarget = normalizeJudgementText(target);
+	if (!normalizedTarget) return false;
+	return words.some((word) => normalizeJudgementText(word) === normalizedTarget);
+}
+
+/**
+ * 判断题文本归一化：
+ * - 去掉选项前的字母标号（如 `A. √`、`B、×`）
+ * - 统一各种勾叉字符（`✓✔☑` → `√`，`✗✘✕✖` → `×`）
+ *   注意必须先替换再 clearString，否则这些字符会被 clearString 当标点过滤掉
+ */
+function normalizeJudgementText(input: string): string {
+	const cleaned = removeRedundant(String(input ?? ''))
+		.replace(/^[A-Ha-h]\s*[.、,:：)）]\s*/, '')
+		.replace(/[✓✔☑✅]/g, '√')
+		.replace(/[✗✘✕✖❌]/g, '×');
+	return clearString(cleaned, '√', '×');
 }
 
 /**
