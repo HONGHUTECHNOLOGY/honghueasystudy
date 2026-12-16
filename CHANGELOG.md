@@ -1,6 +1,13 @@
 # Changelog
 
 
+## [5.15.1](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.15.0...v5.15.1) (2026-12-16)
+
+
+### 🐛 问题修复
+
+* **yuketang:** 修复判断题√不勾选并进一步对齐作答逻辑 ([0474391](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/0474391a4731b04c70d64db6ce9a7c70dea4841b))
+
 ## [5.15.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.14.0...v5.15.0) (2026-12-15)
 
 
