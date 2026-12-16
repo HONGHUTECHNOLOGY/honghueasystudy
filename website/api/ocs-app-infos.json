@@ -106,6 +106,111 @@
     ],
     "versions": [
         {
+            "tag": "5.15.1",
+            "description": {
+                "feat": [],
+                "fix": [],
+                "other": [
+                    "桌面端与扩展同步更新，详见发布页"
+                ]
+            },
+            "installers": {
+                "win32": {
+                    "urls": [
+                        "https://gitcode.com/honghutech/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-win-x64.exe",
+                        "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-win-x64.exe"
+                    ],
+                    "sha256": "76848ae7d5efe2fa256a51c0856f4a24a24e45aea1959a053c0437cd6f0b4226",
+                    "size": 342630739,
+                    "name": "honghueasystudy-5.15.1-setup-win-x64.exe",
+                    "blockmap": {
+                        "urls": [
+                            "https://gitcode.com/honghutech/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-win-x64.exe.blockmap",
+                            "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-win-x64.exe.blockmap"
+                        ],
+                        "sha256": "d28057f0bac1c927960607a6a80c4c91440d16a1ca55b38edd5071fc2f729de5",
+                        "size": 354944,
+                        "name": "honghueasystudy-5.15.1-setup-win-x64.exe.blockmap"
+                    }
+                },
+                "darwin": [
+                    {
+                        "arch": "arm64",
+                        "ext": "dmg",
+                        "name": "honghueasystudy-5.15.1-setup-mac-arm64.dmg",
+                        "urls": [
+                            "https://gitcode.com/honghutech/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-mac-arm64.dmg",
+                            "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-mac-arm64.dmg"
+                        ],
+                        "sha256": "2e9eaa822b0dd520c16323e24b86d93939efa9d47007345d638018c67c178ddc",
+                        "size": 584994672
+                    },
+                    {
+                        "arch": "x64",
+                        "ext": "dmg",
+                        "name": "honghueasystudy-5.15.1-setup-mac-x64.dmg",
+                        "urls": [
+                            "https://gitcode.com/honghutech/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-mac-x64.dmg",
+                            "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-mac-x64.dmg"
+                        ],
+                        "sha256": "197bce975a1a00cb0a64d38ee60b969cd72b949b676c453ac66afb0f9984d233",
+                        "size": 612028215
+                    }
+                ],
+                "linux": [
+                    {
+                        "arch": "arm64",
+                        "ext": "AppImage",
+                        "name": "honghueasystudy-5.15.1-setup-linux-arm64.AppImage",
+                        "urls": [
+                            "https://gitcode.com/honghutech/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-linux-arm64.AppImage",
+                            "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-linux-arm64.AppImage"
+                        ],
+                        "sha256": "38718879757093339b2ac44749990a64345a18917cc9d07c800bdab8785f812c",
+                        "size": 217448184
+                    },
+                    {
+                        "arch": "x64",
+                        "ext": "AppImage",
+                        "name": "honghueasystudy-5.15.1-setup-linux-x86_64.AppImage",
+                        "urls": [
+                            "https://gitcode.com/honghutech/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-linux-x86_64.AppImage",
+                            "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-linux-x86_64.AppImage"
+                        ],
+                        "sha256": "7612565ea598643dd355647e1328cbcb9a0d1716fc9fb1bd0131538538508e30",
+                        "size": 405735683
+                    },
+                    {
+                        "arch": "x64",
+                        "ext": "deb",
+                        "name": "honghueasystudy-5.15.1-setup-linux-amd64.deb",
+                        "urls": [
+                            "https://gitcode.com/honghutech/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-linux-amd64.deb",
+                            "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-linux-amd64.deb"
+                        ],
+                        "sha256": "528981d934e8ff5a6a7db8dc484dd69ba9334a3e00e444dbc7331e9f51589be5",
+                        "size": 324757422
+                    },
+                    {
+                        "arch": "x64",
+                        "ext": "rpm",
+                        "name": "honghueasystudy-5.15.1-setup-linux-x86_64.rpm",
+                        "urls": [
+                            "https://gitcode.com/honghutech/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-linux-x86_64.rpm",
+                            "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-linux-x86_64.rpm"
+                        ],
+                        "sha256": "7b07454a27e4565488faf0caa6447ad692bd385eabf0691d15dbe2efe9bf5e8c",
+                        "size": 325851025
+                    }
+                ]
+            },
+            "app_downloads": {
+                "win32": "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/download/v5.15.1/honghueasystudy-5.15.1-setup-win-x64.exe",
+                "darwin": "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/tag/v5.15.1",
+                "linux": "https://github.com/HONGHUTECHNOLOGY/honghueasystudy/releases/tag/v5.15.1"
+            }
+        },
+        {
             "tag": "5.15.0",
             "description": {
                 "feat": [],
