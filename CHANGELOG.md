@@ -1,6 +1,13 @@
 # Changelog
 
 
+## [5.15.2](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.15.1...v5.15.2) (2026-12-16)
+
+
+### 🐛 问题修复
+
+* **signin:** 对齐新版超星签到协议并支持远程上传拍照图片 ([23b040e](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/23b040e66e0f1d69b7034d29781c1d34aadd5dd1))
+
 ## [5.15.1](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.15.0...v5.15.1) (2026-12-16)
 
 
