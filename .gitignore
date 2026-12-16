@@ -172,3 +172,7 @@ honghueasystudy_desktop/packages/app/dist-*/
 
 # 题库/文档导出物（本地生成，不入库）
 exports/
+
+# packages/easy-us/lib 是该包已入库的源码目录，不按 tsc 构建产物忽略
+!packages/easy-us/lib/
+!packages/easy-us/lib/**

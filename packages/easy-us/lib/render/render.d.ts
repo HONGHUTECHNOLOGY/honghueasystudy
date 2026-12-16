@@ -16,6 +16,7 @@ export declare const createRenderScript: (config?: {
     /**
      * - minimize: 最小化
      * - hidden: 隐藏
+     * - icon: 收起为悬浮图标
      * - normal: 正常
      */
     visual: {
@@ -63,6 +64,10 @@ export declare const createRenderScript: (config?: {
      * 还原窗口
      */
     normal: () => void;
+    /**
+     * 收起为悬浮图标
+     */
+    icon: () => void | undefined;
 }>;
 /**
  * 打开弹窗，如果调用时不在顶级窗口，则会通过跨域通信发送消息

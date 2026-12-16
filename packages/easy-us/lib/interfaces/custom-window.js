@@ -25,6 +25,7 @@ const _1 = require(".");
 const elements_1 = require("../elements");
 const utils_1 = require("../utils");
 const start_1 = require("../utils/start");
+const honghu_icon_1 = require("./honghu-icon");
 const minimizeSvg = '<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M19 13H5v-2h14v2z"/></svg>';
 const expandSvg = '<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M18 4H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H6V6h12v12z"/></svg>';
 class CustomWindow {
@@ -62,6 +63,70 @@ class CustomWindow {
         const styles = config.render.styles.map((s) => (0, utils_1.h)('style', s));
         // 创建样式元素
         this.container.append(...styles, this.messageContainer);
+        /** 收起为悬浮图标时显示的图标按钮 */
+        this.iconLauncher = (0, utils_1.h)('div', {
+            className: 'icon-launcher',
+            title: '点击展开鸿鹄易学面板（按住可拖动）'
+        });
+        this.iconLauncher.append((0, utils_1.h)('img', {
+            src: honghu_icon_1.HH_ICON_DATA_URL,
+            alt: '鸿鹄易学',
+            draggable: false
+        }));
+        /** 图标拖动状态：按下后移动超过 5px 视为拖动，拖动后不触发展开 */
+        let iconDrag = null;
+        let iconDraggedAt = 0;
+        this.iconLauncher.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            if (!this.container.classList.contains('icon')) return;
+            iconDrag = {
+                pointerId: e.pointerId,
+                startX: e.clientX,
+                startY: e.clientY,
+                originLeft: this.container.offsetLeft,
+                originTop: this.container.offsetTop,
+                moved: false
+            };
+            try {
+                this.iconLauncher.setPointerCapture(e.pointerId);
+            } catch (err) {}
+        });
+        this.iconLauncher.addEventListener('pointermove', (e) => {
+            if (!iconDrag || e.pointerId !== iconDrag.pointerId) return;
+            const dx = e.clientX - iconDrag.startX;
+            const dy = e.clientY - iconDrag.startY;
+            if (!iconDrag.moved && Math.sqrt(dx * dx + dy * dy) < 5) return;
+            iconDrag.moved = true;
+            const width = this.container.offsetWidth || 34;
+            const height = this.container.offsetHeight || 34;
+            const left = Math.min(Math.max(iconDrag.originLeft + dx, 0), Math.max(0, window.innerWidth - width));
+            const top = Math.min(Math.max(iconDrag.originTop + dy, 0), Math.max(0, window.innerHeight - height));
+            this.container.style.left = left + 'px';
+            this.container.style.top = top + 'px';
+        });
+        const endIconDrag = (e) => {
+            if (!iconDrag || (e.pointerId !== undefined && e.pointerId !== iconDrag.pointerId)) return;
+            const moved = iconDrag.moved;
+            try {
+                this.iconLauncher.releasePointerCapture(iconDrag.pointerId);
+            } catch (err) {}
+            iconDrag = null;
+            if (moved) {
+                iconDraggedAt = Date.now();
+                config.store.setPosition(this.container.offsetLeft, this.container.offsetTop);
+            }
+        };
+        this.iconLauncher.addEventListener('pointerup', endIconDrag);
+        this.iconLauncher.addEventListener('pointercancel', endIconDrag);
+        this.iconLauncher.addEventListener('lostpointercapture', endIconDrag);
+        this.iconLauncher.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (Date.now() - iconDraggedAt < 300) return;
+            if (this.container.classList.contains('icon')) {
+                this.setVisual('normal');
+            }
+        });
+        this.container.append(this.iconLauncher);
         /** 处理面板位置 */
         const handlePosition = () => {
             const pos = config.store.getPosition();
@@ -210,10 +275,20 @@ class CustomWindow {
                 visualSwitcher.innerHTML = isMinimize() ? expandSvg : minimizeSvg;
             }
         }));
+        /** 收起为悬浮图标按钮 */
+        const iconSwitcher = (0, utils_1.h)('div', {
+            className: 'switch icon-switch',
+            title: '收起为悬浮图标',
+            innerHTML: `<img src="${honghu_icon_1.HH_ICON_DATA_URL}" alt="鸿鹄易学" draggable="false">`,
+            onclick: () => {
+                this.setVisual('icon');
+            }
+        });
         this.container.header.visualSwitcher = visualSwitcher;
         this.container.header.replaceChildren();
         this.container.header.append((0, utils_1.h)('div', { style: { width: '100%' } }, [
             (0, utils_1.h)('div', { style: { display: 'flex', width: '100%' } }, [
+                iconSwitcher,
                 profile,
                 ...scriptDropdowns,
                 this.container.header.visualSwitcher || ''
@@ -249,20 +324,33 @@ class CustomWindow {
         this.container.style.font = `${fontsize}px  Menlo, Monaco, Consolas, 'Courier New', monospace`;
     }
     setVisual(value) {
+        const visual = value === 'minimize' || value === 'hidden' || value === 'icon' ? value : 'normal';
         this.container.className = '';
         // 最小化
-        if (value === 'minimize') {
+        if (visual === 'minimize') {
             this.container.classList.add('minimize');
         }
         // 关闭
-        else if (value === 'hidden') {
+        else if (visual === 'hidden') {
             this.container.classList.add('hidden');
+        }
+        // 收起为悬浮图标
+        else if (visual === 'icon') {
+            this.container.classList.add('icon');
+            if (utils_1.$elements.tooltipContainer) {
+                utils_1.$elements.tooltipContainer.style.display = 'none';
+            }
         }
         // 展开
         else {
             this.container.classList.add('normal');
         }
-        this.config.store.setVisual(value);
+        // 展开时把提示消息容器从 shadow root 放回面板内
+        if (visual !== 'hidden' && visual !== 'icon' && this.messageContainer.parentElement === this.root) {
+            this.messageContainer.style.cssText = '';
+            this.container.append(this.messageContainer);
+        }
+        this.config.store.setVisual(visual);
     }
     changeRenderURLs(urls) {
         return __awaiter(this, void 0, void 0, function* () {
@@ -305,6 +393,10 @@ class CustomWindow {
     hidden() {
         this.setVisual('hidden');
     }
+    /** 收起为悬浮图标 */
+    icon() {
+        this.setVisual('icon');
+    }
     /**
      * 消息推送
      */
@@ -321,7 +413,7 @@ class CustomWindow {
          * 面板是 `mode: 'closed'` 的 shadow DOM，注入的 CSS 全在 shadow 里，
          * 挂到 body 就脱离了那套样式，消息会退化成没有背景/边框的裸文本。
          */
-        const hidden = this.container.classList.contains('hidden');
+        const hidden = this.container.classList.contains('hidden') || this.container.classList.contains('icon');
         if (hidden) {
             if (this.messageContainer.parentElement !== this.root) {
                 this.messageContainer.style.cssText =

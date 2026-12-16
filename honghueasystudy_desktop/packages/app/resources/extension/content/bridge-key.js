@@ -1,2 +1,2 @@
 /* 鸿鹄易学 · 构建时随机通道名（自动生成，请勿手改） */
-globalThis.__HH_BRIDGE_KEY__ = "9f69e457-f3be-4b55-b9ca-0dcffa7c32a9";
+globalThis.__HH_BRIDGE_KEY__ = "35ba5dd7-5f51-45bb-b561-c0f46a60518e";

@@ -26,7 +26,7 @@ export type ScriptIdentify = {
     projectName?: string;
     name?: string;
 } | Script;
-export type VisualType = 'normal' | 'minimize' | 'hidden';
+export type VisualType = 'normal' | 'minimize' | 'hidden' | 'icon';
 export type CustomWindowRenderConfig = {
     render: {
         /**
@@ -78,6 +78,8 @@ export declare class CustomWindow {
     root: ShadowRoot;
     /** 内部容器元素 */
     container: ContainerElement;
+    /** 收起为悬浮图标时的图标按钮 */
+    iconLauncher: HTMLDivElement;
     /** 消息内容元素 */
     messageContainer: HTMLDivElement;
     /** 额外的菜单栏 */
@@ -108,6 +110,8 @@ export declare class CustomWindow {
     minimize(): void;
     normal(): void;
     hidden(): void;
+    /** 收起为悬浮图标 */
+    icon(): void;
     /**
      * 消息推送
      */

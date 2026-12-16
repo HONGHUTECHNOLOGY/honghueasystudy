@@ -1509,3 +1509,72 @@ a {
 .dropdown-option {
   transition: background 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
+/* ==================== 收起为悬浮图标 ==================== */
+container-element.icon {
+  min-width: unset !important;
+  width: auto !important;
+  height: auto !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+container-element.icon header-element,
+container-element.icon .body,
+container-element.icon .footer {
+  display: none !important;
+}
+container-element .icon-launcher {
+  display: none;
+}
+container-element.icon .icon-launcher {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22), 0 1px 4px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+  opacity: 0.18;
+  transition: opacity 0.2s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease;
+  animation: hh-icon-in 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+container-element.icon .icon-launcher:hover,
+container-element.icon .icon-launcher:active {
+  opacity: 1;
+}
+container-element.icon .icon-launcher:hover {
+  transform: scale(1.1);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.26), 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+container-element.icon .icon-launcher:active {
+  transform: scale(0.94);
+  transition: opacity 0.12s ease, transform 0.1s ease;
+}
+container-element.icon .icon-launcher img {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+header-element .icon-switch img {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+@keyframes hh-icon-in {
+  from {
+    transform: scale(0.8);
+  }
+  to {
+    transform: scale(1);
+  }
+}

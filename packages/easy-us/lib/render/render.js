@@ -28,6 +28,7 @@ const createRenderScript = (config) => new script_1.Script({
         /**
          * - minimize: 最小化
          * - hidden: 隐藏
+         * - icon: 收起为悬浮图标
          * - normal: 正常
          */
         visual: { defaultValue: 'normal' },
@@ -79,6 +80,12 @@ const createRenderScript = (config) => new script_1.Script({
              */
             normal: () => {
                 start_1.$win === null || start_1.$win === void 0 ? void 0 : start_1.$win.normal();
+            },
+            /**
+             * 收起为悬浮图标
+             */
+            icon: () => {
+                start_1.$win === null || start_1.$win === void 0 ? void 0 : start_1.$win.icon();
             }
         };
     },
