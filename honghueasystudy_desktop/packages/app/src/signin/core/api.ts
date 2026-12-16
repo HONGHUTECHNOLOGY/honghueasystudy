@@ -8,6 +8,8 @@ export const API = {
 	ACTIVE_LIST: 'https://mobilelearn.chaoxing.com/v2/apis/active/student/activelist',
 	PPT_ACTIVE_INFO: 'https://mobilelearn.chaoxing.com/v2/apis/active/getPPTActiveInfo',
 	PRE_SIGN: 'https://mobilelearn.chaoxing.com/newsign/preSign',
+	/** 新版预签到入口（Host 仍按 mobilelearn 发送） */
+	PRE_SIGN_DATA: 'https://data-xxt.aichaoxing.com/newsign/preSign',
 	ANALYSIS: 'https://mobilelearn.chaoxing.com/pptSign/analysis',
 	ANALYSIS2: 'https://mobilelearn.chaoxing.com/pptSign/analysis2',
 	PPT_SIGN: 'https://mobilelearn.chaoxing.com/pptSign/stuSignajax',

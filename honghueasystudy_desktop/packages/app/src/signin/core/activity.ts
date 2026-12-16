@@ -1,16 +1,19 @@
 import { API } from './api';
-import { cxGet, sleep } from './http';
+import { chaoxingAppUserAgent, cxGet, cxPost, sleep } from './http';
 import type { ChaoxingCookies, Course, SigninActivity, SigninType } from './types';
 
 export const TOO_FREQUENT = 'TooFrequent';
 
 /**
- * 查询单个课程的最新活动，有效签到则返回活动信息
+ * 查询单个课程的全部有效签到活动
+ *
+ * 同一门课程同一时刻可能有多个有效活动（例如教师重复发起），全部返回；
+ * 「请求过于频繁」由服务端返回 data=null，统一交给调用方处理。
  */
-export async function getActivity(
+export async function getActivities(
 	cookies: ChaoxingCookies,
 	course: Course
-): Promise<SigninActivity | typeof TOO_FREQUENT> {
+): Promise<SigninActivity[] | typeof TOO_FREQUENT> {
 	const result = await cxGet(API.ACTIVE_LIST, cookies, {
 		fid: 0,
 		courseId: course.courseId,
@@ -29,98 +32,91 @@ export async function getActivity(
 	if (parsed.data === null || parsed.data === undefined) return TOO_FREQUENT;
 
 	const activeList: any[] = parsed.data.activeList || [];
+	const rawExt = parsed.data.ext;
+	const ext = rawExt === undefined || rawExt === null ? '' : typeof rawExt === 'string' ? rawExt : JSON.stringify(rawExt);
+	const activities: SigninActivity[] = [];
+	const seen = new Set<string>();
 	for (const item of activeList) {
 		const otherId = Number(item.otherId);
-		if (otherId < 0 || otherId > 5) continue;
+		if (!Number.isFinite(otherId) || otherId < 0 || otherId > 5) continue;
 		if (item.status !== 1) continue;
 		// 开始超过两小时的活动视为无效
 		if (item.startTime && (Date.now() - Number(item.startTime)) / 1000 >= 7200) continue;
 
-		return {
-			activeId: String(item.id || item.activeId),
+		const activeId = String(item.id || item.activeId || '');
+		if (!activeId || seen.has(activeId)) continue;
+		seen.add(activeId);
+		activities.push({
+			activeId,
 			name: item.nameOne || item.name || '签到活动',
 			courseId: course.courseId,
 			classId: course.classId,
-			otherId
-		};
+			otherId,
+			ext
+		});
 	}
-
-	throw new Error('该课程暂无有效签到');
+	return activities;
 }
 
 /**
- * 逐个课程检测签到活动
+ * 逐个课程检测全部签到活动
  *
- * 课程较多时按 5 个一组并发，任意一个命中即返回；全部失败返回 null。
+ * 按 5 个课程一组并发，汇总所有课程的有效活动（按 activeId 去重）。
+ * 部分课程请求过频时，只要其它课程检测到活动就先返回活动；
+ * 一个都没检测到且出现过过频才返回 TOO_FREQUENT。
  */
+export async function traverseCourseActivities(
+	cookies: ChaoxingCookies,
+	courses: Course[]
+): Promise<SigninActivity[] | typeof TOO_FREQUENT> {
+	if (courses.length === 0) return [];
+
+	const collected: SigninActivity[] = [];
+	const seen = new Set<string>();
+	let tooFrequent = false;
+	const BATCH_SIZE = 5;
+
+	for (let i = 0; i < courses.length; i += BATCH_SIZE) {
+		const batch = courses.slice(i, i + BATCH_SIZE);
+		const results = await Promise.allSettled(batch.map((course) => getActivities(cookies, course)));
+		for (const item of results) {
+			if (item.status === 'rejected') {
+				// 单课程解析失败不影响其它课程
+				continue;
+			}
+			const value = item.value;
+			if (value === TOO_FREQUENT) {
+				tooFrequent = true;
+				continue;
+			}
+			for (const activity of value) {
+				if (seen.has(activity.activeId)) continue;
+				seen.add(activity.activeId);
+				collected.push(activity);
+			}
+		}
+	}
+
+	if (collected.length) return collected;
+	if (tooFrequent) return TOO_FREQUENT;
+	return [];
+}
+
+/** 兼容旧调用：只返回检测到的第一个有效活动 */
 export async function traverseCourseActivity(
 	cookies: ChaoxingCookies,
 	courses: Course[]
 ): Promise<SigninActivity | typeof TOO_FREQUENT | null> {
-	if (courses.length === 0) return null;
-
-	let tooFrequent = false;
-	const tasks: Promise<SigninActivity>[] = [];
-
-	/**
-	 * 单个课程检测
-	 *
-	 * 「请求过频」不能算命中，否则会立刻中断其它课程的检测；
-	 * 这里只记录标记并当作失败，等所有批次结束后再整体返回。
-	 */
-	const handleOne = async (course: Course): Promise<SigninActivity> => {
-		const result = await getActivity(cookies, course);
-		if (result === TOO_FREQUENT) {
-			tooFrequent = true;
-			throw new Error(TOO_FREQUENT);
-		}
-		return result;
-	};
-
-	/** 任意一个 resolve 就返回，全部 reject 才失败 */
-	const anySuccess = (list: Promise<SigninActivity>[]) =>
-		new Promise<SigninActivity>((resolve, reject) => {
-			let rejected = 0;
-			let settled = false;
-			for (const task of list) {
-				task.then(
-					(value) => {
-						if (settled) return;
-						settled = true;
-						resolve(value);
-					},
-					(err) => {
-						rejected += 1;
-						if (!settled && rejected === list.length) {
-							settled = true;
-							reject(err);
-						}
-					}
-				);
-			}
-		});
-
-	for (let i = 0; i < courses.length; i++) {
-		tasks.push(handleOne(courses[i]));
-		// 一轮 5 个，最后不足 5 个则全部提交
-		if (i % 5 === 0 || i === courses.length - 1) {
-			try {
-				const result = await anySuccess(tasks.slice());
-				return result;
-			} catch {
-				/* 本轮无活动，继续下一批 */
-			}
-			tasks.length = 0;
-		}
-	}
-
-	if (tooFrequent) return TOO_FREQUENT;
-	return null;
+	const result = await traverseCourseActivities(cookies, courses);
+	if (result === TOO_FREQUENT) return result;
+	return result[0] || null;
 }
 
 /** 获取签到活动的详细信息（类型、是否拍照等） */
 export async function getPPTActiveInfo(cookies: ChaoxingCookies, activeId: string): Promise<any | null> {
-	const result = await cxGet(API.PPT_ACTIVE_INFO, cookies, { activeId });
+	const result = await cxGet(API.PPT_ACTIVE_INFO, cookies, { activeId }, {
+		'User-Agent': chaoxingAppUserAgent(cookies)
+	});
 	try {
 		const parsed = JSON.parse(result.data);
 		return parsed.data || null;
@@ -129,39 +125,110 @@ export async function getPPTActiveInfo(cookies: ChaoxingCookies, activeId: strin
 	}
 }
 
+function preSignQuery(cookies: ChaoxingCookies, activity: SigninActivity): string {
+	return new URLSearchParams({
+		courseId: activity.courseId || '',
+		classId: activity.classId || '',
+		activePrimaryId: activity.activeId,
+		general: '1',
+		sys: '1',
+		ls: '1',
+		appType: '15',
+		uid: cookies._uid || '',
+		isTeacherViewOpen: '0'
+	}).toString();
+}
+
+/** 预签到页面地址（提交签到时作为 Referer） */
+export function buildPreSignUrl(cookies: ChaoxingCookies, activity: SigninActivity): string {
+	return `${API.PRE_SIGN}?${preSignQuery(cookies, activity)}`;
+}
+
+/** 活动列表里的 ext 缺失时（例如 IM 消息构造的活动）重新拉一次活动列表补齐 */
+async function resolveActivityExt(cookies: ChaoxingCookies, activity: SigninActivity): Promise<string> {
+	if (activity.ext) return activity.ext;
+	if (!activity.courseId || !activity.classId) return '';
+	try {
+		const list = await getActivities(cookies, { courseId: activity.courseId, classId: activity.classId });
+		if (list === TOO_FREQUENT) return '';
+		const found = list.find((item) => item.activeId === activity.activeId);
+		if (found?.ext) {
+			activity.ext = found.ext;
+			return found.ext;
+		}
+	} catch {
+		/* 拉取失败时按空 ext 继续 */
+	}
+	return '';
+}
+
+/** 新版预签到：POST 到 data-xxt（Host 仍为 mobilelearn），失败回退旧域名 */
+async function requestNewPreSign(cookies: ChaoxingCookies, activity: SigninActivity) {
+	const query = preSignQuery(cookies, activity);
+	const ext = await resolveActivityExt(cookies, activity);
+	// 表单编码必须转义：ext 是 JSON 串，包含 { } " : 等字符
+	const body = `ext=${encodeURIComponent(ext)}`;
+	const appHeaders = {
+		'X-Requested-With': 'XMLHttpRequest',
+		'User-Agent': chaoxingAppUserAgent(cookies)
+	};
+	try {
+		const result = await cxPost(`${API.PRE_SIGN_DATA}?${query}`, cookies, body, appHeaders);
+		if (result.status !== 404) return result;
+	} catch {
+		/* 域名不可达时回退旧入口 */
+	}
+	return cxPost(`${API.PRE_SIGN}?${query}`, cookies, body, appHeaders);
+}
+
 /** 预签到：向服务端登记本次签到（课程签到） */
 export async function preSign(cookies: ChaoxingCookies, activity: SigninActivity): Promise<void> {
-	await cxGet(API.PRE_SIGN, cookies, {
-		courseId: activity.courseId,
-		classId: activity.classId,
-		activePrimaryId: activity.activeId,
-		general: 1,
-		sys: 1,
-		ls: 1,
-		appType: 15,
-		tid: '',
-		uid: cookies._uid,
-		ut: 's'
-	});
+	const response = await requestNewPreSign(cookies, activity);
+	if (response.status === 403) {
+		throw new Error('[预签]登录凭证已失效(403)');
+	}
+	if (response.status >= 400) {
+		throw new Error(`[预签]请求失败(${response.status})`);
+	}
+	const preSignBody = String(response.data || '');
+	// 失败时服务端返回整页 HTML，提取纯文本便于定位（成功页不会命中这些文案）
+	const preSignText = preSignBody
+		.replace(/<script[\s\S]*?<\/script>/gi, ' ')
+		.replace(/<style[\s\S]*?<\/style>/gi, ' ')
+		.replace(/<[^>]+>/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	if (preSignText.includes('校验失败') || preSignText.includes('未查询到活动数据')) {
+		throw new Error(`[预签]${preSignText.slice(0, 200)}`);
+	}
 
 	// 再请求 analysis/analysis2 完成登记，失败不影响后续签到
+	const appHeaders = { 'User-Agent': chaoxingAppUserAgent(cookies) };
 	try {
-		const analysisResult = await cxGet(API.ANALYSIS, cookies, {
-			vs: 1,
-			DB_STRATEGY: 'RANDOM',
-			aid: activity.activeId
-		});
-		let code = analysisResult.data;
-		const start = code.indexOf("code='+'");
-		if (start >= 0) {
-			code = code.substring(start + 8);
-			const end = code.indexOf("'");
-			code = code.substring(0, end >= 0 ? end : code.length);
+		const analysisResult = await cxGet(
+			API.ANALYSIS,
+			cookies,
+			{
+				vs: 1,
+				DB_STRATEGY: 'RANDOM',
+				aid: activity.activeId
+			},
+			appHeaders
+		);
+		let code = '';
+		const matched = analysisResult.data.match(/code='\+'([a-f0-9]+)'/);
+		if (matched) {
+			code = matched[1];
 		} else {
-			code = '';
+			const start = analysisResult.data.indexOf("code='+'");
+			if (start >= 0) {
+				code = analysisResult.data.substring(start + 8);
+				const end = code.indexOf("'");
+				code = code.substring(0, end >= 0 ? end : code.length);
+			}
 		}
 
-		await cxGet(API.ANALYSIS2, cookies, { DB_STRATEGY: 'RANDOM', code });
+		await cxGet(API.ANALYSIS2, cookies, { DB_STRATEGY: 'RANDOM', code }, appHeaders);
 	} catch {
 		/* empty */
 	}

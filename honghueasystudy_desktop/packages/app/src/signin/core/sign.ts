@@ -2,8 +2,17 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { API } from './api';
-import { activityToSignType } from './activity';
-import { clientUserAgent, cookieSerialize, cxGet, cxPost, cxRequest, isSpoofClient, sleep } from './http';
+import { activityToSignType, buildPreSignUrl } from './activity';
+import {
+	chaoxingAppUserAgent,
+	clientUserAgent,
+	cookieSerialize,
+	cxGet,
+	cxPost,
+	cxRequest,
+	isSpoofClient,
+	sleep
+} from './http';
 import { getPanToken } from './user';
 import type {
 	AddressItem,
@@ -86,6 +95,37 @@ function validCandidates(address?: AddressItem, presetAddress?: AddressItem[]): 
 	return list;
 }
 
+/**
+ * 位置签到鉴权载荷
+ *
+ * 新版服务端要求 position 签到携带 `locationResult`，JSON 内带 mockData；
+ * `probability: -1` 表示无伪造定位。字段顺序与官方客户端保持一致。
+ */
+function buildLocationPayload(address: string, point: { lon: number; lat: number }): string {
+	return JSON.stringify({
+		result: 1,
+		latitude: point.lat,
+		longitude: point.lon,
+		address,
+		mockData: '{"strategy":0,"probability":-1}'
+	});
+}
+
+/** 账号级稳定设备码（64 字节 Base64，与官方随机设备码格式一致） */
+function deviceCodeFor(cookies: ChaoxingCookies): string {
+	const seed = crypto.createHash('sha256').update(`honghu-signin:${cookies._uid || ''}`).digest();
+	return Buffer.concat([seed, seed]).toString('base64');
+}
+
+/** 表单 / 查询参数统一序列化 */
+function serializeParams(params: Record<string, any>): string {
+	const search = new URLSearchParams();
+	for (const [key, value] of Object.entries(params)) {
+		search.append(key, value === undefined || value === null ? '' : String(value));
+	}
+	return search.toString();
+}
+
 /** 位置签到（课程），支持多地址逐个尝试 */
 export async function locationSign(
 	cookies: ChaoxingCookies,
@@ -105,17 +145,29 @@ export async function locationSign(
 			last = { ok: false, message: '[位置]经纬度无效，请用「地图选点」重新选择位置' };
 			continue;
 		}
-		const result = await cxGet(API.PPT_SIGN, cookies, {
+		const address = String(item.address).trim();
+		const locationPayload = buildLocationPayload(address, point);
+		const body = serializeParams({
 			name: args.name,
-			address: String(item.address).trim(),
+			address,
 			activeId: activity.activeId,
+			courseId: activity.courseId || '',
 			uid: cookies._uid,
 			clientip: '',
 			latitude: point.lat,
 			longitude: point.lon,
 			fid: cookies.fid || '',
 			appType: 15,
-			ifTiJiao: 1
+			ifTiJiao: 1,
+			deviceCode: deviceCodeFor(cookies),
+			vpProbability: -1,
+			vpStrategy: '',
+			locationResult: locationPayload
+		});
+		const result = await cxPost(API.PPT_SIGN, cookies, body, {
+			'X-Requested-With': 'XMLHttpRequest',
+			'User-Agent': chaoxingAppUserAgent(cookies),
+			Referer: buildPreSignUrl(cookies, activity)
 		});
 		last = toResult('位置', result.data);
 		if (last.ok) break;
@@ -142,11 +194,26 @@ export async function locationSignGroup(
 			last = { ok: false, message: '[位置]经纬度无效，请用「地图选点」重新选择位置' };
 			continue;
 		}
-		const body =
-			`address=${encodeURIComponent(String(item.address).trim())}&activeId=${activeId}&uid=${cookies._uid}` +
-			`&clientip=&useragent=${encodeURIComponent(isSpoofClient() ? clientUserAgent() : '')}` +
-			`&latitude=${point.lat}&longitude=${point.lon}&fid=&ifTiJiao=1`;
-		const result = await cxPost(API.CHAT_SIGN, cookies, body);
+		const address = String(item.address).trim();
+		const locationPayload = buildLocationPayload(address, point);
+		const body = serializeParams({
+			address,
+			activeId,
+			uid: cookies._uid,
+			clientip: '',
+			useragent: isSpoofClient() ? clientUserAgent() : '',
+			latitude: point.lat,
+			longitude: point.lon,
+			fid: cookies.fid || '',
+			ifTiJiao: 1,
+			deviceCode: deviceCodeFor(cookies),
+			vpProbability: -1,
+			vpStrategy: '',
+			locationResult: locationPayload
+		});
+		const result = await cxPost(API.CHAT_SIGN, cookies, body, {
+			'X-Requested-With': 'XMLHttpRequest'
+		});
 		last = toResult('位置', result.data);
 		if (last.ok) break;
 		await sleep(800);

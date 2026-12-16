@@ -21,6 +21,8 @@ export interface ChaoxingCookies {
 	lv?: string;
 	/** 真实姓名（登录后补充，不参与 Cookie 序列化） */
 	name?: string;
+	/** 服务端响应中新下发的其它 Cookie（模拟 CookieJar） */
+	extra?: Record<string, string>;
 }
 
 export interface Course {
@@ -40,6 +42,8 @@ export interface SigninActivity {
 	ifphoto?: number;
 	/** 群聊消息来源（无课程的群聊签到） */
 	chatId?: string;
+	/** 活动列表接口 data.ext 的 JSON 串（新版预签到表单必填） */
+	ext?: string;
 	/** getPPTActiveInfo 的原始返回 */
 	info?: any;
 	/** 签到类型中文名 */

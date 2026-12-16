@@ -109,25 +109,30 @@
 					{{ item.lastResult }}
 				</p>
 
-				<div
-					v-if="activityOf(item)"
-					class="activity"
-				>
-					<div class="activity__head">
-						<strong class="ellipsis">{{ activityName(item) }}</strong>
-						<span class="chip on">{{ activityType(item) }}</span>
-						<span
-							v-if="activitySigned(item)"
-							class="chip chip--state is-on"
-						>
-							已签到
-						</span>
+				<template v-if="activitiesOf(item).length">
+					<div
+						v-for="activity in activitiesOf(item)"
+						:key="activity.activeId"
+						class="activity"
+					>
+						<div class="activity__head">
+							<strong class="ellipsis">{{ activity.name }}</strong>
+							<span class="chip on">{{ activity.typeName || '签到' }}</span>
+							<span
+								v-if="activity.signed"
+								class="chip chip--state is-on"
+							>
+								已签到
+							</span>
+						</div>
+						<p class="activity__meta faint">
+							活动 ID：{{ activity.activeId }}
+							<template v-if="activity.signed">
+								· 签到时间 {{ activity.signedTime ? formatTime(activity.signedTime) : '—' }}
+							</template>
+						</p>
 					</div>
-					<p class="activity__meta faint">
-						活动 ID：{{ activityId(item) }}
-						<template v-if="activitySigned(item)"> · 签到时间 {{ activitySignedTime(item) }} </template>
-					</p>
-				</div>
+				</template>
 				<p
 					v-else-if="checks[item.id]"
 					class="account__check"
@@ -152,14 +157,14 @@
 					<button
 						type="button"
 						class="btn btn-sm"
-						:disabled="!!busy[item.id] || activitySigned(item)"
+						:disabled="!!busy[item.id] || allSigned(item)"
 						@click="sign(item)"
 					>
 						<Icon
 							name="check"
 							:size="14"
 						/>
-						{{ busy[item.id] === 'sign' ? '签到中…' : activitySigned(item) ? '已签到' : '立即签到' }}
+						{{ busy[item.id] === 'sign' ? '签到中…' : allSigned(item) ? '已签到' : '立即签到' }}
 					</button>
 					<button
 						type="button"
@@ -333,14 +338,45 @@
 								placeholder="从二维码链接中提取 enc 参数"
 							/>
 						</label>
-						<label class="sf-field sf-field--wide">
-							<span>拍照图片路径（电脑本机绝对路径）</span>
-							<input
-								v-model="editForm.photoPath"
-								class="sf-input"
-								placeholder="例如 D:\图片\签到.jpg"
-							/>
-						</label>
+						<div class="sf-field sf-field--wide">
+							<span>拍照签到图片</span>
+							<div class="sf-row">
+								<span class="photo-state faint">
+									{{
+										item.config.hasPhoto
+											? '已上传图片（JPG/PNG/WEBP，可重新上传替换）'
+											: '未上传图片（JPG/PNG/WEBP，最大 10MB）'
+									}}
+								</span>
+								<label
+									class="btn btn-sm btn-primary photo-pick"
+									:class="{ disabled: photoUploadingId === item.id }"
+								>
+									{{
+										photoUploadingId === item.id
+											? '上传中…'
+											: item.config.hasPhoto
+												? '重新上传'
+												: '上传图片'
+									}}
+									<input
+										type="file"
+										accept="image/jpeg,image/png,image/webp"
+										:disabled="photoUploadingId === item.id"
+										@change="onPhotoPicked(item, $event)"
+									/>
+								</label>
+								<button
+									v-if="item.config.hasPhoto"
+									type="button"
+									class="btn btn-sm btn-ghost"
+									:disabled="photoUploadingId === item.id"
+									@click="removePhoto(item)"
+								>
+									移除图片
+								</button>
+							</div>
+						</div>
 						<div class="sf-field sf-field--wide">
 							<span>备用位置（上方单地址留空时依次尝试）</span>
 							<div
@@ -477,13 +513,14 @@ const busy = reactive<Record<string, 'check' | 'sign' | 'monitor' | 'auto' | ''>
 /** 同一时间只展开一个账号的设置面板 */
 const editingId = ref('');
 const savingId = ref('');
+/** 正在上传拍照图片的账号 id */
+const photoUploadingId = ref('');
 
 const editForm = reactive({
 	address: '',
 	lon: '',
 	lat: '',
 	qrcodeEnc: '',
-	photoPath: '',
 	interval: 30,
 	duration: 240,
 	delay: 5,
@@ -516,34 +553,17 @@ function successText(text: string): boolean {
 	return String(text || '').indexOf('成功') !== -1;
 }
 
-function activityOf(item: RemoteSigninAccount) {
-	return checks[item.id] ? checks[item.id].activity || null : null;
+function activitiesOf(item: RemoteSigninAccount) {
+	const check = checks[item.id];
+	if (!check) return [];
+	if (check.activities && check.activities.length) return check.activities;
+	return check.activity ? [check.activity] : [];
 }
 
-function activityName(item: RemoteSigninAccount): string {
-	const activity = activityOf(item);
-	return activity ? activity.name : '';
-}
-
-function activityType(item: RemoteSigninAccount): string {
-	const activity = activityOf(item);
-	return (activity && activity.typeName) || '签到';
-}
-
-function activityId(item: RemoteSigninAccount): string {
-	const activity = activityOf(item);
-	return activity ? activity.activeId : '';
-}
-
-/** 电脑端台账里是否已有该活动的成功签到 */
-function activitySigned(item: RemoteSigninAccount): boolean {
-	const activity = activityOf(item);
-	return !!(activity && activity.signed);
-}
-
-function activitySignedTime(item: RemoteSigninAccount): string {
-	const activity = activityOf(item);
-	return activity && activity.signedTime ? formatTime(activity.signedTime) : '';
+/** 检测到的活动全部已在台账中签过 */
+function allSigned(item: RemoteSigninAccount): boolean {
+	const list = activitiesOf(item);
+	return list.length > 0 && list.every((activity) => activity.signed);
 }
 
 function durationText(item: RemoteSigninAccount): string {
@@ -608,17 +628,26 @@ async function sign(item: RemoteSigninAccount) {
 	if (busy[item.id]) return;
 	busy[item.id] = 'sign';
 	try {
-		const activity = activityOf(item);
 		const data = await api.signinSign(item.id);
 		toast(data.result.message, data.result.ok ? 'success' : 'error');
-		if (data.result.ok && activity) {
+		if (data.result.ok) {
 			/** 签完保留活动卡片并标注「已签到」，方便确认结果；活动过期后检测自然消失 */
-			checks[item.id] = {
-				code: 'activity',
-				message: data.result.message,
-				activity: { ...activity, signed: true, signedTime: activity.signedTime || Date.now() }
-			};
-		} else if (!data.result.ok) {
+			const signedAt = Date.now();
+			const list = activitiesOf(item);
+			if (list.length) {
+				const updated = list.map((activity) => ({
+					...activity,
+					signed: true,
+					signedTime: activity.signed ? activity.signedTime || signedAt : signedAt
+				}));
+				checks[item.id] = {
+					code: 'activity',
+					message: data.result.message,
+					activities: updated,
+					activity: updated[0]
+				};
+			}
+		} else {
 			checks[item.id] = { code: 'error', message: data.result.message };
 		}
 		await load(true);
@@ -674,7 +703,6 @@ function toggleEditor(item: RemoteSigninAccount) {
 	editForm.lon = address.lon || '';
 	editForm.lat = address.lat || '';
 	editForm.qrcodeEnc = config.qrcodeEnc || '';
-	editForm.photoPath = config.photoPath || '';
 	editForm.interval = config.interval;
 	editForm.duration = config.duration;
 	editForm.delay = config.delay;
@@ -735,6 +763,45 @@ function onPickLocation(value: { lon: string; lat: string; address?: string }) {
 	picker.visible = false;
 }
 
+async function onPhotoPicked(item: RemoteSigninAccount, event: Event) {
+	const input = event.target as HTMLInputElement;
+	const file = input.files && input.files[0];
+	input.value = '';
+	if (!file || photoUploadingId.value) return;
+	if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+		toast('仅支持 JPG/PNG/WEBP 图片', 'error');
+		return;
+	}
+	if (file.size > 10 * 1024 * 1024) {
+		toast('图片不能超过 10MB', 'error');
+		return;
+	}
+	photoUploadingId.value = item.id;
+	try {
+		const data = await api.signinPhoto(item.id, file);
+		if (data.account) replace(data.account);
+		toast('拍照签到图片已上传', 'success');
+	} catch (e) {
+		toast('上传图片失败：' + errorText(e), 'error');
+	} finally {
+		photoUploadingId.value = '';
+	}
+}
+
+async function removePhoto(item: RemoteSigninAccount) {
+	if (photoUploadingId.value) return;
+	photoUploadingId.value = item.id;
+	try {
+		const data = await api.signinConfig(item.id, { photoPath: '' });
+		if (data.account) replace(data.account);
+		toast('已移除拍照签到图片', 'success');
+	} catch (e) {
+		toast('移除图片失败：' + errorText(e), 'error');
+	} finally {
+		photoUploadingId.value = '';
+	}
+}
+
 async function saveEditor(item: RemoteSigninAccount) {
 	if (savingId.value) return;
 
@@ -777,7 +844,6 @@ async function saveEditor(item: RemoteSigninAccount) {
 			delay,
 			im: !!editForm.im,
 			qrcodeEnc: String(editForm.qrcodeEnc || '').trim(),
-			photoPath: String(editForm.photoPath || '').trim(),
 			address: {
 				lon,
 				lat,
@@ -1242,6 +1308,34 @@ onBeforeUnmount(() => {
 .sf-row .sf-input {
 	flex: 1;
 	min-width: 0;
+}
+
+.photo-state {
+	flex: 1;
+	min-width: 0;
+	font-size: 11.5px;
+	line-height: 1.4;
+}
+
+.photo-pick {
+	position: relative;
+	overflow: hidden;
+	flex: none;
+	cursor: pointer;
+}
+
+.photo-pick input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.photo-pick.disabled {
+	opacity: 0.6;
+	pointer-events: none;
 }
 
 .sf-pick {

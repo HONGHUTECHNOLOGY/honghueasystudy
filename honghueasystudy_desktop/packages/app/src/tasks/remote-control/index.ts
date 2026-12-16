@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron';
 import crypto from 'crypto';
+import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { Logger } from '../../logger';
@@ -266,6 +267,7 @@ export class RemoteControlService {
 					signInNow: (id) => this.signInNow(id),
 					setSigninAutoSign: (id, autoSign) => this.setSigninAutoSign(id, autoSign),
 					setSigninConfig: (id, patch) => this.setSigninConfig(id, patch),
+					saveSigninPhoto: (id, data, ext) => this.saveSigninPhoto(id, data, ext),
 					setSigninMonitor: (id, running) => this.setSigninMonitor(id, running),
 					getSigninLogs: (id, limit) => this.getSigninLogs(id, limit)
 				},
@@ -509,7 +511,7 @@ export class RemoteControlService {
 	/** 同一账号的签到请求合并，避免手机端连点重复提交 */
 	private signinSigning = new Map<string, Promise<{ ok: boolean; message: string }>>();
 	/** 刚检测到的活动：紧接着点「立即签到」时直接复用，避免重复检测触发 TooFrequent */
-	private signinChecked = new Map<string, { activity: SigninActivity; time: number }>();
+	private signinChecked = new Map<string, { activities: SigninActivity[]; time: number }>();
 
 	/** 签到账号列表（手机号打码，不带 Cookie / 密码） */
 	listSignin(): RemoteSigninAccount[] {
@@ -524,18 +526,23 @@ export class RemoteControlService {
 
 		const result = await signin.checkAccount(target);
 		if (result.code === 'activity') {
-			this.signinChecked.set(target, { activity: result.activity, time: Date.now() });
-			const activity: RemoteSigninActivity = {
-				activeId: result.activity.activeId,
-				name: result.activity.name || '签到活动',
-				typeName: result.typeName || '',
-				otherId: Number(result.activity.otherId) || 0,
-				ifphoto: Number(result.activity.ifphoto) || 0,
-				signed: !!result.activity.signed,
-				signedTime: Number(result.activity.signedTime) || 0
-			};
-			const suffix = activity.signed ? '（已签到）' : '';
-			return { code: 'activity', message: `检测到签到活动：${activity.name}${suffix}`, activity };
+			const list = result.activities && result.activities.length ? result.activities : [result.activity];
+			this.signinChecked.set(target, { activities: list, time: Date.now() });
+			const activities: RemoteSigninActivity[] = list.map((item) => ({
+				activeId: item.activeId,
+				name: item.name || '签到活动',
+				typeName: item.typeName || '',
+				otherId: Number(item.otherId) || 0,
+				ifphoto: Number(item.ifphoto) || 0,
+				signed: !!item.signed,
+				signedTime: Number(item.signedTime) || 0
+			}));
+			const suffix = (activity: RemoteSigninActivity) => (activity.signed ? '（已签到）' : '');
+			const message =
+				activities.length === 1
+					? `检测到签到活动：${activities[0].name}${suffix(activities[0])}`
+					: `检测到 ${activities.length} 个签到活动：${activities.map((activity) => `${activity.name}${suffix(activity)}`).join('、')}`;
+			return { code: 'activity', message, activity: activities[0], activities };
 		}
 		this.signinChecked.delete(target);
 		return { code: result.code, message: result.message };
@@ -558,27 +565,36 @@ export class RemoteControlService {
 		const task = (async (): Promise<{ ok: boolean; message: string }> => {
 			try {
 				/** 刚检测过就直接用那次结果，避免立刻重查被服务端判定请求过频 */
-				let activity: SigninActivity | null = null;
+				let activities: SigninActivity[] | null = null;
 				const cached = this.signinChecked.get(target);
-				if (cached && Date.now() - cached.time < 60 * 1000) activity = cached.activity;
+				if (cached && Date.now() - cached.time < 60 * 1000) activities = cached.activities;
 
-				if (!activity) {
+				if (!activities || !activities.length) {
 					const check = await signin.checkAccount(target);
 					if (check.code !== 'activity') {
 						return { ok: false, message: check.message || '未检测到有效签到活动' };
 					}
-					activity = check.activity;
+					activities =
+						check.activities && check.activities.length ? check.activities : [check.activity];
 				}
 
+				const unsigned = activities.filter((item) => !item.signed);
 				// 台账里已有成功签到：直接回「已签到」，不向超星重复提交
-				if (activity.signed) {
-					const signTime = activity.signedTime ? `（${signin.formatSignTime(activity.signedTime)}）` : '';
+				if (!unsigned.length) {
+					const latest = activities.reduce((time, item) => Math.max(time, item.signedTime || 0), 0);
+					const signTime = latest ? `（${signin.formatSignTime(latest)}）` : '';
 					return { ok: true, message: `该活动已签到${signTime}，无需重复签到` };
 				}
 
 				this.signinChecked.delete(target);
-				const result = await signin.signActivity(target, activity, { type: 'auto' });
-				return { ok: result.ok, message: result.message };
+				const messages: string[] = [];
+				let ok = true;
+				for (const activity of unsigned) {
+					const result = await signin.signActivity(target, activity, { type: 'auto' });
+					messages.push(result.message);
+					if (!result.ok) ok = false;
+				}
+				return { ok, message: messages.join('；') };
 			} finally {
 				this.signinSigning.delete(target);
 			}
@@ -644,6 +660,41 @@ export class RemoteControlService {
 
 		const view = signin.updateConfig(target, next);
 		if (!view) throw new Error('账号不存在');
+		return this.signinView(view);
+	}
+
+	/**
+	 * 保存远程上传的拍照签到图片
+	 *
+	 * 写入应用数据目录（不信任文件名，按账号 id + 时间戳生成），再把本机绝对路径
+	 * 写进账号配置；拍照签到时主进程直接读取该文件上传超星云盘。
+	 */
+	saveSigninPhoto(id: string, data: Buffer, ext: string): RemoteSigninAccount {
+		const target = String(id || '');
+		if (!target) throw new Error('缺少账号 id');
+		const account = signin.getAccount(target);
+		if (!account) throw new Error('账号不存在');
+
+		const safeExt = ext === 'png' ? 'png' : ext === 'webp' ? 'webp' : 'jpg';
+		const dir = path.join(app.getPath('userData'), 'signin-photos');
+		fs.mkdirSync(dir, { recursive: true });
+
+		const safeId = target.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'account';
+		const filePath = path.join(dir, `${safeId}-${Date.now()}.${safeExt}`);
+		fs.writeFileSync(filePath, data);
+
+		const previous = account.config && account.config.photoPath ? String(account.config.photoPath) : '';
+		const view = signin.updateConfig(target, { photoPath: filePath });
+		if (!view) throw new Error('账号不存在');
+
+		/** 只清理本功能保存的旧图，用户手动填写的电脑路径不能删 */
+		if (previous && previous !== filePath && previous.indexOf(dir) === 0) {
+			try {
+				fs.unlinkSync(previous);
+			} catch {
+				/* 旧图清理失败不影响上传结果 */
+			}
+		}
 		return this.signinView(view);
 	}
 

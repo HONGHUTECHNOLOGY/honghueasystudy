@@ -105,7 +105,10 @@ export interface RemoteSigninActivity {
 export interface RemoteSigninCheck {
 	code: 'activity' | 'no-activity' | 'too-frequent' | 'auth-failed' | 'no-course' | 'error';
 	message: string;
+	/** 兼容旧字段：第一个检测到的活动 */
 	activity?: RemoteSigninActivity;
+	/** 检测到的全部有效活动 */
+	activities?: RemoteSigninActivity[];
 }
 
 export interface RemoteSigninLog {
@@ -182,6 +185,8 @@ export interface RemoteServerContext {
 	setSigninAutoSign(id: string, autoSign: boolean): RemoteSigninAccount;
 	/** 修改签到设置（位置、备用位置、二维码 enc、拍照路径、轮询参数） */
 	setSigninConfig(id: string, patch: RemoteSigninConfigPatch): RemoteSigninAccount;
+	/** 保存远程上传的拍照签到图片并写入账号配置 */
+	saveSigninPhoto(id: string, data: Buffer, ext: string): RemoteSigninAccount;
 	/** 开始 / 停止监听 */
 	setSigninMonitor(id: string, running: boolean): { ok: boolean; message: string; account: RemoteSigninAccount };
 	/** 某账号最近的签到日志 */
@@ -753,6 +758,44 @@ export class RemoteServer {
 			}
 		});
 
+		/** 上传拍照签到图片：原始二进制提交，仅接受 JPG/PNG/WEBP，最大 10MB */
+		app.post(
+			'/api/signin/photo',
+			auth,
+			csrfGuard,
+			express.raw({
+				type: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+				limit: 10 * 1024 * 1024
+			}),
+			(req, res) => {
+				if (!this.commandLimiter.take()) {
+					res.status(429).json({ ok: false, error: '操作过于频繁，请稍后再试' });
+					return;
+				}
+				const id = String((req.query && req.query.id) || '');
+				if (!id) {
+					res.status(400).json({ ok: false, error: '缺少账号 id' });
+					return;
+				}
+				const data = req.body;
+				if (!Buffer.isBuffer(data) || data.length === 0) {
+					res.status(400).json({ ok: false, error: '缺少图片数据（仅支持 JPG/PNG/WEBP）' });
+					return;
+				}
+				const ext = detectImageExt(data);
+				if (!ext) {
+					res.status(400).json({ ok: false, error: '仅支持 JPG/PNG/WEBP 图片' });
+					return;
+				}
+				try {
+					const account = this.ctx.saveSigninPhoto(id, data, ext);
+					res.json({ ok: true, account });
+				} catch (e) {
+					res.status(400).json({ ok: false, error: errText(e) });
+				}
+			}
+		);
+
 		app.post('/api/signin/monitor', auth, csrfGuard, (req, res) => {
 			if (!this.commandLimiter.take()) {
 				res.status(429).json({ ok: false, error: '操作过于频繁，请稍后再试' });
@@ -881,6 +924,23 @@ export class RemoteServer {
 			res.status(404).json({ ok: false, error: '接口不存在' });
 		});
 
+		/** 请求体解析与校验错误统一 JSON 返回，避免返回 HTML 让手机端解析失败 */
+		app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+			if (res.headersSent) {
+				next(err);
+				return;
+			}
+			if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+				res.status(413).json({ ok: false, error: '图片过大，最大支持 10MB' });
+				return;
+			}
+			if (err && (err.type === 'entity.parse.failed' || err.status === 400)) {
+				res.status(400).json({ ok: false, error: '请求数据格式错误' });
+				return;
+			}
+			next(err);
+		});
+
 		/** SPA 兜底 */
 		app.get('*', (req, res) => {
 			const indexFile = path.join(staticDir, 'index.html');
@@ -910,6 +970,28 @@ function sanitizeServiceInfo(info: ServiceInfo) {
 		appVersion: info.appVersion,
 		deviceName: info.deviceName
 	};
+}
+
+/** 根据文件头判断图片类型，仅接受 JPG/PNG/WEBP */
+function detectImageExt(buffer: Buffer): string {
+	if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpg';
+	if (
+		buffer.length >= 8 &&
+		buffer[0] === 0x89 &&
+		buffer[1] === 0x50 &&
+		buffer[2] === 0x4e &&
+		buffer[3] === 0x47
+	) {
+		return 'png';
+	}
+	if (
+		buffer.length >= 12 &&
+		buffer.toString('ascii', 0, 4) === 'RIFF' &&
+		buffer.toString('ascii', 8, 12) === 'WEBP'
+	) {
+		return 'webp';
+	}
+	return '';
 }
 
 /** 统一把异常转成一句人话 */

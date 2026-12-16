@@ -141,7 +141,10 @@ export interface RemoteSigninActivity {
 export interface RemoteSigninCheck {
 	code: 'activity' | 'no-activity' | 'too-frequent' | 'auth-failed' | 'no-course' | 'error';
 	message: string;
+	/** 兼容旧字段：第一个检测到的活动 */
 	activity?: RemoteSigninActivity;
+	/** 检测到的全部有效活动 */
+	activities?: RemoteSigninActivity[];
 }
 
 export interface RemoteSigninLog {
@@ -301,11 +304,14 @@ export class AuthError extends Error {
 
 // eslint-disable-next-line no-undef -- RequestInit 为 TS lib.dom 类型，no-undef 对 TS 类型误报
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+	const requestBody = init && init.body;
+	const isBinary = typeof Blob !== 'undefined' && requestBody instanceof Blob;
+	const isForm = typeof FormData !== 'undefined' && requestBody instanceof FormData;
 	const res = await fetch(path, {
 		credentials: 'same-origin',
 		...init,
 		headers: {
-			'Content-Type': 'application/json',
+			...(isBinary || isForm ? {} : { 'Content-Type': 'application/json' }),
 			...(init && init.headers ? (init.headers as Record<string, string>) : {})
 		}
 	});
@@ -493,6 +499,17 @@ export const api = {
 			method: 'POST',
 			body: JSON.stringify({ id, patch })
 		}),
+
+	/** 上传拍照签到图片（JPG/PNG/WEBP，最大 10MB） */
+	signinPhoto: (id: string, file: Blob) =>
+		request<{ ok: boolean; account: RemoteSigninAccount }>(
+			`/api/signin/photo?id=${encodeURIComponent(id)}`,
+			{
+				method: 'POST',
+				headers: { 'Content-Type': file.type || 'application/octet-stream' },
+				body: file
+			}
+		),
 
 	/** 开始 / 停止监听 */
 	signinMonitor: (id: string, running: boolean) =>

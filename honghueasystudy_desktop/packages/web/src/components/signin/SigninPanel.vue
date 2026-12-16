@@ -74,49 +74,54 @@
 					<span class="hint"> 监听中每 {{ selected.config.interval }} 秒检测一次；IM：{{ imText }} </span>
 				</div>
 
-				<div
-					v-if="activity"
-					class="activity-box"
-				>
-					<div class="activity-name">
-						<span>{{ activity.name }}</span>
-						<a-tag
-							v-if="activity.signed"
-							color="green"
-						>
-							已签到{{ activity.signedTime ? ` ${timeText(activity.signedTime)}` : '' }}
-						</a-tag>
-					</div>
-					<div class="activity-meta">
-						<a-tag color="arcoblue">{{ activity.typeName || '签到' }}</a-tag>
-						<span class="hint">活动 ID：{{ activity.activeId }}</span>
-					</div>
-					<div class="card-row">
-						<a-button
-							v-if="!activity.signed"
-							type="primary"
-							size="small"
-							:loading="signing"
-							@click="signNow"
-						>
-							立即签到
-						</a-button>
-						<a-button
-							v-else
-							size="small"
-							:loading="signing"
-							@click="signNow"
-							>重新签到</a-button
-						>
-						<span
-							v-if="activity.signed"
-							class="hint"
-						>
-							{{ activity.signedMessage || '该活动已完成签到' }}
-						</span>
+				<template v-if="activities.length">
+					<div
+						v-for="item in activities"
+						:key="item.activeId"
+						class="activity-box"
+					>
+						<div class="activity-name">
+							<span>{{ item.name }}</span>
+							<a-tag
+								v-if="item.signed"
+								color="green"
+							>
+								已签到{{ item.signedTime ? ` ${timeText(item.signedTime)}` : '' }}
+							</a-tag>
+						</div>
+						<div class="activity-meta">
+							<a-tag color="arcoblue">{{ item.typeName || '签到' }}</a-tag>
+							<span class="hint">活动 ID：{{ item.activeId }}</span>
+						</div>
+						<div class="card-row">
+							<a-button
+								v-if="!item.signed"
+								type="primary"
+								size="small"
+								:loading="signingId === item.activeId"
+								:disabled="!!signingId && signingId !== item.activeId"
+								@click="signNow(item)"
+							>
+								立即签到
+							</a-button>
+							<a-button
+								v-else
+								size="small"
+								:loading="signingId === item.activeId"
+								:disabled="!!signingId && signingId !== item.activeId"
+								@click="signNow(item)"
+								>重新签到</a-button
+							>
+							<span
+								v-if="item.signed"
+								class="hint"
+							>
+								{{ item.signedMessage || '该活动已完成签到' }}
+							</span>
+						</div>
 					</div>
 					<div class="hint">位置/拍照/二维码签到会使用下方「自动签到设置」中的坐标、图片和 enc。</div>
-				</div>
+				</template>
 				<div
 					v-else-if="checkMessage"
 					class="hint"
@@ -376,10 +381,10 @@ import LocationPicker from './LocationPicker.vue';
 const accounts = ref<SigninAccountView[]>([]);
 const selectedId = ref('');
 const logs = ref<SigninLog[]>([]);
-const activity = ref<SigninActivity | null>(null);
+const activities = ref<SigninActivity[]>([]);
 const checkMessage = ref('');
 const checking = ref(false);
-const signing = ref(false);
+const signingId = ref('');
 const saving = ref(false);
 const logging = ref(false);
 const showAdd = ref(false);
@@ -462,7 +467,7 @@ async function refresh() {
 
 function selectAccount(value: any) {
 	selectedId.value = String(value || '');
-	activity.value = null;
+	activities.value = [];
 	checkMessage.value = '';
 	syncSettings(selected.value);
 	void refresh();
@@ -511,14 +516,24 @@ async function checkActivity() {
 	if (!selected.value) return;
 	checking.value = true;
 	checkMessage.value = '';
-	activity.value = null;
+	activities.value = [];
 	try {
 		const result = await remote.methods.call('signinCheck', selectedId.value);
 		const data = result as CheckResult;
 		if (data.code === 'activity') {
-			activity.value = data.activity;
-			// 活动仍在有效期内但本地已签过：直接标注，不再提示签到
-			Message.success(data.activity.signed ? `检测到签到：${data.typeName}（已签到）` : `检测到签到：${data.typeName}`);
+			const list =
+				data.activities && data.activities.length
+					? data.activities
+					: data.activity
+						? [data.activity]
+						: [];
+			activities.value = list;
+			if (list.length > 1) {
+				Message.success(`检测到 ${list.length} 个签到活动：${list.map((item) => item.name).join('、')}`);
+			} else if (list.length === 1) {
+				// 活动仍在有效期内但本地已签过：直接标注，不再提示签到
+				Message.success(`检测到签到：${data.typeName}${list[0].signed ? '（已签到）' : ''}`);
+			}
 		} else {
 			checkMessage.value = data.message;
 		}
@@ -530,28 +545,32 @@ async function checkActivity() {
 	}
 }
 
-async function signNow() {
-	if (!selected.value || !activity.value) return;
-	signing.value = true;
+async function signNow(target?: SigninActivity) {
+	const activity = target || activities.value[0];
+	if (!selected.value || !activity) return;
+	signingId.value = activity.activeId;
 	try {
-		const result = await remote.methods.call('signinSign', selectedId.value, activity.value, { type: 'auto' });
+		const result = await remote.methods.call('signinSign', selectedId.value, activity, { type: 'auto' });
 		if (result.ok) {
 			Message.success(result.message);
 			// 不清空活动卡片：改成「已签到」，让用户看到签到结果，
 			// 之后即使活动仍在有效期内再次检测，也不会再显示成待签到
-			activity.value = {
-				...activity.value,
-				signed: true,
-				signedTime: Date.now(),
-				signedMessage: result.message
-			};
+			const index = activities.value.findIndex((item) => item.activeId === activity.activeId);
+			if (index >= 0) {
+				activities.value[index] = {
+					...activities.value[index],
+					signed: true,
+					signedTime: Date.now(),
+					signedMessage: result.message
+				};
+			}
 		} else {
 			Message.warning(result.message);
 		}
 	} catch (e: any) {
 		Message.error(String(e || '签到失败'));
 	} finally {
-		signing.value = false;
+		signingId.value = '';
 		await refresh();
 	}
 }

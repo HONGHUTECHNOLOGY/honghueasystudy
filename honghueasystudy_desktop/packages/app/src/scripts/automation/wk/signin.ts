@@ -1,5 +1,5 @@
 import { AutomationScript } from '../../script';
-import { getPPTActiveInfo, getSignTypeName, preSign, traverseCourseActivity } from '../../../signin/core/activity';
+import { getPPTActiveInfo, getSignTypeName, preSign, traverseCourseActivities } from '../../../signin/core/activity';
 import { performSign } from '../../../signin/core/sign';
 import { getAccountInfo, getCourses } from '../../../signin/core/user';
 import type { ChaoxingCookies, SigninAccountConfig, SigninType } from '../../../signin/core/types';
@@ -119,23 +119,15 @@ export const SigninAutoScript = new AutomationScript(
 				}
 
 				emit(`共 ${courses.length} 门课程，开始检测签到...`);
-				const activity = await traverseCourseActivity(cookies, courses);
-				if (activity === 'TooFrequent') {
+				const activities = await traverseCourseActivities(cookies, courses);
+				if (activities === 'TooFrequent') {
 					SigninAutoScript.emit('script-error', '请求过于频繁，请稍后再试');
 					return;
 				}
-				if (!activity) {
+				if (!activities.length) {
 					emit('未检测到有效签到活动');
 					return;
 				}
-
-				const info = await getPPTActiveInfo(cookies, activity.activeId);
-				activity.info = info || undefined;
-				activity.ifphoto = Number(info?.ifphoto) || 0;
-				activity.typeName = getSignTypeName(info || activity);
-				emit(`检测到签到：${activity.name}（${activity.typeName}）`);
-
-				await preSign(cookies, activity);
 
 				const config: SigninAccountConfig = {
 					...DEFAULT_CONFIG,
@@ -148,18 +140,36 @@ export const SigninAutoScript = new AutomationScript(
 					photoPath: String(configs.photoPath || ''),
 					qrcodeEnc: String(configs.enc || '')
 				};
-
 				const mode = String(configs.mode || 'auto') as SigninType | 'auto';
-				const result = await performSign(cookies, activity, {
-					type: mode,
-					config,
-					name: cookies.name || ''
-				});
+				let failCount = 0;
+				let lastError = '';
 
-				if (result.ok) {
-					emit(result.message);
-				} else {
-					SigninAutoScript.emit('script-error', result.message);
+				for (const activity of activities) {
+					const info = await getPPTActiveInfo(cookies, activity.activeId);
+					activity.info = info || undefined;
+					activity.ifphoto = Number(info?.ifphoto) || 0;
+					activity.typeName = getSignTypeName(info || activity);
+					emit(`检测到签到：${activity.name}（${activity.typeName}）`);
+
+					await preSign(cookies, activity);
+
+					const result = await performSign(cookies, activity, {
+						type: mode,
+						config,
+						name: cookies.name || ''
+					});
+
+					if (result.ok) {
+						emit(result.message);
+					} else {
+						failCount += 1;
+						lastError = result.message;
+						emit(`签到失败：${result.message}`);
+					}
+				}
+
+				if (failCount > 0) {
+					SigninAutoScript.emit('script-error', lastError || `${failCount} 个签到活动失败`);
 				}
 			} catch (err) {
 				SigninAutoScript.emit('script-error', err instanceof Error ? err.message : String(err));

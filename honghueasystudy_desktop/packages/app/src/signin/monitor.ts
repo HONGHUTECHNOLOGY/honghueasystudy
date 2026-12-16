@@ -10,7 +10,7 @@ import {
 	signActivity,
 	syncSpoofSetting
 } from './manager';
-import { getPPTActiveInfo, getSignTypeName, preSign, preSign2, speculateType } from './core/activity';
+import { getPPTActiveInfo, getSignTypeName, preSign2, speculateType } from './core/activity';
 import { getIMParams } from './core/user';
 import { sleep } from './core/http';
 import type { SigninActivity, SigninType } from './core/types';
@@ -132,7 +132,6 @@ async function handleImMessage(accountId: string, runtime: MonitorRuntime, messa
 				ifphoto: Number(info?.ifphoto) || 0,
 				info: info || undefined
 			};
-			await preSign(account.cookies, activity);
 		} else {
 			// 无课程的群聊签到：先预签并推测类型
 			const page = await preSign2(account.cookies, {
@@ -297,27 +296,31 @@ async function pollLoop(runtime: MonitorRuntime): Promise<void> {
 			if (!runtime.monitoring) return;
 
 			if (result.code === 'activity') {
-				const activeId = result.activity.activeId;
-				const activityName = result.activity.name || activeId;
+				const activities = result.activities && result.activities.length ? result.activities : [result.activity];
 				runtime.lastCode = 'activity';
-				if (result.activity.signed) {
-					// 台账里已经签过：不再重复提交，只在首次发现时记一条，避免刷屏
-					if (!runtime.reportedActivities.has(activeId)) {
-						runtime.reportedActivities.add(activeId);
-						const signTime = result.activity.signedTime ? `（${formatSignTime(result.activity.signedTime)}）` : '';
-						addLog(accountId, 'info', `签到活动「${activityName}」已签到${signTime}，跳过重复签到`);
-					}
-				} else if (!config.autoSign) {
-					// 自动签到关闭：只记录一次，不调用签到接口
-					if (!runtime.reportedActivities.has(activeId)) {
-						runtime.reportedActivities.add(activeId);
-						addLog(accountId, 'info', `检测到签到活动「${activityName}」，自动签到已关闭，请手动签到`);
-					}
-				} else if (!runtime.signedActivities.has(activeId)) {
-					runtime.signedActivities.add(activeId);
-					if (config.delay > 0) await sleep(config.delay * 1000);
+				for (const activity of activities) {
 					if (!runtime.monitoring) return;
-					await signActivity(accountId, result.activity, { type: 'auto' });
+					const activeId = activity.activeId;
+					const activityName = activity.name || activeId;
+					if (activity.signed) {
+						// 台账里已经签过：不再重复提交，只在首次发现时记一条，避免刷屏
+						if (!runtime.reportedActivities.has(activeId)) {
+							runtime.reportedActivities.add(activeId);
+							const signTime = activity.signedTime ? `（${formatSignTime(activity.signedTime)}）` : '';
+							addLog(accountId, 'info', `签到活动「${activityName}」已签到${signTime}，跳过重复签到`);
+						}
+					} else if (!config.autoSign) {
+						// 自动签到关闭：只记录一次，不调用签到接口
+						if (!runtime.reportedActivities.has(activeId)) {
+							runtime.reportedActivities.add(activeId);
+							addLog(accountId, 'info', `检测到签到活动「${activityName}」，自动签到已关闭，请手动签到`);
+						}
+					} else if (!runtime.signedActivities.has(activeId)) {
+						runtime.signedActivities.add(activeId);
+						if (config.delay > 0) await sleep(config.delay * 1000);
+						if (!runtime.monitoring) return;
+						await signActivity(accountId, activity, { type: 'auto' });
+					}
 				}
 			} else if (result.code !== runtime.lastCode) {
 				runtime.lastCode = result.code;

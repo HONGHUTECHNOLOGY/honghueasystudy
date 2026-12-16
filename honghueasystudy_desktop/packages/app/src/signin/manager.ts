@@ -4,7 +4,13 @@ import { store, getDecryptedRenderData } from '../store';
 import { Logger } from '../logger';
 import { decryptRenderString, encryptRenderString } from '../crypto';
 import { AUTH_FAILED, NO_COURSE, getAccountInfo, getCourses, login } from './core/user';
-import { TOO_FREQUENT, getPPTActiveInfo, getSignTypeName, preSign, traverseCourseActivity } from './core/activity';
+import {
+	TOO_FREQUENT,
+	getPPTActiveInfo,
+	getSignTypeName,
+	preSign,
+	traverseCourseActivities
+} from './core/activity';
 import { performSign, type PerformSignOptions } from './core/sign';
 import { setSpoofClient } from './core/http';
 import type {
@@ -36,7 +42,15 @@ const courseCache = new Map<string, { courses: Course[]; time: number }>();
 const checkingPromises = new Map<string, Promise<CheckResult>>();
 
 export type CheckResult =
-	| { code: 'activity'; activity: SigninActivity; typeName: string; coursesCount: number }
+	| {
+			code: 'activity';
+			/** 检测到的全部有效活动（按检测顺序） */
+			activities: SigninActivity[];
+			/** 兼容旧字段：第一个有效活动 */
+			activity: SigninActivity;
+			typeName: string;
+			coursesCount: number;
+	  }
 	| { code: 'no-activity'; message: string; coursesCount: number }
 	| { code: 'too-frequent'; message: string }
 	| { code: 'auth-failed'; message: string }
@@ -338,7 +352,7 @@ async function fetchCourses(account: StoredSigninAccount, force = false): Promis
 /**
  * 检测账号当前是否有有效签到
  *
- * 命中活动时会自动完成 preSign，签到前必须先经过这一步。
+ * 只负责发现活动；真正的预签会在提交签到前重新执行，保证会话状态是最新的。
  */
 export async function checkAccount(id: string, forceCourses = false): Promise<CheckResult> {
 	const existing = checkingPromises.get(id);
@@ -364,7 +378,7 @@ export async function checkAccount(id: string, forceCourses = false): Promise<Ch
 				return { code: 'no-course', message: '当前账号没有可查询的课程' };
 			}
 
-			const activity = await traverseCourseActivity(account.cookies, courses);
+			const activities = await traverseCourseActivities(account.cookies, courses);
 			// 检测期间账号可能被重新登录/删除，这里写回最新 state
 			const latest = getState();
 			const latestAccount = latest.accounts.find((item) => item.id === id);
@@ -373,30 +387,37 @@ export async function checkAccount(id: string, forceCourses = false): Promise<Ch
 				persist(latest);
 			}
 
-			if (activity === TOO_FREQUENT) {
+			if (activities === TOO_FREQUENT) {
 				return { code: 'too-frequent', message: '请求过于频繁，请稍后再试' };
 			}
-			if (!activity) {
+			if (!activities.length) {
 				return { code: 'no-activity', message: '未检测到有效签到活动', coursesCount: courses.length };
 			}
 
-			const info = await getPPTActiveInfo(account.cookies, activity.activeId);
-			activity.info = info || undefined;
-			activity.ifphoto = Number(info?.ifphoto) || 0;
-			activity.typeName = getSignTypeName(info || activity);
+			for (const activity of activities) {
+				const info = await getPPTActiveInfo(account.cookies, activity.activeId);
+				activity.info = info || undefined;
+				activity.ifphoto = Number(info?.ifphoto) || 0;
+				activity.typeName = getSignTypeName(info || activity);
 
-			// 本地台账里已有该活动的成功签到：标注「已签到」，
-			// 界面与监听链路据此不再提示签到、也不再重复提交。
-			const record = findSignRecord(id, activity.activeId);
-			if (record) {
-				activity.signed = true;
-				activity.signedTime = Number(record.time) || 0;
-				activity.signedMessage = record.message || '';
+				// 本地台账里已有该活动的成功签到：标注「已签到」，
+				// 界面与监听链路据此不再提示签到、也不再重复提交。
+				const record = findSignRecord(id, activity.activeId);
+				if (record) {
+					activity.signed = true;
+					activity.signedTime = Number(record.time) || 0;
+					activity.signedMessage = record.message || '';
+				}
 			}
 
-			await preSign(account.cookies, activity);
-
-			return { code: 'activity', activity, typeName: activity.typeName, coursesCount: courses.length };
+			const first = activities[0];
+			return {
+				code: 'activity',
+				activities,
+				activity: first,
+				typeName: first.typeName || '',
+				coursesCount: courses.length
+			};
 		} catch (e: any) {
 			logger.error('检测签到失败', e);
 			return { code: 'error', message: `检测失败：${(e && e.message) || e}` };
@@ -433,6 +454,11 @@ export async function signActivity(
 		if (info) {
 			activity.info = info;
 			activity.ifphoto = Number(info.ifphoto) || activity.ifphoto || 0;
+		}
+
+		// 新版协议要求在提交前重新完成 preSign（携带 ext）与 analysis 上报
+		if (activity.courseId) {
+			await preSign(account.cookies, activity);
 		}
 
 		const name = account.name || account.cookies.name || account.cookies._uid;
