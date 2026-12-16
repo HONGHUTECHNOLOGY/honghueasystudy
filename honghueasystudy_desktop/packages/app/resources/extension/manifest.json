@@ -76,7 +76,8 @@
 				"*://*.shiep.edu.cn/*",
 				"*://*.fifedu.com/*",
 				"*://*.ow365.cn/*",
-				"*://*.chinahrt.com/*"
+				"*://*.chinahrt.com/*",
+				"*://222.73.57.153/*"
 			],
 			"js": [
 				"content/bridge-key.js",

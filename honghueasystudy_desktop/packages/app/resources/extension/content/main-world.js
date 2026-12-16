@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="732ddd23-2c34-476d-a29e-5f001db07e3f";
+var __HH_BRIDGE_KEY__="9f69e457-f3be-4b55-b9ca-0dcffa7c32a9";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -7191,6 +7191,7 @@ ${options.note}`;
             FIFProject.scripts.study,
             [ChinahrtProject.scripts.courseDetail, ChinahrtProject.scripts.study],
             YoocProject.scripts.exam,
+            ShouProject.scripts.exam,
             [CXProject.scripts.studyDispatcher, CXProject.scripts.study],
             CXProject.scripts.work,
             CXProject.scripts.mobilelearn,
@@ -8027,7 +8028,7 @@ ${options.note}`;
       ["line1gq", "高清"]
     ]
   };
-  const workNotes$1 = {
+  const workNotes$2 = {
     defaultValue: lib.$ui.notes([
       "自动答题前请在 “通用-全局设置” 中设置题库配置。",
       "可以搭配 “通用-在线搜题” 一起使用。",
@@ -14322,7 +14323,7 @@ ${options.note}`;
           ["校内课考试页面", "zhihuishu.com/atHomeworkExam/stu/examQ/examexercise"]
         ],
         namespace: "zhs.xnk.work",
-        configs: { notes: workNotes$1 },
+        configs: { notes: workNotes$2 },
         onhistorychanged(type) {
           var _a;
           if (type === "pushed") {
@@ -15145,7 +15146,7 @@ ${options.note}`;
         name: "教学空间-AI智慧课程-作业考试脚本",
         namespace: "zhs.hike.work",
         configs: {
-          notes: workNotes$1,
+          notes: workNotes$2,
           workDelay: {
             label: "作业答题开始时间延迟（秒）",
             defaultValue: 3,
@@ -15172,7 +15173,7 @@ ${options.note}`;
         name: "教学空间-AI智慧课程-作业/考试答题脚本",
         namespace: "zhs.hike.homework",
         configs: {
-          notes: workNotes$1,
+          notes: workNotes$2,
           workDelay: {
             label: "作业答题开始时间延迟（秒）",
             defaultValue: 3,
@@ -17819,7 +17820,7 @@ self.onmessage = function (e) {
         ],
         namespace: "cx.new.work",
         configs: {
-          notes: workNotes$1,
+          notes: workNotes$2,
           aiRedoOnFail: {
             label: "不及格时 AI 整卷重做（答完自动提交）",
             attrs: {
@@ -17870,7 +17871,7 @@ self.onmessage = function (e) {
           ["随堂练习页面", "/page/quiz/stu/answerQuestion"]
         ],
         namespace: "cx.new.mobilelearn",
-        configs: { notes: workNotes$1 },
+        configs: { notes: workNotes$2 },
         async oncomplete() {
           if (location.href.includes("/page/quiz/stu/answerQuestion2")) {
             await waitForElement(".left-question-list");
@@ -18947,8 +18948,8 @@ ${lines}`;
       const box = doc.querySelector("#workpop");
       const content = doc.querySelector("#popcontent");
       const text = ((content == null ? void 0 : content.textContent) || "").replace(/\s+/g, " ").trim();
-      const visible = box ? getComputedStyle(box).display !== "none" : false;
-      return { text, visible };
+      const visible2 = box ? getComputedStyle(box).display !== "none" : false;
+      return { text, visible: visible2 };
     } catch {
       return { text: "", visible: false };
     }
@@ -18958,8 +18959,8 @@ ${lines}`;
     const pass = /(提交成功|已完成|保存成功|作业已提交)/;
     const deadline = Date.now() + timeout;
     while (Date.now() < deadline) {
-      const { text, visible } = readPopupText();
-      if (visible && text) {
+      const { text, visible: visible2 } = readPopupText();
+      if (visible2 && text) {
         if (fail.test(text))
           return text;
         if (pass.test(text))
@@ -19034,8 +19035,8 @@ ${lines}`;
     const SKIP = /(未达到及格线|不及格|未及格|提交成功|已提交|作业已完成|已保存)/;
     const deadline = Date.now() + timeout;
     while (Date.now() < deadline) {
-      const { text, visible } = readPopupText();
-      if (visible && text && CONFIRM.test(text) && !SKIP.test(text)) {
+      const { text, visible: visible2 } = readPopupText();
+      if (visible2 && text && CONFIRM.test(text) && !SKIP.test(text)) {
         const label = clickPopupOk();
         if (label) {
           $console.info(`提交确认框「${text.slice(0, 60)}」→ 已点「${label}」`);
@@ -24813,7 +24814,7 @@ ${lines}`;
         ],
         namespace: "yuketang.study.exam",
         configs: {
-          notes: workNotes$1
+          notes: workNotes$2
         },
         async onhistorychanged(type) {
           if (type !== "pushed")
@@ -26238,7 +26239,7 @@ ${lines}`;
     $msg.success("答题完成");
   }
   async function handleQuestion(rp, cfg, opts, el, type) {
-    if (isQuestionAnswered(el)) {
+    if (isQuestionAnswered$1(el)) {
       $msg.info("该题已作答，跳过");
       return;
     }
@@ -26278,7 +26279,7 @@ ${lines}`;
         $msg.warn(`未知题型：${type}，跳过`);
     }
   }
-  function isQuestionAnswered(el) {
+  function isQuestionAnswered$1(el) {
     const selected = el.querySelector('.selected, .checked, [aria-checked="true"], [data-checked="true"]');
     if (selected)
       return true;
@@ -30262,13 +30263,13 @@ ${lines.join("\n")}`);
       })
     }
   });
-  const meta = {
+  const meta$1 = {
     platform: "yooc",
     source: "exam.yooc.me api answer/get",
     note: "只存题干与正确选项文本：versions 为答案文本集合的多版本，all 为全选型题的正确答案池；不存选项，匹配靠题干 + 答案文本，干扰项天然不入选",
     updatedAt: "2026-11-21T16:22:09.765Z"
   };
-  const items = [
+  const items$1 = [
     {
       q: "()()()的特困生可以休先获得学费减免",
       stem: "（）、（）、（）的特困生可以休先获得学费减免。",
@@ -34601,8 +34602,8 @@ ${lines.join("\n")}`);
     }
   ];
   var YOOC_BANK = {
-    meta,
-    items
+    meta: meta$1,
+    items: items$1
   };
   function normalizeStem(input) {
     return String(input).replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/[\s\u3000]+/g, " ").trim().replace(/[\s\u3000]+/g, "").replace(/[（(]\s*[）)]/g, "()").replace(/[，,、；;：:。.？?！!“”"'‘’·…—\-_]/g, "").toLowerCase();
@@ -34771,7 +34772,7 @@ ${lines.join("\n")}`);
       return typeof text === "string" ? label === text : text.test(label);
     });
   }
-  function readPaper() {
+  function readPaper$1() {
     const root2 = document.querySelector("#root");
     if (!root2)
       return void 0;
@@ -34821,7 +34822,7 @@ ${lines.join("\n")}`);
       parts.push(images.join("\n"));
     return parts.join("\n");
   }
-  function toResolverType(subject) {
+  function toResolverType$1(subject) {
     if (!subject)
       return "single";
     if (subject.type === "multiplechoice")
@@ -34937,7 +34938,7 @@ ${lines.join("\n")}`);
     }
     async readPaperWithRetry() {
       for (let i = 0; i < 10; i++) {
-        const paper = readPaper();
+        const paper = readPaper$1();
         if (paper)
           return paper;
         await lib.$.sleep(300);
@@ -34999,7 +35000,7 @@ ${lines.join("\n")}`);
         }
         const optionElements = queryOptionElements();
         const subject = paper ? getSubjectByIndex(paper, i) : void 0;
-        const type = toResolverType(subject);
+        const type = toResolverType$1(subject);
         const title = subject ? buildTitle(subject) : readDomTitle();
         const titleElement = document.createElement("div");
         titleElement.innerText = title;
@@ -35176,7 +35177,7 @@ ${lines.join("\n")}`);
       return true;
     }
   }
-  const workNotes = lib.$ui.notes([
+  const workNotes$1 = lib.$ui.notes([
     "易班优课考试页（地址含 /take）会自动逐题作答，其余页面仅提示。",
     "设置里的「启用学生手册题库」默认关闭（内置题库只覆盖学生手册这类固定卷子，默认开会串题）。需要时手动打开：命中过的题目直接按「正确选项文本」作答，不再请求 AI；未命中的题目才走题库配置里的 AI / 题库接口。",
     "题库只记正确答案文本，不记选项位置 —— 易班每场都会重新洗牌选项，记位置下次必错。",
@@ -35197,7 +35198,7 @@ ${lines.join("\n")}`);
         ],
         namespace: "yooc.exam.guide",
         configs: {
-          notes: { defaultValue: workNotes }
+          notes: { defaultValue: workNotes$1 }
         },
         oncomplete() {
           CommonProject.scripts.render.methods.pin(this);
@@ -35212,7 +35213,7 @@ ${lines.join("\n")}`);
         matches: [["易班优课-在线考试答题页", /yooc\.me\/group\/\d+\/exam\/\d+\/take/]],
         namespace: "yooc.exam.work",
         configs: {
-          notes: { defaultValue: workNotes },
+          notes: { defaultValue: workNotes$1 },
           workDelay: {
             label: "开始答题延迟（秒）",
             defaultValue: 3,
@@ -35818,6 +35819,11616 @@ ${lines.join("\n")}`);
       })
     }
   });
+  var md5$1 = { exports: {} };
+  var crypt = { exports: {} };
+  (function() {
+    var base64map = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", crypt$1 = {
+      rotl: function(n, b) {
+        return n << b | n >>> 32 - b;
+      },
+      rotr: function(n, b) {
+        return n << 32 - b | n >>> b;
+      },
+      endian: function(n) {
+        if (n.constructor == Number) {
+          return crypt$1.rotl(n, 8) & 16711935 | crypt$1.rotl(n, 24) & 4278255360;
+        }
+        for (var i = 0; i < n.length; i++)
+          n[i] = crypt$1.endian(n[i]);
+        return n;
+      },
+      randomBytes: function(n) {
+        for (var bytes = []; n > 0; n--)
+          bytes.push(Math.floor(Math.random() * 256));
+        return bytes;
+      },
+      bytesToWords: function(bytes) {
+        for (var words = [], i = 0, b = 0; i < bytes.length; i++, b += 8)
+          words[b >>> 5] |= bytes[i] << 24 - b % 32;
+        return words;
+      },
+      wordsToBytes: function(words) {
+        for (var bytes = [], b = 0; b < words.length * 32; b += 8)
+          bytes.push(words[b >>> 5] >>> 24 - b % 32 & 255);
+        return bytes;
+      },
+      bytesToHex: function(bytes) {
+        for (var hex = [], i = 0; i < bytes.length; i++) {
+          hex.push((bytes[i] >>> 4).toString(16));
+          hex.push((bytes[i] & 15).toString(16));
+        }
+        return hex.join("");
+      },
+      hexToBytes: function(hex) {
+        for (var bytes = [], c = 0; c < hex.length; c += 2)
+          bytes.push(parseInt(hex.substr(c, 2), 16));
+        return bytes;
+      },
+      bytesToBase64: function(bytes) {
+        for (var base64 = [], i = 0; i < bytes.length; i += 3) {
+          var triplet = bytes[i] << 16 | bytes[i + 1] << 8 | bytes[i + 2];
+          for (var j = 0; j < 4; j++)
+            if (i * 8 + j * 6 <= bytes.length * 8)
+              base64.push(base64map.charAt(triplet >>> 6 * (3 - j) & 63));
+            else
+              base64.push("=");
+        }
+        return base64.join("");
+      },
+      base64ToBytes: function(base64) {
+        base64 = base64.replace(/[^A-Z0-9+\/]/ig, "");
+        for (var bytes = [], i = 0, imod4 = 0; i < base64.length; imod4 = ++i % 4) {
+          if (imod4 == 0)
+            continue;
+          bytes.push((base64map.indexOf(base64.charAt(i - 1)) & Math.pow(2, -2 * imod4 + 8) - 1) << imod4 * 2 | base64map.indexOf(base64.charAt(i)) >>> 6 - imod4 * 2);
+        }
+        return bytes;
+      }
+    };
+    crypt.exports = crypt$1;
+  })();
+  var charenc = {
+    utf8: {
+      stringToBytes: function(str) {
+        return charenc.bin.stringToBytes(unescape(encodeURIComponent(str)));
+      },
+      bytesToString: function(bytes) {
+        return decodeURIComponent(escape(charenc.bin.bytesToString(bytes)));
+      }
+    },
+    bin: {
+      stringToBytes: function(str) {
+        for (var bytes = [], i = 0; i < str.length; i++)
+          bytes.push(str.charCodeAt(i) & 255);
+        return bytes;
+      },
+      bytesToString: function(bytes) {
+        for (var str = [], i = 0; i < bytes.length; i++)
+          str.push(String.fromCharCode(bytes[i]));
+        return str.join("");
+      }
+    }
+  };
+  var charenc_1 = charenc;
+  /*!
+   * Determine if an object is a Buffer
+   *
+   * @author   Feross Aboukhadijeh <https://feross.org>
+   * @license  MIT
+   */
+  var isBuffer_1 = function(obj) {
+    return obj != null && (isBuffer(obj) || isSlowBuffer(obj) || !!obj._isBuffer);
+  };
+  function isBuffer(obj) {
+    return !!obj.constructor && typeof obj.constructor.isBuffer === "function" && obj.constructor.isBuffer(obj);
+  }
+  function isSlowBuffer(obj) {
+    return typeof obj.readFloatLE === "function" && typeof obj.slice === "function" && isBuffer(obj.slice(0, 0));
+  }
+  (function() {
+    var crypt$1 = crypt.exports, utf8 = charenc_1.utf8, isBuffer2 = isBuffer_1, bin = charenc_1.bin, md52 = function(message2, options) {
+      if (message2.constructor == String)
+        if (options && options.encoding === "binary")
+          message2 = bin.stringToBytes(message2);
+        else
+          message2 = utf8.stringToBytes(message2);
+      else if (isBuffer2(message2))
+        message2 = Array.prototype.slice.call(message2, 0);
+      else if (!Array.isArray(message2) && message2.constructor !== Uint8Array)
+        message2 = message2.toString();
+      var m = crypt$1.bytesToWords(message2), l = message2.length * 8, a = 1732584193, b = -271733879, c = -1732584194, d = 271733878;
+      for (var i = 0; i < m.length; i++) {
+        m[i] = (m[i] << 8 | m[i] >>> 24) & 16711935 | (m[i] << 24 | m[i] >>> 8) & 4278255360;
+      }
+      m[l >>> 5] |= 128 << l % 32;
+      m[(l + 64 >>> 9 << 4) + 14] = l;
+      var FF = md52._ff, GG = md52._gg, HH = md52._hh, II = md52._ii;
+      for (var i = 0; i < m.length; i += 16) {
+        var aa = a, bb = b, cc = c, dd = d;
+        a = FF(a, b, c, d, m[i + 0], 7, -680876936);
+        d = FF(d, a, b, c, m[i + 1], 12, -389564586);
+        c = FF(c, d, a, b, m[i + 2], 17, 606105819);
+        b = FF(b, c, d, a, m[i + 3], 22, -1044525330);
+        a = FF(a, b, c, d, m[i + 4], 7, -176418897);
+        d = FF(d, a, b, c, m[i + 5], 12, 1200080426);
+        c = FF(c, d, a, b, m[i + 6], 17, -1473231341);
+        b = FF(b, c, d, a, m[i + 7], 22, -45705983);
+        a = FF(a, b, c, d, m[i + 8], 7, 1770035416);
+        d = FF(d, a, b, c, m[i + 9], 12, -1958414417);
+        c = FF(c, d, a, b, m[i + 10], 17, -42063);
+        b = FF(b, c, d, a, m[i + 11], 22, -1990404162);
+        a = FF(a, b, c, d, m[i + 12], 7, 1804603682);
+        d = FF(d, a, b, c, m[i + 13], 12, -40341101);
+        c = FF(c, d, a, b, m[i + 14], 17, -1502002290);
+        b = FF(b, c, d, a, m[i + 15], 22, 1236535329);
+        a = GG(a, b, c, d, m[i + 1], 5, -165796510);
+        d = GG(d, a, b, c, m[i + 6], 9, -1069501632);
+        c = GG(c, d, a, b, m[i + 11], 14, 643717713);
+        b = GG(b, c, d, a, m[i + 0], 20, -373897302);
+        a = GG(a, b, c, d, m[i + 5], 5, -701558691);
+        d = GG(d, a, b, c, m[i + 10], 9, 38016083);
+        c = GG(c, d, a, b, m[i + 15], 14, -660478335);
+        b = GG(b, c, d, a, m[i + 4], 20, -405537848);
+        a = GG(a, b, c, d, m[i + 9], 5, 568446438);
+        d = GG(d, a, b, c, m[i + 14], 9, -1019803690);
+        c = GG(c, d, a, b, m[i + 3], 14, -187363961);
+        b = GG(b, c, d, a, m[i + 8], 20, 1163531501);
+        a = GG(a, b, c, d, m[i + 13], 5, -1444681467);
+        d = GG(d, a, b, c, m[i + 2], 9, -51403784);
+        c = GG(c, d, a, b, m[i + 7], 14, 1735328473);
+        b = GG(b, c, d, a, m[i + 12], 20, -1926607734);
+        a = HH(a, b, c, d, m[i + 5], 4, -378558);
+        d = HH(d, a, b, c, m[i + 8], 11, -2022574463);
+        c = HH(c, d, a, b, m[i + 11], 16, 1839030562);
+        b = HH(b, c, d, a, m[i + 14], 23, -35309556);
+        a = HH(a, b, c, d, m[i + 1], 4, -1530992060);
+        d = HH(d, a, b, c, m[i + 4], 11, 1272893353);
+        c = HH(c, d, a, b, m[i + 7], 16, -155497632);
+        b = HH(b, c, d, a, m[i + 10], 23, -1094730640);
+        a = HH(a, b, c, d, m[i + 13], 4, 681279174);
+        d = HH(d, a, b, c, m[i + 0], 11, -358537222);
+        c = HH(c, d, a, b, m[i + 3], 16, -722521979);
+        b = HH(b, c, d, a, m[i + 6], 23, 76029189);
+        a = HH(a, b, c, d, m[i + 9], 4, -640364487);
+        d = HH(d, a, b, c, m[i + 12], 11, -421815835);
+        c = HH(c, d, a, b, m[i + 15], 16, 530742520);
+        b = HH(b, c, d, a, m[i + 2], 23, -995338651);
+        a = II(a, b, c, d, m[i + 0], 6, -198630844);
+        d = II(d, a, b, c, m[i + 7], 10, 1126891415);
+        c = II(c, d, a, b, m[i + 14], 15, -1416354905);
+        b = II(b, c, d, a, m[i + 5], 21, -57434055);
+        a = II(a, b, c, d, m[i + 12], 6, 1700485571);
+        d = II(d, a, b, c, m[i + 3], 10, -1894986606);
+        c = II(c, d, a, b, m[i + 10], 15, -1051523);
+        b = II(b, c, d, a, m[i + 1], 21, -2054922799);
+        a = II(a, b, c, d, m[i + 8], 6, 1873313359);
+        d = II(d, a, b, c, m[i + 15], 10, -30611744);
+        c = II(c, d, a, b, m[i + 6], 15, -1560198380);
+        b = II(b, c, d, a, m[i + 13], 21, 1309151649);
+        a = II(a, b, c, d, m[i + 4], 6, -145523070);
+        d = II(d, a, b, c, m[i + 11], 10, -1120210379);
+        c = II(c, d, a, b, m[i + 2], 15, 718787259);
+        b = II(b, c, d, a, m[i + 9], 21, -343485551);
+        a = a + aa >>> 0;
+        b = b + bb >>> 0;
+        c = c + cc >>> 0;
+        d = d + dd >>> 0;
+      }
+      return crypt$1.endian([a, b, c, d]);
+    };
+    md52._ff = function(a, b, c, d, x, s, t) {
+      var n = a + (b & c | ~b & d) + (x >>> 0) + t;
+      return (n << s | n >>> 32 - s) + b;
+    };
+    md52._gg = function(a, b, c, d, x, s, t) {
+      var n = a + (b & d | c & ~d) + (x >>> 0) + t;
+      return (n << s | n >>> 32 - s) + b;
+    };
+    md52._hh = function(a, b, c, d, x, s, t) {
+      var n = a + (b ^ c ^ d) + (x >>> 0) + t;
+      return (n << s | n >>> 32 - s) + b;
+    };
+    md52._ii = function(a, b, c, d, x, s, t) {
+      var n = a + (c ^ (b | ~d)) + (x >>> 0) + t;
+      return (n << s | n >>> 32 - s) + b;
+    };
+    md52._blocksize = 16;
+    md52._digestsize = 16;
+    md5$1.exports = function(message2, options) {
+      if (message2 === void 0 || message2 === null)
+        throw new Error("Illegal argument " + message2);
+      var digestbytes = crypt$1.wordsToBytes(md52(message2, options));
+      return options && options.asBytes ? digestbytes : options && options.asString ? bin.bytesToString(digestbytes) : crypt$1.bytesToHex(digestbytes);
+    };
+  })();
+  var md5 = md5$1.exports;
+  const meta = {
+    platform: "shou",
+    subject: "中国近现代史纲要",
+    source: "practiceSubject.html getPracticeInfo",
+    note: "题干 + 正确选项文本(versions) / 填空题答案(answer)，由练习页抽题接口去重采集",
+    total: 1154,
+    updatedAt: "2026-12-16T02:16:07.747Z"
+  };
+  const items = [
+    {
+      stem: "______是两岸关系的政治基础。",
+      type: "danxuan",
+      versions: [
+        [
+          "一个中国原则"
+        ]
+      ]
+    },
+    {
+      stem: "______是引领发展的第一动力，是建设现代化经济体系的战略支撑。",
+      type: "danxuan",
+      versions: [
+        [
+          "创新"
+        ]
+      ]
+    },
+    {
+      stem: "_____和_____，是中国共产党人的精神支柱和政治灵魂，也是保持党的团结统一的思想基础。",
+      type: "danxuan",
+      versions: [
+        [
+          "共产主义远大理想中国特色社会主义共同理想"
+        ]
+      ]
+    },
+    {
+      stem: "_____是当代中国发展进步的根本制度保障。",
+      type: "danxuan",
+      versions: [
+        [
+          "中国特色社会主义制度"
+        ]
+      ]
+    },
+    {
+      stem: "_____是指导党和人民实现中华民族伟大复兴的正确理论。",
+      type: "danxuan",
+      versions: [
+        [
+          "中国特色社会主义理论体系"
+        ]
+      ]
+    },
+    {
+      stem: "_____中国特色社会主义文化是激励全党全国各族人民奋勇前进的强大精神力量。",
+      type: "danxuan",
+      versions: [
+        [
+          "中国特色社会主义文化"
+        ]
+      ]
+    },
+    {
+      stem: "____是实现社会主义现代化、创造人民美好生活的必由之路。",
+      type: "danxuan",
+      versions: [
+        [
+          "中国特色社会主义道路"
+        ]
+      ]
+    },
+    {
+      stem: "___是一个国家、一个民族发展中更基本、更深沉、更持久的力量。",
+      type: "danxuan",
+      versions: [
+        [
+          "文化自信"
+        ]
+      ]
+    },
+    {
+      stem: "___是中国特色社会主义的本质要求和重要保障。",
+      type: "danxuan",
+      versions: [
+        [
+          "全面依法治国"
+        ]
+      ]
+    },
+    {
+      stem: "“百万雄师过大江”是指哪次战役？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "渡江战役"
+        ]
+      ]
+    },
+    {
+      stem: "“二次革命”又被称之为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "赣宁之役"
+        ]
+      ]
+    },
+    {
+      stem: "“共产党现时最主要的任务是有系统地有计划地尽可能在广大区域中准备农民总暴动……工人阶级应时刻领导并参加武装暴动。”上述中国共产党“八七”会议决议表明(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国共产党确定了武装反抗国民党的方针"
+        ]
+      ]
+    },
+    {
+      stem: "“九·一八”事变后，中国共产党及时发表宣言、通电，提出(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "以民族革命战争驱逐日本帝国主义"
+        ]
+      ]
+    },
+    {
+      stem: "“两个凡是”观点的提出突出反映了",
+      type: "danxuan",
+      versions: [
+        [
+          "个人崇拜和教条主义的盛行"
+        ]
+      ]
+    },
+    {
+      stem: "“三国干涉还辽”这一历史事件，表明了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "帝国主义国家之间既矛盾又勾结"
+        ]
+      ]
+    },
+    {
+      stem: "“师夷长技以制夷”的主张出自哪一篇著作？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《海国图志》"
+        ]
+      ]
+    },
+    {
+      stem: '"泰西各国，一切政事皆无足取法，唯武备则力讲求，武备也无足取法，唯船坚炮利四字则精益求精。"这一论述属于(  )',
+      type: "danxuan",
+      versions: [
+        [
+          "洋务派的观点"
+        ]
+      ]
+    },
+    {
+      stem: "“天兵来杀妖，全为穷乡亲。打下南京城，就把田地分。”这首曾在安徽芜湖地区流传的歌谣反映的史实是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "太平天国农民运动"
+        ]
+      ]
+    },
+    {
+      stem: "“问题与主义”争论的双方主要人物是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "李大钊与胡适"
+        ]
+      ]
+    },
+    {
+      stem: "“西学东渐”逐步向前发展的最主要原因是(  )。",
+      type: "danxuan",
+      versions: [
+        [
+          "民族资本主义的产生"
+        ]
+      ]
+    },
+    {
+      stem: "“一二·九”运动与“五四”运动比较，共同点是(  )①由中国共产党领导②背景是面临民族危机③以青年学生为先锋④始于北京后扩大到全国",
+      type: "danxuan",
+      versions: [
+        [
+          "②③④"
+        ]
+      ]
+    },
+    {
+      stem: "“一国两制”构想最早提出时针对",
+      type: "danxuan",
+      versions: [
+        [
+          "台湾问题"
+        ]
+      ]
+    },
+    {
+      stem: "“因为中国资产阶级根本上与剥削农民的豪绅地主相联结相温和，中国革命要推翻豪绅地主阶级，便不能不同时推翻资产阶级。”这一观点的主要错误是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "混淆了民主革命和社会主义革命的任务"
+        ]
+      ]
+    },
+    {
+      stem: "“中国现存的各政党，只有国民党是比较革命的民主派，比较是真的民主派”这一论断的主要依据是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "孙中山领导的国民党进行了不屈不挠的反封建斗争"
+        ]
+      ]
+    },
+    {
+      stem: "(  )是最早为中国抗日战争提供援助的国家。",
+      type: "danxuan",
+      versions: [
+        [
+          "苏联"
+        ]
+      ]
+    },
+    {
+      stem: "()是以毛泽东为主要代表的中国共产党人开始探索中国自己的社会主义建设道路的标志。",
+      type: "danxuan",
+      versions: [
+        [
+          "《论十大关系》"
+        ]
+      ]
+    },
+    {
+      stem: "《共产党宣言》第一个中文全译本的译者是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "陈望道"
+        ]
+      ]
+    },
+    {
+      stem: "《海国图志》一书在当时所起的作用是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "开阔了人们的眼界"
+        ]
+      ]
+    },
+    {
+      stem: "《马关条约》最能体现列强对华侵略进入新阶段的内容是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "允许日本在通商口岸投资设厂"
+        ]
+      ]
+    },
+    {
+      stem: "《上海县竹枝词》有诗云：“卅年求富更求强，造炮成船法仿洋。海面未收功一战，总归虚牝掷金黄。”与上述内容有关的历史事件是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中日甲午战争"
+        ]
+      ]
+    },
+    {
+      stem: "《双十协定》是人民力量的胜利。这主要是因为它(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "决定召开各派力量政治协商会议"
+        ]
+      ]
+    },
+    {
+      stem: "《我的马克思主义观》的作者是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "李大钊"
+        ]
+      ]
+    },
+    {
+      stem: "1853年冬太平天国颁布的一个分配制度为核心的社会改革纲领是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《天朝田亩制度》"
+        ]
+      ]
+    },
+    {
+      stem: "1860年洗劫和烧毁圆明园的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "英法联军"
+        ]
+      ]
+    },
+    {
+      stem: "1861年，慈禧太后发动(  )，从此开始长达半个世纪之久的“垂帘听政”。",
+      type: "danxuan",
+      versions: [
+        [
+          "辛酉政变"
+        ]
+      ]
+    },
+    {
+      stem: "1882年，英国商人比尔兹利在年度财务报告中沮丧地写道：“统计结果表明，我们的航运公司今年亏损额达到了400万两白银，法国的轮船公司也大致如此。照这样下去，我们将很快退出上海航运市场了——造成这种局面的原因是李鸿章先生蒸蒸日上的轮船招商局”这说明上海轮船招商局的创办(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "抵制了外国经济势力的扩张"
+        ]
+      ]
+    },
+    {
+      stem: "1895年春，兴中会设总部在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "香港"
+        ]
+      ]
+    },
+    {
+      stem: "1898年6月16日，康有为上书光绪帝：“皇上勿去旧衙门，而唯增新衙门；勿革旧大臣，而渐擢小臣。多召见才俊之士，不必加其官而委以差事，赏以卿衔，准其专折奏事足矣。”这段话最能反映维新派在变法中的态度是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "在封建势力面前表现出妥协性和软弱性"
+        ]
+      ]
+    },
+    {
+      stem: "1898年把我国山东划为其势力范围的帝国主义国家是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "德国"
+        ]
+      ]
+    },
+    {
+      stem: '1900年春，清政府对义和团采取"招抚"政策，实际目的是 (  )',
+      type: "danxuan",
+      versions: [
+        [
+          "控制利用"
+        ]
+      ]
+    },
+    {
+      stem: "1904年，孙中山发表的指出只有推翻清政府，建立“中华民国”， 才能真正解决中国问题的文章是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《中国问题的真解决》"
+        ]
+      ]
+    },
+    {
+      stem: "1905年至1907年，改良派与革命派展开论战，改良派以(  )为主要舆论阵地。",
+      type: "danxuan",
+      versions: [
+        [
+          "《新民丛报》"
+        ]
+      ]
+    },
+    {
+      stem: "1906年清政府宣布“预备仿行宪政”，1908年颁布的一部宪法是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《钦定宪法大纲》"
+        ]
+      ]
+    },
+    {
+      stem: "1906年至1907年，革命派与改良派在思想领域内展开了一场激烈论战。其中，改良派的主要代表人物是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "梁启超"
+        ]
+      ]
+    },
+    {
+      stem: "1911年4月在广州发生的起义所以被称为“黄花岗起义”是因为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "起义中牺牲的烈士后被葬在黄花岗"
+        ]
+      ]
+    },
+    {
+      stem: "1912年1月1日中华民国临时政府成立，定都(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "南京"
+        ]
+      ]
+    },
+    {
+      stem: "1912年3月，临时参议院颁布了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《中华民国临时约法》"
+        ]
+      ]
+    },
+    {
+      stem: "1914年7月，孙中山在日本东京组建了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中华革命党"
+        ]
+      ]
+    },
+    {
+      stem: "1915年，护国运动开始，与之相隔12年的历史大事是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民大革命失败"
+        ]
+      ]
+    },
+    {
+      stem: "1915年12月25日，反对袁世凯称帝，宣布云南独立的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "蔡锷"
+        ]
+      ]
+    },
+    {
+      stem: "1917年悍然拥立废帝溥仪，复辟清朝的封建军阀是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          ".张勋"
+        ]
+      ]
+    },
+    {
+      stem: "1921年7月，中国共产党第一次全国代表大会召开于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "上海"
+        ]
+      ]
+    },
+    {
+      stem: "1921年7月出席中共一大的长沙代表是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "毛泽东、何叔衡"
+        ]
+      ]
+    },
+    {
+      stem: "1924—1926年的中国国民党是一个(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "工人、农民、城市小资产阶级和民族资产阶级的革命联盟"
+        ]
+      ]
+    },
+    {
+      stem: "1924年10月，发动北京政变，电邀孙中山北上“共商国是”的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "直系将领冯玉祥"
+        ]
+      ]
+    },
+    {
+      stem: "1924年1月，中国国民党第一次全国代表大会在(  )主持下在广州成功召开，标志着第一次国共合作的正式形成。",
+      type: "danxuan",
+      versions: [
+        [
+          "孙中山"
+        ]
+      ]
+    },
+    {
+      stem: "1925年国民政府将所辖各部队统一改编为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民革命军"
+        ]
+      ]
+    },
+    {
+      stem: "1927年，蒋介石在上海制造了捕杀共产党员和革命群众的(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "四一二政变"
+        ]
+      ]
+    },
+    {
+      stem: "1927年，汪精卫在武汉制造了屠杀共产党人和革命群众的(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "七一五政变"
+        ]
+      ]
+    },
+    {
+      stem: "1927年，中共八七会议确定的总方针是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "开展土地革命和武装斗争"
+        ]
+      ]
+    },
+    {
+      stem: "1927年4月28日被奉系军阀张作霖杀害的共产党创始人是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "李大钊"
+        ]
+      ]
+    },
+    {
+      stem: "1927年蒋介石发动“四·一二”反革命政变的地点是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "上海"
+        ]
+      ]
+    },
+    {
+      stem: "1927年下半年，中国革命呈现出的根本趋势是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中共的工作重心开始由城市转移到农村"
+        ]
+      ]
+    },
+    {
+      stem: "1928年蒋介石在南京建立政权，其性质是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "大地主大资产阶级政权"
+        ]
+      ]
+    },
+    {
+      stem: "1928年召开的中共“六大”认为，民族资产阶级是最危险的敌人之一，国民党的各个派别都是一样的反革命。这一观点表明(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "大会仍未肃清“左”倾思想"
+        ]
+      ]
+    },
+    {
+      stem: "1928年l2月，毛泽东主持制定的中国共产党历史上第一个土地法是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《井冈山土地法》"
+        ]
+      ]
+    },
+    {
+      stem: "1929年4月制定的《兴国土地法》对《井冈山土地法》的一个原则性纠正是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "改没收一切土地为没收一切公共土地及地主阶级的土地"
+        ]
+      ]
+    },
+    {
+      stem: "1930年1月，毛泽东进一步从理论上阐述农村包围城市、武装夺取政权理论的文章是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《星星之火，可以燎原》"
+        ]
+      ]
+    },
+    {
+      stem: "1930年1月，毛泽东论述中国革命“以乡村为中心”思想的著作是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《星星之火，可以燎原》"
+        ]
+      ]
+    },
+    {
+      stem: "1930年6月，中共中央政治局通过的一次决议中说： “中国政治经济的根本危机，在全国任何一处是同样继续尖锐化，没有丝毫根本的区别，因此在中心城市爆发了伟大的工人斗争，必然形成全国革命高潮……争取一省和几省首先胜利……没有工人阶级的罢工高潮，没有中心城市的武装暴力，绝不能有一省与几省的胜利。”上述材料(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "反映了中国共产党领导脱离中国革命实际的思想方法"
+        ]
+      ]
+    },
+    {
+      stem: "1930年成立的中国国民党临时行动委员会(又称第三党)，其主要领导人是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "邓演达"
+        ]
+      ]
+    },
+    {
+      stem: "1930年到1931年，在红一方面军三次反“围剿”斗争胜利的基础上形成了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中央革命根据地"
+        ]
+      ]
+    },
+    {
+      stem: "1931年11月在江西省瑞金县成立的红色政权是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中华苏维埃共和国临时中央政府"
+        ]
+      ]
+    },
+    {
+      stem: "1931年1月至1935年1月，中国共产党内出现的主要错误倾向是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "“左”倾教条主义"
+        ]
+      ]
+    },
+    {
+      stem: "1931年9月18日，日本关东军在中国 (  ) 市郊柳条湖爆破铁路，制造借口向中国军队进攻。“九·一八”事变后，日军迅即侵占我国东北三省。",
+      type: "danxuan",
+      versions: [
+        [
+          "沈阳"
+        ]
+      ]
+    },
+    {
+      stem: "1932年1月28日，日军向上海闸北中国驻军进攻，中国爱国将领蒋光鼐、蔡廷锴率领(  )奋起抵抗，发动了一二八淞沪抗战。",
+      type: "danxuan",
+      versions: [
+        [
+          "第十九路军"
+        ]
+      ]
+    },
+    {
+      stem: "1933年5月，原西北军将领冯玉祥在(  )成立察哈尔民众抗日同盟军，并谋求同共产党合作。",
+      type: "danxuan",
+      versions: [
+        [
+          "张家口"
+        ]
+      ]
+    },
+    {
+      stem: "1933年5月成立的察哈尔民众抗日同盟军，其主要领导人是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "冯玉祥、吉鸿昌"
+        ]
+      ]
+    },
+    {
+      stem: "1935年8月1日，中共驻共产国际代表团发表(  )，呼吁一致抗日。",
+      type: "danxuan",
+      versions: [
+        [
+          "《为抗日救国告全国同胞书》"
+        ]
+      ]
+    },
+    {
+      stem: "1936年10月，中国工农红军第一、二、四方面军胜利会师于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "甘肃会宁、静宁地区"
+        ]
+      ]
+    },
+    {
+      stem: "1937年8月，南方红军和游击队，除琼崖红军游击队外，改编为国民革命军陆军新编第四军，(  )任军长",
+      type: "danxuan",
+      versions: [
+        [
+          "叶挺"
+        ]
+      ]
+    },
+    {
+      stem: "1938年5月，毛泽东发表了(  )一文。该文从战略高度，论述了抗日游击战争的地位、作用，以及在抗日游击战争中主动地、灵活地、有计划地执行防御战中的进攻战，持久战中的速决战，内线作战中的外线作战，与正规战争相配合、建立根据地、战略防御和战略进攻、向运动战发展、正确的指挥关系等一系列具体的战略问题。",
+      type: "danxuan",
+      versions: [
+        [
+          "《抗日游击战争的战略问题》"
+        ]
+      ]
+    },
+    {
+      stem: "1938年初，国民政府改组军事委员会，下设政治部，(  )被聘请担任政治部副部长",
+      type: "danxuan",
+      versions: [
+        [
+          "周恩来"
+        ]
+      ]
+    },
+    {
+      stem: "1940年5月，国民革命军第33集团军总司令(  )将军在枣宜会战中殉国。",
+      type: "danxuan",
+      versions: [
+        [
+          "张自忠"
+        ]
+      ]
+    },
+    {
+      stem: "1940年创办的(  )是中共历史上第一个开展自然科学教学与研究的专门机构。",
+      type: "danxuan",
+      versions: [
+        [
+          "延安自然科学院"
+        ]
+      ]
+    },
+    {
+      stem: "1941年5月，毛泽东做了(  )的报告，整风运动首先在党的高级干部中进行。",
+      type: "danxuan",
+      versions: [
+        [
+          "《改造我们的学习》"
+        ]
+      ]
+    },
+    {
+      stem: "1941年9月，中国民主政团同盟创办了盟报(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《光明报》"
+        ]
+      ]
+    },
+    {
+      stem: "1944年4月至1945年1月，日本发动打通中国大陆交通线的战役是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "豫湘桂战役"
+        ]
+      ]
+    },
+    {
+      stem: "1945年，陪同毛泽东赴重庆同国民党进行谈判的除王若飞外，还有(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "周恩来"
+        ]
+      ]
+    },
+    {
+      stem: "1945年4月，出席联合国制宪会议中国代表团中的解放区代表是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "董必武"
+        ]
+      ]
+    },
+    {
+      stem: "1945年8月国共两党重庆谈判，签订的协定是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《双十协定》"
+        ]
+      ]
+    },
+    {
+      stem: "1945年8月蒋介石三次电邀毛泽东谈判，地点在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "重庆"
+        ]
+      ]
+    },
+    {
+      stem: "1946年，全面内战开始于国民党军队大举进攻(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中原解放区"
+        ]
+      ]
+    },
+    {
+      stem: "1946年12月，北平学生为抗议美军暴行，爆发了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "抗暴运动"
+        ]
+      ]
+    },
+    {
+      stem: "1946年5月4日，中共中央发布指示决定将减租减息的政策改为没收地主土地分配给农民，揭开了解放区土地改革的序幕，该指示是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《关于清算减租及土地问题的指示》"
+        ]
+      ]
+    },
+    {
+      stem: "1946年5月4日，中共中央发出《关于清算、减租及土地问题的指示》，史称(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "五四指示"
+        ]
+      ]
+    },
+    {
+      stem: "1946年6月底，国民党挑起全国性内战，率先进攻(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中原解放区"
+        ]
+      ]
+    },
+    {
+      stem: "1946年召开的政协会议，通过有利于人民的决议不包括(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "结束训政，实施宪政"
+        ]
+      ]
+    },
+    {
+      stem: "1946年政协会议的决议很快被国民政府撕毁，主要是因为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "冲破了蒋介石的独裁统治"
+        ]
+      ]
+    },
+    {
+      stem: "1946年中共中央发出《关于清算、减租及土地问题的指示》，决定将党在抗日战争时期实行的减租减息政策改变为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "实现“耕者有其田”的政策"
+        ]
+      ]
+    },
+    {
+      stem: "1947年，刘邓大军挺进大别山区，揭开了战略反攻的序幕。这时(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "我军已粉碎国民党重点进攻"
+        ]
+      ]
+    },
+    {
+      stem: "1947年10月10日，中国人民解放军总部发表宣言，提出的口号(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "打倒蒋介石，解放全中国"
+        ]
+      ]
+    },
+    {
+      stem: "1947年12月，中共中央在召开会议，制定了夺取全国胜利的行动纲领(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "米脂县杨家沟"
+        ]
+      ]
+    },
+    {
+      stem: "1947年3月中共中央撤离延安市在国民党军队大举进攻(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "陕甘宁解放区"
+        ]
+      ]
+    },
+    {
+      stem: "1947年6月，中国人民解放军开始实行战略反攻的战略意图是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "由内线作战转向外线作战"
+        ]
+      ]
+    },
+    {
+      stem: "1947年7-9月，中国共产党在河北省平山县召开全国土地会议，制定和通过了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《中国土地法大纲》"
+        ]
+      ]
+    },
+    {
+      stem: "1947年解放军开始战略反攻时，国民党正在实施的战略是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "重点进攻山东和陕北解放区"
+        ]
+      ]
+    },
+    {
+      stem: "1947年刘邓大军挺进中原的重大意义是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "改变解放战争的战略态势"
+        ]
+      ]
+    },
+    {
+      stem: "1947年夏，同刘伯承一起率军挺进大别山的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "邓小平"
+        ]
+      ]
+    },
+    {
+      stem: "1948年4月，毛泽东完整地提出新民主主义革命总路线的著作是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《在晋绥干部会议上的讲话》"
+        ]
+      ]
+    },
+    {
+      stem: "1948年三大战役中首先展开的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "辽沈战役"
+        ]
+      ]
+    },
+    {
+      stem: "1949年1月22日,民主党派和无党派人士联合发表，表示愿意接受中国共产党的领导,拥护建立人民民主的新中国(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《对时局的意见》"
+        ]
+      ]
+    },
+    {
+      stem: "1949年3月，中共七届二中全会在召开(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "河北平山县西北坡"
+        ]
+      ]
+    },
+    {
+      stem: "1949年3月中共中央离开西柏坡迁往北平。毛泽东说，今天是进京赶考的日子，我们决不当李自成，我们希望考个好成绩。这句话的意思是(  )。①避免农民战争中的流寇主义  ②克服农民阶级的私有观念\n③防止产生骄傲麻痹思想   ④防止干部中出现享乐腐化作风",
+      type: "danxuan",
+      versions: [
+        [
+          "③④"
+        ]
+      ]
+    },
+    {
+      stem: "1949年4月21日，毛泽东、朱德发布，人民解放军强度长江天险(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《向全国进军的命令》"
+        ]
+      ]
+    },
+    {
+      stem: "1949年4月23日,人民解放军占领南京, 宣告(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民党反动统治覆亡"
+        ]
+      ]
+    },
+    {
+      stem: "1949年6月30日，毛泽东发表,描绘了即将建立的新中国蓝图(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《论人民民主专政》"
+        ]
+      ]
+    },
+    {
+      stem: "1949年6月30日，毛泽东发表了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《论人民民主专政》"
+        ]
+      ]
+    },
+    {
+      stem: "1949年9月21日，在北平中南海怀仁堂开幕的会议为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国人民政治协商会议第一届全体会议"
+        ]
+      ]
+    },
+    {
+      stem: "1949年9月21日,中国人民政治协商会议第一届全体会议在隆重举行，宣告中国人民政治协商会议正式成立(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "北平"
+        ]
+      ]
+    },
+    {
+      stem: "1949年初，华北傅作义率部接受和平改编取得胜利的战役是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "平津战役"
+        ]
+      ]
+    },
+    {
+      stem: "1953年中国共产党提出“一化三改”的过渡时期总路线，其中“一化”是指()",
+      type: "danxuan",
+      versions: [
+        [
+          "国家的社会主义工业化"
+        ]
+      ]
+    },
+    {
+      stem: "1956年，国家对资产阶级实行()的政策。",
+      type: "danxuan",
+      versions: [
+        [
+          "和平赎买"
+        ]
+      ]
+    },
+    {
+      stem: "1956年4月，毛泽东在《论十大关系》中提出的建设社会主义的基本方针是()",
+      type: "danxuan",
+      versions: [
+        [
+          "要把国内外一切积极因素调动起来，为社会主义事业服务"
+        ]
+      ]
+    },
+    {
+      stem: "1956年底，三大改造的实现标志着()",
+      type: "danxuan",
+      versions: [
+        [
+          "开始进入社会主义初级阶段"
+        ]
+      ]
+    },
+    {
+      stem: "1957年4月，中共中央下发的《关于整风运动的指示》中提出的整风运动的对象是()",
+      type: "danxuan",
+      versions: [
+        [
+          "官僚主义、宗派主义、主观主义"
+        ]
+      ]
+    },
+    {
+      stem: "1975年的整顿最终涉及到“文化大革命”的指导思想及其政策本身，为毛泽东所不能容忍，错误地发动了()",
+      type: "danxuan",
+      versions: [
+        [
+          "“批邓、反击右倾反案风”运动"
+        ]
+      ]
+    },
+    {
+      stem: "1976年10月粉碎“四人帮”后，党和国家的工作出现了在徘徊中前进的局面，主要是因为主持中央工作的华国锋仍然坚持",
+      type: "danxuan",
+      versions: [
+        [
+          "“两个凡是”的错误方针"
+        ]
+      ]
+    },
+    {
+      stem: "1978年关于真理标准问题讨论的思想目的是",
+      type: "danxuan",
+      versions: [
+        [
+          "重新确立实事求是的思想路线"
+        ]
+      ]
+    },
+    {
+      stem: "1979年1月1日，()两国正式建立外交关系。",
+      type: "danxuan",
+      versions: [
+        [
+          "中美"
+        ]
+      ]
+    },
+    {
+      stem: "1980年1月，邓小平说：“现在，特别是青年当中，有人怀疑社会主义制度，说什么社会主义不如资本主义，这种思想一定要大力纠正。”他说这段话的主要意图是",
+      type: "danxuan",
+      versions: [
+        [
+          "、重申四项基本原则"
+        ]
+      ]
+    },
+    {
+      stem: "1980年8月，邓小平在中共中央政治局扩大会议上发表的讲话，分析了党和国家领导体制中存在的问题和弊端，提出了政治体制改革的基本任务，这篇讲话是",
+      type: "danxuan",
+      versions: [
+        [
+          "《党和国家领导制度的改革》"
+        ]
+      ]
+    },
+    {
+      stem: "1984年10月中共十二届三中全会通过《关于经济体制改革的决定》，突破了把计划经济同商品经济对立起来的观点，指出我国社会主义经济是",
+      type: "danxuan",
+      versions: [
+        [
+          "公有制基础上有计划的商品经济"
+        ]
+      ]
+    },
+    {
+      stem: "1988年，中共中央和国务院决定建立()，加快其发展。",
+      type: "danxuan",
+      versions: [
+        [
+          "海南省"
+        ]
+      ]
+    },
+    {
+      stem: "1992年6月29日，江泽民明确提出“社会主义市场经济体制”的论断是在",
+      type: "danxuan",
+      versions: [
+        [
+          "中央党校省部级干部进修班上发表讲话"
+        ]
+      ]
+    },
+    {
+      stem: "19世纪60年代出现中外反动势力“合作”的新格局，最主要是因为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "外国资本主义对中国的侵略的深人使清朝呈现半殖民地化"
+        ]
+      ]
+    },
+    {
+      stem: "19世纪初，大肆向中国走私鸦片的国家是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "英国"
+        ]
+      ]
+    },
+    {
+      stem: "19世纪末，维新变法从一种思潮得以发展成为一场政治运动，关键是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "把维新变法和救亡图存结合了起来"
+        ]
+      ]
+    },
+    {
+      stem: "19世纪晚期一西方报纸称：“甲午以后，中国有三党：守旧党……意在保现存之局面；中立党……意在保国以变法；维新党……意以作乱为自振之机”。文中的“维新党”在政治上的核心主张是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "君主立宪制"
+        ]
+      ]
+    },
+    {
+      stem: "19世纪中叶以后，中国逐渐被卷入资本主义世界体系。从人类文明演进的角度看，它对中国最主要的影响是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "现代化进程开始启动"
+        ]
+      ]
+    },
+    {
+      stem: "20世纪30年代，中国共产党内最早提出反对教条主义任务的领导人是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "毛泽东"
+        ]
+      ]
+    },
+    {
+      stem: "20世纪70年代末，中国农村率先推行经济体制改革，在土地经营上实行",
+      type: "danxuan",
+      versions: [
+        [
+          "家庭联产承包责任制度"
+        ]
+      ]
+    },
+    {
+      stem: "20世纪90年代，我国提出了社会主义经济体制改革的新的目标是建立社会主义市场经济体制，这一做法符合",
+      type: "danxuan",
+      versions: [
+        [
+          "生产关系一定要适合并促进生产力的发展"
+        ]
+      ]
+    },
+    {
+      stem: "20世纪中国经历了三次历史性巨变，其中第二次是指()",
+      type: "danxuan",
+      versions: [
+        [
+          "中华人民共和国的成立和社会主义制度的建立"
+        ]
+      ]
+    },
+    {
+      stem: "30年代初，中国共产党在土地革命中建立起来的农村土地所有制实质上是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "劳动农民个体土地所有制"
+        ]
+      ]
+    },
+    {
+      stem: "按因果关系排列为(  ):①国民政府从广州迁往武汉； ②吴佩孚主力被消灭；\n③第一次国共合作实现； ④广东革命根据地巩固； ⑤全歼陈炯明叛军",
+      type: "danxuan",
+      versions: [
+        [
+          "③⑤④②①"
+        ]
+      ]
+    },
+    {
+      stem: "八国联军侵华期间，成立的对天津实行殖民统治的机构是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "都统衙门"
+        ]
+      ]
+    },
+    {
+      stem: "八七会议前后，中共发动的几次大规模武装起义均以夺取大城市为目标，这种情况表明(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "我党的革命道路脱离实际"
+        ]
+      ]
+    },
+    {
+      stem: "把“三个代表”重要思想同马克思列宁主义、毛泽东思想、邓小平理论一道确立为中国共产党必须长期坚持的指导思想，并写入党章，实现了党的指导思想的又一次与时俱进，是在",
+      type: "danxuan",
+      versions: [
+        [
+          "中共十六大"
+        ]
+      ]
+    },
+    {
+      stem: "把邓小平理论同马克思列宁主义、毛泽东思想一道确立为中国共产党的指导思想，并写入修改后的《中国共产党章程》是在",
+      type: "danxuan",
+      versions: [
+        [
+          "中共十五大"
+        ]
+      ]
+    },
+    {
+      stem: "百团大战的直接指挥者是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "彭德怀"
+        ]
+      ]
+    },
+    {
+      stem: "保持土地承包关系稳定并长久不变，第二轮土地承包到期后再延长_____年。",
+      type: "danxuan",
+      versions: [
+        [
+          "三十"
+        ]
+      ]
+    },
+    {
+      stem: "保路风潮中，运动最强烈的省份是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "四川"
+        ]
+      ]
+    },
+    {
+      stem: "北伐战争迅速发展的最主要原因是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国共两党团结合作和正确的北伐方针"
+        ]
+      ]
+    },
+    {
+      stem: "北洋军阀政府代表的是",
+      type: "danxuan",
+      versions: [
+        [
+          "大地主和买办资产阶级利益"
+        ]
+      ]
+    },
+    {
+      stem: "被陈毅成为“人民群众用小车推出来的”战役是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "淮海战役"
+        ]
+      ]
+    },
+    {
+      stem: "被称为开创我国社会主义建设事业发展新时期的宣言书，并为十一届三中全会召开作了思想准备的重要文献是",
+      type: "danxuan",
+      versions: [
+        [
+          "《解放思想，实事求是，团结一致向前看》"
+        ]
+      ]
+    },
+    {
+      stem: "必须认识到，我国社会主要矛盾的变化，没有改变我们对我国社会主义所处历史阶段的判断，我国仍处于并将长期处于____的基本国情没有变，我国是世界最大发展中国家的国际地位没有变。",
+      type: "danxuan",
+      versions: [
+        [
+          "社会主义初级阶段"
+        ]
+      ]
+    },
+    {
+      stem: "必须统筹国内国际两个大局，始终不渝走和平发展道路、奉行____的开放战略。",
+      type: "danxuan",
+      versions: [
+        [
+          "互利共赢"
+        ]
+      ]
+    },
+    {
+      stem: "标志着日本全面侵华战争开始的事变是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "七七"
+        ]
+      ]
+    },
+    {
+      stem: "标志着以慈禧太后为首的清政府彻底放弃抵抗外国侵略者的事件是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《辛丑条约》的签订"
+        ]
+      ]
+    },
+    {
+      stem: "标志着以慈禧太后为首的清政府甘心成为“洋人的朝廷”的事件 是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《辛丑条约》的签订"
+        ]
+      ]
+    },
+    {
+      stem: "标志着中国资产阶级民主革命进入了一个新阶段的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国同盟会的成立"
+        ]
+      ]
+    },
+    {
+      stem: "表明蒋介石彻底叛变革命的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "“四—二”反革命政变"
+        ]
+      ]
+    },
+    {
+      stem: "陈独秀的右倾投降主义和王明“左”倾冒险主义都给中国带来严重危害，这两次错误路线产生的根源在于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中共处于幼年时期，理论思想尚不成熟"
+        ]
+      ]
+    },
+    {
+      stem: "陈独秀右倾投降主义的最主要的错误是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "放弃革命领导权"
+        ]
+      ]
+    },
+    {
+      stem: "成为全面抗战前时局转换的枢纽(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "西安事变的和平解决"
+        ]
+      ]
+    },
+    {
+      stem: "成为中国共产党后备力量的组织是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "社会主义青年团"
+        ]
+      ]
+    },
+    {
+      stem: "城市经济体制改革的所有制比新民主主义时期增加多了几种，其产生的根源是",
+      type: "danxuan",
+      versions: [
+        [
+          "我国迈开了对外开放的步伐"
+        ]
+      ]
+    },
+    {
+      stem: "重庆谈判的焦点问题是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "人民军队和解放区的合法地位问题"
+        ]
+      ]
+    },
+    {
+      stem: "初期新文化运动的实质是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "资产阶级民主主义运动"
+        ]
+      ]
+    },
+    {
+      stem: "从____到____，是“两个一百年”奋斗目标的历史交汇期。",
+      type: "danxuan",
+      versions: [
+        [
+          "十九大二十大"
+        ]
+      ]
+    },
+    {
+      stem: "从1927年到1930年上半年，中国共产党领导的农村革命根据地和红军得到了迅速发展，其根本措施是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "开展打土豪分田地的土地革命"
+        ]
+      ]
+    },
+    {
+      stem: "从1956年到1966年，我国处于()",
+      type: "danxuan",
+      versions: [
+        [
+          "开始全面建设社会主义时期"
+        ]
+      ]
+    },
+    {
+      stem: "从北伐战争到抗日战争时期，国民政府所在地迁移的顺序是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "广州—武汉—南京—重庆"
+        ]
+      ]
+    },
+    {
+      stem: "从大革命失败到土地革命战争兴起的转折是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "八七会议"
+        ]
+      ]
+    },
+    {
+      stem: "从规模和次数上看，第二次国内革命战争时期的工人运动不如第一次国内革命战争时期，其主要原因是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中共斗争策略的改变"
+        ]
+      ]
+    },
+    {
+      stem: "从全面建成小康社会到基本实现现代化，再到全面建成____，是新时代中国特色社会主义发展的战略安排。",
+      type: "danxuan",
+      versions: [
+        [
+          "社会主义现代化强国"
+        ]
+      ]
+    },
+    {
+      stem: "从现在到二〇二〇年，是全面建成小康社会______。",
+      type: "danxuan",
+      versions: [
+        [
+          "决胜期"
+        ]
+      ]
+    },
+    {
+      stem: "从新民主主义向社会主义过渡阶段，中国政府采取了没收官僚资本的措施。此项举措一方面具有民主革命的性质，另一方面具有的性质是()",
+      type: "danxuan",
+      versions: [
+        [
+          "社会主义革命"
+        ]
+      ]
+    },
+    {
+      stem: "打响武装反抗国民党反动派第一枪的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "南昌起义"
+        ]
+      ]
+    },
+    {
+      stem: "大革命高潮的起点是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "五卅运动"
+        ]
+      ]
+    },
+    {
+      stem: "大革命开始时的革命根据地在何处？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "广东"
+        ]
+      ]
+    },
+    {
+      stem: "大革命失败后，中国革命能够坚持和发展的根本原因是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国共产党依靠和领导农民进行土地革命"
+        ]
+      ]
+    },
+    {
+      stem: "大革命失败后，中国国内阶级关系发生变化，这主要是指(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国共对峙取代了南北对峙"
+        ]
+      ]
+    },
+    {
+      stem: "大革命时期的统一战线和抗日民族统一战线(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "皆有各阶级阶层广泛参加"
+        ]
+      ]
+    },
+    {
+      stem: "大革命中哪一城市的工人阶级接连举行了三次武装起义？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "上海"
+        ]
+      ]
+    },
+    {
+      stem: "党的____是党的根本性建设，决定党的建设方向和效果。",
+      type: "danxuan",
+      versions: [
+        [
+          "政治建设"
+        ]
+      ]
+    },
+    {
+      stem: "党的十一届三中全会是伟大的历史转折，其根本原因是",
+      type: "danxuan",
+      versions: [
+        [
+          "作出实行改革开放的决策"
+        ]
+      ]
+    },
+    {
+      stem: "党的十一届三中全会之前，已成功地实现了党的",
+      type: "danxuan",
+      versions: [
+        [
+          "思想路线的转移"
+        ]
+      ]
+    },
+    {
+      stem: "到1919年五四运动之前，中国的产业工人已达(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "200万"
+        ]
+      ]
+    },
+    {
+      stem: "邓小平同志多次谈到，新中国建立以来，我国的社会主义建设取得了巨大的成就，但也犯过“左”的或右的错误，“左”是主要的。其中，时间最长、影响最严重的“左”的错误是()",
+      type: "danxuan",
+      versions: [
+        [
+          "文化大革命"
+        ]
+      ]
+    },
+    {
+      stem: "邓小平在1984年提出：“统一后，台湾仍搞它的资本主义，大陆搞社会主义，但是是一个统一的中国。”上述观点表明",
+      type: "danxuan",
+      versions: [
+        [
+          "解决台湾问题的前提是一个中国"
+        ]
+      ]
+    },
+    {
+      stem: "帝国主义列强对中国的争夺和瓜分的图谋达到高潮是在 (  )",
+      type: "danxuan",
+      versions: [
+        [
+          "甲午战争"
+        ]
+      ]
+    },
+    {
+      stem: "第二次国内革命战争时期，中国共产党领导的土地革命取得胜利的根本保证是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "制定了正确的土地革命路线"
+        ]
+      ]
+    },
+    {
+      stem: "第二次鸦片战争中，“既是帮凶，又是单独作案凶犯”的国家是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "俄国"
+        ]
+      ]
+    },
+    {
+      stem: "第三届全国人民代表大会提出()的宏伟目标。",
+      type: "danxuan",
+      versions: [
+        [
+          "“四个现代化”"
+        ]
+      ]
+    },
+    {
+      stem: "第五次反“围剿”的失败充分证明了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国共产党的正确领导是红色政权存在的最重要条件"
+        ]
+      ]
+    },
+    {
+      stem: "第一次国共合作采取了共产党以个人身份加入国民党的“党内合作”方式，最早提出这种方式的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "共产国际"
+        ]
+      ]
+    },
+    {
+      stem: "第一次国共合作全面破裂，大革命最终失败的标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "“七一五”分共事件"
+        ]
+      ]
+    },
+    {
+      stem: "第一次国共合作形成的标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民党“一大”"
+        ]
+      ]
+    },
+    {
+      stem: "第一次整风运动的主要任务是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "反对主观主义"
+        ]
+      ]
+    },
+    {
+      stem: "第一个五年计划中，重工业项目集中建设在()",
+      type: "danxuan",
+      versions: [
+        [
+          "东北地区"
+        ]
+      ]
+    },
+    {
+      stem: "东方会议后，日本制造了臭名昭著的(  )，提出了对外扩张的总体战略",
+      type: "danxuan",
+      versions: [
+        [
+          "《田中奏折》"
+        ]
+      ]
+    },
+    {
+      stem: "渡江战役的起止地点为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "东起江阴，西至湖口"
+        ]
+      ]
+    },
+    {
+      stem: "对“民权主义”理解正确的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "进行政治革命，推翻封建帝制，建立资产阶级共和国"
+        ]
+      ]
+    },
+    {
+      stem: "对1924－1927年大革命性质的正确表述是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "革命统一战线领导的反帝反封建的民主主义革命"
+        ]
+      ]
+    },
+    {
+      stem: "对第一次国共合作起了促进的共产国际派遣人员是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "马林"
+        ]
+      ]
+    },
+    {
+      stem: "对鸦片战争时期新思想的时代特点分析，比较是全面的是 (  )",
+      type: "danxuan",
+      versions: [
+        [
+          "向西方学习，又带有浓厚的封建纲常色彩"
+        ]
+      ]
+    },
+    {
+      stem: "二七惨案后，中国工人运动掀起的全国范围的大革命高潮起始于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "五卅运动"
+        ]
+      ]
+    },
+    {
+      stem: "发挥社会主义协商民主重要作用。______是具有中国特色的制度安排，是社会主义协商民主的重要渠道和专门协商机构。",
+      type: "danxuan",
+      versions: [
+        [
+          "人民政协"
+        ]
+      ]
+    },
+    {
+      stem: "发展是解决我国一切问题的基础和关键，发展必须是科学发展，必须坚定不移贯彻____的发展理念。",
+      type: "danxuan",
+      versions: [
+        [
+          "创新、协调、绿色、开放、共享"
+        ]
+      ]
+    },
+    {
+      stem: "冯桂芬在《校邠庐抗议》中提出：“以中国之伦常名教为原本，辅以诸国富强之术。”下列人物中，其主张与冯桂芬的观点相似的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "李鸿章"
+        ]
+      ]
+    },
+    {
+      stem: "赋予自由贸易试验区更大改革自主权，探索建设______。",
+      type: "danxuan",
+      versions: [
+        [
+          "自由贸易港"
+        ]
+      ]
+    },
+    {
+      stem: "改革开放和现代化建设事业从计划经济体制向社会主义市场经济体制转变的标志是",
+      type: "danxuan",
+      versions: [
+        [
+          "邓小平南方谈话和中共十四大的召开"
+        ]
+      ]
+    },
+    {
+      stem: "革命派与保皇派的论战实质上反映了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "民主共和制与君主立宪制的矛盾"
+        ]
+      ]
+    },
+    {
+      stem: "共产党早期组织领导的第一个工会是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "上海机器工会"
+        ]
+      ]
+    },
+    {
+      stem: "关于社会主义三大改造的基本原则中，以下哪一项不属于此类原则？()",
+      type: "danxuan",
+      versions: [
+        [
+          "趁热打铁"
+        ]
+      ]
+    },
+    {
+      stem: "贯彻新发展理念，建设现代化经济体系，必须坚持质量第一、效益优先，以_______为主线。",
+      type: "danxuan",
+      versions: [
+        [
+          "供给侧结构性改革"
+        ]
+      ]
+    },
+    {
+      stem: "光绪帝支持维新变法运动的主要原因是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "不愿做亡国之君"
+        ]
+      ]
+    },
+    {
+      stem: "广州诗人张维屏在一首诗中描述：“三元里前声若雷，千众万众同时来。因义生愤愤生勇，乡民合力强徒催。……众夷相视忽变色，黑旗死仗难生还。”诗人描述的事件(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "显示了中国人民反对外来侵略的英雄气概"
+        ]
+      ]
+    },
+    {
+      stem: "规定割让香港岛的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《南京条约》"
+        ]
+      ]
+    },
+    {
+      stem: "规定在中国通商口岸可以投资设厂的条约是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《马关条约》"
+        ]
+      ]
+    },
+    {
+      stem: "国共十年对峙前期，中共建立的革命根据地主要集中在江南地区，主要是因为这一地区(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民大革命时期有良好的群众基础"
+        ]
+      ]
+    },
+    {
+      stem: "国家安全是安邦定国的重要基石，______是全国各族人民根本利益所在。",
+      type: "danxuan",
+      versions: [
+        [
+          "维护国家安全"
+        ]
+      ]
+    },
+    {
+      stem: "国民大革命取得的最突出的成就是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "基本推翻了北洋军阀的统治"
+        ]
+      ]
+    },
+    {
+      stem: "国民党军队主力基本上被消灭，是在之后(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "三大战役"
+        ]
+      ]
+    },
+    {
+      stem: "国民党四大家族官僚资本的性质是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "封建的买办的国家垄断资本主义"
+        ]
+      ]
+    },
+    {
+      stem: "国民党在全国的统治建立后，官僚资本的垄断活动首先和主要是从(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "金融业方面开始的"
+        ]
+      ]
+    },
+    {
+      stem: "国民党政权统治中国人民达(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "22年"
+        ]
+      ]
+    },
+    {
+      stem: "过去五年，经济保持中高速增长，在世界主要国家中名列前茅，国内生产总值从五十四万亿元增长到____万亿元，稳居世界第二，对世界经济增长贡献率超过百分之三十。",
+      type: "danxuan",
+      versions: [
+        [
+          "八十"
+        ]
+      ]
+    },
+    {
+      stem: "红军是(  )年开始长征。",
+      type: "danxuan",
+      versions: [
+        [
+          "1934"
+        ]
+      ]
+    },
+    {
+      stem: "淮海战役的中心和渡江战役东面起点分别是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "徐州和江阴"
+        ]
+      ]
+    },
+    {
+      stem: "淮海战役是国共军队的又一次大决战，其中心是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "徐州"
+        ]
+      ]
+    },
+    {
+      stem: "黄浦军校的政治部主任是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "周恩来"
+        ]
+      ]
+    },
+    {
+      stem: "黄浦军校同一切旧式军校的根本区别在于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "把政治教育提到和军事训练同等重要的地位"
+        ]
+      ]
+    },
+    {
+      stem: "继兴中会之后，资产阶级革命团体在各地陆续成立。其中，由黄兴为会长的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "华兴会"
+        ]
+      ]
+    },
+    {
+      stem: "加快建立绿色生产和消费的法律制度和政策导向，建立健全____的经济体系。",
+      type: "danxuan",
+      versions: [
+        [
+          "绿色低碳循环发展"
+        ]
+      ]
+    },
+    {
+      stem: "加快完善社会主义市场经济体制。经济体制改革必须以________和________为重点，实现产权有效激励、要素自由流动、价格反应灵活、竞争公平有序、企业优胜劣汰。",
+      type: "danxuan",
+      versions: [
+        [
+          "完善产权制度要素市场化配置"
+        ]
+      ]
+    },
+    {
+      stem: "加强对生态文明建设的总体设计和组织领导，设立________机构。",
+      type: "danxuan",
+      versions: [
+        [
+          "国有自然资源资产管理和自然生态监管"
+        ]
+      ]
+    },
+    {
+      stem: "加强人民当家作主制度保障。______是坚持党的领导、人民当家作主、依法治国有机统一的根本政治制度安排。",
+      type: "danxuan",
+      versions: [
+        [
+          "人民代表大会制度"
+        ]
+      ]
+    },
+    {
+      stem: "家庭联产承包责任制实行以后，农民对集体所有的土地具有充分的",
+      type: "danxuan",
+      versions: [
+        [
+          "经营自主权"
+        ]
+      ]
+    },
+    {
+      stem: "甲午中日战争中，日军实行野蛮大屠杀的地点是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "旅顺"
+        ]
+      ]
+    },
+    {
+      stem: "坚持党的领导、人民当家作主、依法治国有机统一。_______是社会主义民主政治的本质特征。",
+      type: "danxuan",
+      versions: [
+        [
+          "人民当家作主"
+        ]
+      ]
+    },
+    {
+      stem: "坚持反腐败无禁区、全覆盖、零容忍，坚定不移“打虎”、“拍蝇”、“猎狐”，____的目标初步实现，____的笼子越扎越牢，____的堤坝正在构筑，反腐败斗争压倒性态势已经形成并巩固发展。",
+      type: "danxuan",
+      versions: [
+        [
+          "不敢腐不能腐不想腐"
+        ]
+      ]
+    },
+    {
+      stem: "坚决防止和反对_________，坚决防止和反对宗派主义、圈子文化、码头文化，坚决反对搞两面派、做两面人。",
+      type: "danxuan",
+      versions: [
+        [
+          "个人主义、分散主义、自由主义、本位主义、好人主义"
+        ]
+      ]
+    },
+    {
+      stem: "建国以后，人民政府没收官僚资本，这一措施()",
+      type: "danxuan",
+      versions: [
+        [
+          "兼有新民主主义革命和社会主义革命性质"
+        ]
+      ]
+    },
+    {
+      stem: "建设______是中华民族伟大复兴的基础工程。",
+      type: "danxuan",
+      versions: [
+        [
+          "教育强国"
+        ]
+      ]
+    },
+    {
+      stem: "建设现代化经济体系，必须把发展经济的着力点放在______上，把提高供给体系质量作为主攻方向，显著增强我国经济质量优势。",
+      type: "danxuan",
+      versions: [
+        [
+          "实体经济"
+        ]
+      ]
+    },
+    {
+      stem: "较早通过翻译西方著作向国人介绍西方社会进化论的学者是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "严复"
+        ]
+      ]
+    },
+    {
+      stem: "揭开了改革开放的序幕，标志着中国进入了改革开放和社会主义现代化建设新时期的重大事件是",
+      type: "danxuan",
+      versions: [
+        [
+          "中共十一届三中全会"
+        ]
+      ]
+    },
+    {
+      stem: "揭开维新变法运动序幕的事件是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "公车上书"
+        ]
+      ]
+    },
+    {
+      stem: "解放战争时期，解放军收复延安是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "进行战略反攻期间"
+        ]
+      ]
+    },
+    {
+      stem: "解放战争时期，毛泽东提出“一切反动派都是纸老虎”的著名论断，其主要依据是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民政府腐败不得人心"
+        ]
+      ]
+    },
+    {
+      stem: "解放战争时期，由刘伯承、陈毅、邓小平指挥的，为解放长江以南各省奠定基础的战役是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "淮海战役"
+        ]
+      ]
+    },
+    {
+      stem: "解放战争时期配合人民解放战争的第二条战线是指(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民党统治区广大爱国学生群众为先锋的人民民主运动"
+        ]
+      ]
+    },
+    {
+      stem: "解放战争以后，国民党残余势力退往(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "台湾"
+        ]
+      ]
+    },
+    {
+      stem: "解放战争中，三大战役胜利的战略意义在于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "基本消灭了国民党军队的主力"
+        ]
+      ]
+    },
+    {
+      stem: "解决台湾问题、实现祖国完全统一，是全体中华儿女____，是中华民族____所在。",
+      type: "danxuan",
+      versions: [
+        [
+          "共同愿望根本利益"
+        ]
+      ]
+    },
+    {
+      stem: "近代史上外国在中国(  )建立了第一块租界地",
+      type: "danxuan",
+      versions: [
+        [
+          "上海"
+        ]
+      ]
+    },
+    {
+      stem: "近代以来的中国历史有力地证明，只有(  )才能领导和团结中国各族人民不断取得中华民族伟大复兴的新胜利。",
+      type: "danxuan",
+      versions: [
+        [
+          "中国共产党"
+        ]
+      ]
+    },
+    {
+      stem: "近代以来中国人民第一次从帝国主义手中收回被侵略的一些侵略权益是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "汉口、九江英租界"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国产生的新的被压迫阶级是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "工人阶级"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国第一个领导资产阶级革命的全国性政党是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "同盟会"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国派遣第一批留学生是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "洋务运动时期"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国人民斗争的主要出发点是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "挽救中华民族的危亡"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国人数最多的被剥削阶级是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "农民阶级"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国首先喊出“振兴中华”口号的人是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "孙中山"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国维新思想的先驱者是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "魏源"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国一些进步思想家主张进行政治制度的改革。第一次提出“设投票箱，由公众选举官吏”的思想家及其论著是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "洪仁玕的《资政新篇》"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国资本主义的初步发展是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "甲午战争以后"
+        ]
+      ]
+    },
+    {
+      stem: "近代中外反动势力开始勾结起来是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "第二次鸦片战争以后"
+        ]
+      ]
+    },
+    {
+      stem: "进入社会主义阶段后，毛泽东提出的正确处理中国共产党同各民主党派关系的方针是()",
+      type: "danxuan",
+      versions: [
+        [
+          "长期共存，互相监督"
+        ]
+      ]
+    },
+    {
+      stem: "经过长期努力，中国特色社会主义进入了新时代，这是我国发展新的____。",
+      type: "danxuan",
+      versions: [
+        [
+          "历史方位"
+        ]
+      ]
+    },
+    {
+      stem: "经济体制改革取得突破性进展，首先是在",
+      type: "danxuan",
+      versions: [
+        [
+          "农村"
+        ]
+      ]
+    },
+    {
+      stem: "井冈山根据地的建立与巩固(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "开辟了农村包围城市，武装夺取政权的道路"
+        ]
+      ]
+    },
+    {
+      stem: "井冈山时期，毛泽东提出红色政权存在与发展必须坚持(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "武装斗争、土地革命、根据地建设"
+        ]
+      ]
+    },
+    {
+      stem: "军队是要准备打仗的，一切工作都必须坚持____标准，向能打仗、打胜仗聚焦。",
+      type: "danxuan",
+      versions: [
+        [
+          "战斗力"
+        ]
+      ]
+    },
+    {
+      stem: "开始的关于真理标准问题的大讨论，是继延安整风之后又一场马克思主义思想解放运动。",
+      type: "danxuan",
+      versions: [
+        [
+          "1978年"
+        ]
+      ]
+    },
+    {
+      stem: "康有为把西方资本主义的政治学说同传统的儒家思想结合，宣传维新变法的道理。这反映出的根本问题是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国民族资产阶级具有软弱性"
+        ]
+      ]
+    },
+    {
+      stem: "康有为等人建立的具有资产阶级政党性质的团体是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "保国会"
+        ]
+      ]
+    },
+    {
+      stem: "康有为向光绪帝呈递的《应诏统筹全局折》实际上是维新派的施政纲领，因为它(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "提出了各方面具体的变法建议"
+        ]
+      ]
+    },
+    {
+      stem: "抗解放战争时期，毛泽东说：“蒋介石两个拳头（陕北和山东）这么一伸，他的胸膛就露出来了。所以，我们的战略就是要把这两个拳头紧紧拖住，对准他的胸膛插上一刀。”这里说的“胸膛插上一刀”指的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "千里跃进大别山"
+        ]
+      ]
+    },
+    {
+      stem: "抗日民族统一战线正式建立的标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民党公布中共提交的国共合作宣言"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争爆发后中共建立的第一个敌后抗日根据地是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "晋察冀根据地"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争后，积极支持蒋介石阴谋发动反共反人民内战的国家是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "美国"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争进人相持阶段后，日本帝国主义对国民政府采取的策略是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "以政治诱降为主，军事打击为辅"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争期间，新加坡成立了由(  )为主席的华侨筹赈祖国难民总会。",
+      type: "danxuan",
+      versions: [
+        [
+          "陈嘉庚"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争胜利后，国共两党举行的和平谈判有。(  )①重庆谈判  ②北平谈判 ③南北议和  ④西安谈判",
+      type: "danxuan",
+      versions: [
+        [
+          "①②"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争胜利后，美国实行扶蒋反共政策的根本目的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "控制中国，推行全球战略"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争胜利后，为避免内战、争取和平，中囯共产党同国民党政府进行和平谈判，史称(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "重庆谈判"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争胜利后，中囯共产党同国民党政府进行重庆谈判，国共双方签订了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《双十协定》"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争胜利后初期，中共的主要政治任务是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "争取和平民主，反对内战独裁"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争中，据不完全统计，中国军民伤亡总数达(  )万人",
+      type: "danxuan",
+      versions: [
+        [
+          "3500"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争中，日军在海外作战中损失的287万人中，有(  )余人伤亡在中国战场。",
+      type: "danxuan",
+      versions: [
+        [
+          "150万"
+        ]
+      ]
+    },
+    {
+      stem: "抗战初期，国民党正面战场的多次战役最重要意义在于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "粉碎了日军速战速决的侵略计划"
+        ]
+      ]
+    },
+    {
+      stem: "抗战初期两条不同抗战路线的根本区别是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "是否依靠人民群众"
+        ]
+      ]
+    },
+    {
+      stem: "抗战进入相持阶段后，中国人民在华北给日本侵略者沉重打击的一次军事行动是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "百团大战"
+        ]
+      ]
+    },
+    {
+      stem: "抗战胜利初期，中国共产党的主要政治任务是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "争取和平民主，反对内战独裁"
+        ]
+      ]
+    },
+    {
+      stem: "抗战胜利后，国际形势对中国革命非常不利的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "美国推行全球扩张政策"
+        ]
+      ]
+    },
+    {
+      stem: "抗战时期，中国共产党的土地政策是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "减租减息"
+        ]
+      ]
+    },
+    {
+      stem: "科举制是清政府在下列哪次活动中废除的？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "清末“新政”"
+        ]
+      ]
+    },
+    {
+      stem: "李大钊在《庶民的胜利》中写道：“……须知这种潮流，是只能迎，不可抗拒的。”这种潮流是指(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "社会主义革命"
+        ]
+      ]
+    },
+    {
+      stem: "力争到二〇三五年____国防和军队现代化，到本世纪中叶把人民军队____世界一流军队。",
+      type: "danxuan",
+      versions: [
+        [
+          "基本实现全面建成"
+        ]
+      ]
+    },
+    {
+      stem: "两次鸦片战争后，按当时清朝的行政区划，开放口岸最多的行省是 (  )",
+      type: "danxuan",
+      versions: [
+        [
+          "福建省"
+        ]
+      ]
+    },
+    {
+      stem: "列强未能瓜分中国的根本原因在于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中华民族不屈不挠的反侵略斗争"
+        ]
+      ]
+    },
+    {
+      stem: "刘伯承、邓小平率领的晋冀鲁豫野战军主力挺进大别山，揭开人民战争战略进攻序幕的时间是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "1947年6底"
+        ]
+      ]
+    },
+    {
+      stem: "马克思主义学说在19世纪40年代创立以后，在长时间里，其影响主要限于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "欧洲"
+        ]
+      ]
+    },
+    {
+      stem: "麦克纳尔评价慈禧太后在镇南关大捷后的态度是“不管她的英勇的部队在帝国边境上所取得的胜利，而只是想起她带到家里来的不愉快的庞大的战争消费，只是想起好些使她自己不舒服的事情。因此，……她比过去更加急迫的要立刻签订和批准这个条约。”这反映出慈禧“乘胜即收”的根本原因在于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "害怕战争会削弱自己的统治力量"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东发动“文化大革命”的主要论点可集中概括为()",
+      type: "danxuan",
+      versions: [
+        [
+          "“无产阶级专政下继续革命的理论”"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东发动的“文化大革命”的导火线是()",
+      type: "danxuan",
+      versions: [
+        [
+          "《评新编历史剧〈海瑞罢官〉》的发表"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东认为：游击战争在抗日战争中具有(  )地位",
+      type: "danxuan",
+      versions: [
+        [
+          "战略"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东说： “这一次我们去得好，击破国民党说共产党不要和平，不要团结的谣言。”这里的“这一次”是指(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "赴重庆谈判"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东为新华社写的1949年新年献词是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《将革命进行到底》"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东在《反对党八股》中指出，前期新文化运动的领导人物“对于现状，对于历史，对于外国事物，……所谓坏就是绝对的坏，一切皆坏；所谓的好，就是绝对的好，一切皆好”。造成这种状况的主要原因是他们(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "没有马克思主义的批判精神"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东在《论持久战》中指出，中国抗日战争取得胜利最关键的阶段是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "战略相持阶段"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东在1927年中共八七会议上提出的著名论断是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "须知政权是由枪杆子中取得的"
+        ]
+      ]
+    },
+    {
+      stem: "民主革命者吴玉章说：“从辛亥革命起，我们为了推翻清朝而迁就袁世凯，后来为了反对北洋军阀而利用西南军阀，再后来为了抵制西南军阀，而培植陈炯明，最后陈炯明叛变了。这样看来，从前的一套革命老方法非改变不可，我们要从头做起”。这表明资产阶级革命党人要改变(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "革命依靠力量"
+        ]
+      ]
+    },
+    {
+      stem: "某思想家在1925年提到世人对他的评价：“自戊戌以来，旧则攻吾太新；新则攻吾太旧……”该思想家是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "康有为"
+        ]
+      ]
+    },
+    {
+      stem: "南昌起义、秋收起义、广州起义中得出的深刻教训是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "走适合中国国情的革命道路"
+        ]
+      ]
+    },
+    {
+      stem: "南京临时政府中占领导和主体地位的派别是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "资产阶级革命派"
+        ]
+      ]
+    },
+    {
+      stem: "能够比较典型反映太平天国农民政权特点的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《天朝田亩制度》"
+        ]
+      ]
+    },
+    {
+      stem: "七届二中全会召开的背景是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民党主力部队被消灭"
+        ]
+      ]
+    },
+    {
+      stem: "前期新文化运动与资产阶级改良派、革命派思想相比，就其作用而言，主要“新”在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "动摇了封建正统思想的统治地位"
+        ]
+      ]
+    },
+    {
+      stem: "清末“预备立宪”的根本目的在于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "延续清政府的统治"
+        ]
+      ]
+    },
+    {
+      stem: "清末倡议变法的维新派领袖是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "康有为"
+        ]
+      ]
+    },
+    {
+      stem: "清政府的海军主力是哪一支舰队？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "北洋水师"
+        ]
+      ]
+    },
+    {
+      stem: "清政府规定的预备立宪的期限是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "9年"
+        ]
+      ]
+    },
+    {
+      stem: "清政府在鸦片战争中失败的根本原因是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "清朝封建制度的腐朽"
+        ]
+      ]
+    },
+    {
+      stem: "全党必须牢记，______的问题，是检验一个政党、一个政权性质的试金石。",
+      type: "danxuan",
+      versions: [
+        [
+          "为什么人"
+        ]
+      ]
+    },
+    {
+      stem: "全国抗战初期，国共合作最典型的战役是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "太原会战"
+        ]
+      ]
+    },
+    {
+      stem: "全国土地改革以后分配给农民的土地()",
+      type: "danxuan",
+      versions: [
+        [
+          "归农民所有"
+        ]
+      ]
+    },
+    {
+      stem: "全面抗战爆发后，中国军队取得的首次大捷是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "平型关战役"
+        ]
+      ]
+    },
+    {
+      stem: "确保到______我国现行标准下农村贫困人口实现脱贫，贫困县全部摘帽，解决区域性整体贫困，做到脱真贫、真脱贫。",
+      type: "danxuan",
+      versions: [
+        [
+          "二〇二〇年"
+        ]
+      ]
+    },
+    {
+      stem: "确立中国共产党对军队的绝对领导的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "三湾改编"
+        ]
+      ]
+    },
+    {
+      stem: "热情讴歌革命的文章《革命军》的作者是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "邹容"
+        ]
+      ]
+    },
+    {
+      stem: "人民解放军解放南京的时间是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "1949年4月23日"
+        ]
+      ]
+    },
+    {
+      stem: "人民解放军同国民党进行主力决战的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "三大战役"
+        ]
+      ]
+    },
+    {
+      stem: "人民解放军由战略防御转入战略进攻的事件是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "挺进大别山"
+        ]
+      ]
+    },
+    {
+      stem: "人民解放战争时期，国民党的统治在不到三年的时间就被推翻。其根本原因是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "政治孤立，失去民心"
+        ]
+      ]
+    },
+    {
+      stem: "日本对台湾进行了(  )年的殖民统治",
+      type: "danxuan",
+      versions: [
+        [
+          "50"
+        ]
+      ]
+    },
+    {
+      stem: "日本投降后蒋介石三次电邀毛泽东去重庆谈判的主要原因是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "发动内战准备不足"
+        ]
+      ]
+    },
+    {
+      stem: "日军占领南京后，制造震惊世界的大屠杀，被杀害的中国人达(  )余万",
+      type: "danxuan",
+      versions: [
+        [
+          "30"
+        ]
+      ]
+    },
+    {
+      stem: "日寇在中国不断挑起事变，进而发动全面战争，下列事变发生在上海的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "一·二八事变和八·一三事变"
+        ]
+      ]
+    },
+    {
+      stem: "如果给下面三个人物配一个共同的主题，下列哪一项最合适(  )  李鸿章  曾国藩  张謇",
+      type: "danxuan",
+      versions: [
+        [
+          "推动近代工业发展的关键人物"
+        ]
+      ]
+    },
+    {
+      stem: "三大战役歼灭和改编敌人的数量按由多到少的顺序排列，正确的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "淮海、平津、辽沈战役"
+        ]
+      ]
+    },
+    {
+      stem: "三大战役中和平解放的城市是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "北平"
+        ]
+      ]
+    },
+    {
+      stem: "三民主义要解决的主要问题是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "封建主义和人民大众的矛盾"
+        ]
+      ]
+    },
+    {
+      stem: "山西太原县清代举人刘大鹏（1857—1943年）所著的《退想斋日记》记载：“倭夷入寇，我军征剿不力，望风溃退，爵相一意立和。”反映的历史事件是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "甲午战争"
+        ]
+      ]
+    },
+    {
+      stem: "商务印书馆是我国近代著名的民族企业，清光绪二十三年(1897年) 创办于上海，1954年迁北京。在香港、新加坡等地有分馆。其创建的主要背景是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "清政府放宽对民间设厂的限制"
+        ]
+      ]
+    },
+    {
+      stem: "社会主义改造的基本完成，使我国农业由()",
+      type: "danxuan",
+      versions: [
+        [
+          "农民土地私有制转变为社会主义集体所有制"
+        ]
+      ]
+    },
+    {
+      stem: "社会主义改造基本完成后，中国社会的中心任务是()",
+      type: "danxuan",
+      versions: [
+        [
+          "集中力量发展生产力，建设社会主义现代化强国"
+        ]
+      ]
+    },
+    {
+      stem: "社会主义制度在我国基本建立的标志是()",
+      type: "danxuan",
+      versions: [
+        [
+          "三大改造的完成"
+        ]
+      ]
+    },
+    {
+      stem: "深化机构和行政体制改革。转变政府职能，深化简政放权，创新监管方式，增强政府公信力和执行力，建设人民满意的______政府。",
+      type: "danxuan",
+      versions: [
+        [
+          "服务型"
+        ]
+      ]
+    },
+    {
+      stem: "深化依法治国实践。成立中央全面______领导小组，加强对法治中国建设的统一领导。",
+      type: "danxuan",
+      versions: [
+        [
+          "依法治国"
+        ]
+      ]
+    },
+    {
+      stem: "深刻认识党面临的________的尖锐性和严峻性，坚持问题导向，保持战略定力，推动全面从严治党向纵深发展。",
+      type: "danxuan",
+      versions: [
+        [
+          "精神懈怠危险、能力不足危险、脱离群众危险、消极腐败危险"
+        ]
+      ]
+    },
+    {
+      stem: "十九大的主题是：不忘初心，____，高举中国特色社会主义伟大旗帜，决胜全面建成小康社会，夺取新时代中国特色社会主义伟大胜利，为实现中华民族伟大复兴的中国梦不懈奋斗。",
+      type: "danxuan",
+      versions: [
+        [
+          "牢记使命"
+        ]
+      ]
+    },
+    {
+      stem: "十一届三中全会后，农村改革和城市经济体制改革的相同点是",
+      type: "danxuan",
+      versions: [
+        [
+          "所有权和经营权分开，克服分配中的平均主义"
+        ]
+      ]
+    },
+    {
+      stem: "十一届三中全会后的经济体制改革的前提是",
+      type: "danxuan",
+      versions: [
+        [
+          "坚持社会主义制度"
+        ]
+      ]
+    },
+    {
+      stem: "十一届三中全会确立的基本国策是",
+      type: "danxuan",
+      versions: [
+        [
+          "改革开放"
+        ]
+      ]
+    },
+    {
+      stem: "十一届三中全会以后，我国城市经济体制改革的最初环节是",
+      type: "danxuan",
+      versions: [
+        [
+          "逐步扩大企业自主权"
+        ]
+      ]
+    },
+    {
+      stem: "十一届三中全会以后，我国实行对外开放的根本目的是",
+      type: "danxuan",
+      versions: [
+        [
+          "发展我国的社会主义经济"
+        ]
+      ]
+    },
+    {
+      stem: "十一届三中全会以后我国农村改革的主要发展方向是()①专门化②商品化③集体化④社会化",
+      type: "danxuan",
+      versions: [
+        [
+          "①②④"
+        ]
+      ]
+    },
+    {
+      stem: "实施共建“一带一路”倡议，发起创办亚洲基础设施投资银行，设立丝路基金，举办首届“一带一路”国际合作高峰论坛、亚太经合组织领导人非正式会议、二十国集团领导人____峰会、金砖国家领导人____会晤、亚信峰会。",
+      type: "danxuan",
+      versions: [
+        [
+          "杭州厦门"
+        ]
+      ]
+    },
+    {
+      stem: "实现“两个一百年”奋斗目标、实现中华民族伟大复兴的中国梦，不断提高人民生活水平，必须坚定不移把_____作为党执政兴国的第一要务。",
+      type: "danxuan",
+      versions: [
+        [
+          "发展"
+        ]
+      ]
+    },
+    {
+      stem: "使第一次工人运动由高潮转向低潮的事件是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "二七惨案"
+        ]
+      ]
+    },
+    {
+      stem: "适应世界新军事革命发展趋势和国家安全需求，提高建设质量和效益，确保到二〇二〇年基本实现____，____建设取得重大进展，____有大的提升。",
+      type: "danxuan",
+      versions: [
+        [
+          "机械化信息化战略能力"
+        ]
+      ]
+    },
+    {
+      stem: "树立____是核心战斗力的思想，推进重大技术创新、自主创新，加强军事人才培养体系建设，建设创新型人民军队。",
+      type: "danxuan",
+      versions: [
+        [
+          "科技"
+        ]
+      ]
+    },
+    {
+      stem: "说辛亥革命失败了，主要是指它(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "没有完成反帝反封建的任务"
+        ]
+      ]
+    },
+    {
+      stem: "宋庆龄说：“孙中山和共产党之间具有历史意义的合作不是偶然的，它是当时的国际局势和中国本身的内部条件造成的。”这里说的“内部条件”，主要是指(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "“打倒列强，除军阀”成为全国人民的共同心愿"
+        ]
+      ]
+    },
+    {
+      stem: "随着近代中国从封建社会逐步演变为半殖民地半封建社会，地主阶级本身也发生了某些变化，出现了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "官僚地主和城居地主"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山建立的第一个资产阶级革命团体是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "兴中会"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山说：“国民党在堕落中死亡，因此要救活它，就需要新鲜血液。”为此他采取的主要措施是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "以党内合作方式同共产党合作"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山所说的社会革命是指(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "平均地权"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山提出的三民主义之民族主义的内容包括(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "驱除鞑虏，恢复中华"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山提出的资产阶级民主革命纲领后来称为“三民主义”，即(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "民族主义、民权主义、民生主义"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山在(  )中第一次将同盟会的纲领概括为民族民权、民生三民主义。",
+      type: "danxuan",
+      versions: [
+        [
+          "《民报》发刊词"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国的领导骨干主要是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "客家人"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国的最高领导者是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "洪秀全"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国定都于何处？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "南京"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国后期，提出《资政新篇》这一具有资本主义色彩改革方案的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "洪仁玕"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国失败的根本原因是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "农民阶级的局限性"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国由盛转衰的标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "天京事变"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国运动发展过程中，放弃了建立在绝对平均主义基础上的公有制，而承认了私有制，这一转变表明了太平天国(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "能够顺应形势的发展和变化"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国运动和义和团运动对中国社会发展所起的共同作用是：(  )\n①直接推进了中国社会近代化进程　②客观上促进了清政府的改革 ③促进了中国人民的思想解放　④打击了西方殖民者的侵略势力",
+      type: "danxuan",
+      versions: [
+        [
+          "②④"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国运动之所以是几千年来中国农民战争的最高峰，最主要是因为 (  )",
+      type: "danxuan",
+      versions: [
+        [
+          "思想、组织水平高于历次农民战争"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国在1853年冬颁布的纲领性文件是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "天朝田亩制度》"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国最大的战略失误是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "偏师北伐"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国最先分封的五王之中，哪一位最先牺牲？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "南王"
+        ]
+      ]
+    },
+    {
+      stem: "谭嗣同在戊戌维新时期撰写的宣传变法维新主张的著作是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《仁学》"
+        ]
+      ]
+    },
+    {
+      stem: "提出把法制建设与道德建设、依法治国与以德治国紧密结合起来，促进物质文明与精神文明协调发展的文献是",
+      type: "danxuan",
+      versions: [
+        [
+          "《公民道德建设实施纲要》、"
+        ]
+      ]
+    },
+    {
+      stem: "同盟会发动的起义中，影响最大的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "孙中山、黄兴领导的广州黄花岗起义"
+        ]
+      ]
+    },
+    {
+      stem: "推动形成全面开放新格局。要以_____建设为重点，坚持引进来和走出去并重，遵循共商共建共享原则，加强创新能力开放合作，形成陆海内外联动、东西双向互济的开放格局。",
+      type: "danxuan",
+      versions: [
+        [
+          "“一带一路”"
+        ]
+      ]
+    },
+    {
+      stem: "推进_____，建设覆盖纪检监察系统的检举举报平台。强化不敢腐的震慑，扎牢不能腐的笼子，增强不想腐的自觉，通过不懈努力换来海晏河清、朗朗乾坤。",
+      type: "danxuan",
+      versions: [
+        [
+          "反腐败国家立法"
+        ]
+      ]
+    },
+    {
+      stem: "脱贫攻坚战取得决定性进展，____贫困人口稳定脱贫，贫困发生率从百分之十点二下降到百分之四以下。",
+      type: "danxuan",
+      versions: [
+        [
+          "六千多万"
+        ]
+      ]
+    },
+    {
+      stem: "外国侵略者火烧圆明园事件是发生在(  )中。",
+      type: "danxuan",
+      versions: [
+        [
+          "第二次鸦片战争"
+        ]
+      ]
+    },
+    {
+      stem: "皖南事变发生后，周恩来发表“千古奇冤，江南一叶，同室操戈，相煎何急?”的题词。这表明中共(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "揭露顽固派阴谋，坚持抗日民族统一战线"
+        ]
+      ]
+    },
+    {
+      stem: "皖系军阀段祺瑞执掌北京政府时，同日本政府签订了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "西原借款"
+        ]
+      ]
+    },
+    {
+      stem: "维新派代表了哪一个阶级的利益和要求？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "资产阶级"
+        ]
+      ]
+    },
+    {
+      stem: "维新派的目的是要在中国建立(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "君主立宪制"
+        ]
+      ]
+    },
+    {
+      stem: "为了冲破“两个凡是”的严重束缚，邓小平提出要完整地、准确地理解毛泽东思想的科学体系，强调毛泽东思想的精髓就是",
+      type: "danxuan",
+      versions: [
+        [
+          "实事求是"
+        ]
+      ]
+    },
+    {
+      stem: "为了更好地领导抗日战争，批驳“亡国论”和“速胜论”，在思想上和理论上武装全党、全军和全国人民，毛泽东于1938年5月发表的文章是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《论持久战》"
+        ]
+      ]
+    },
+    {
+      stem: "为了让对方支持他复辟帝制，袁世凯与哪个国家签定严重丧权辱国的“二十一条”？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "日本"
+        ]
+      ]
+    },
+    {
+      stem: "我国第一座生产载重汽车的制造厂位于()",
+      type: "danxuan",
+      versions: [
+        [
+          "长春"
+        ]
+      ]
+    },
+    {
+      stem: "我国经济已由______阶段转向______阶段，正处在转变发展方式、优化经济结构、转换增长动力的攻关期，建设现代化经济体系是跨越关口的迫切要求和我国发展的战略目标。",
+      type: "danxuan",
+      versions: [
+        [
+          "高速增长高质量发展"
+        ]
+      ]
+    },
+    {
+      stem: "我们呼吁，各国人民同心协力，构建人类命运共同体，建设______的世界。",
+      type: "danxuan",
+      versions: [
+        [
+          "持久和平、普遍安全、共同繁荣、开放包容、清洁美丽"
+        ]
+      ]
+    },
+    {
+      stem: "我们要建设的现代化是人与自然_____的现代化。",
+      type: "danxuan",
+      versions: [
+        [
+          "和谐共生"
+        ]
+      ]
+    },
+    {
+      stem: "我们要牢固树立社会主义生态文明观，推动形成______现代化建设新格局，为保护生态环境作出我们这代人的努力！",
+      type: "danxuan",
+      versions: [
+        [
+          "人与自然和谐发展"
+        ]
+      ]
+    },
+    {
+      stem: "五年来，我们统筹推进“____”总体布局、协调推进“____”战略布局，“十二五”规划胜利完成，“十三五”规划顺利实施，党和国家事业全面开创新局面。",
+      type: "danxuan",
+      versions: [
+        [
+          "五位一体四个全面"
+        ]
+      ]
+    },
+    {
+      stem: "五四爱国运动的左翼骨干。其代表为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "毛泽东"
+        ]
+      ]
+    },
+    {
+      stem: "五四以前的新文化运动的精神领袖。其代表除李大钊以外，就是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "陈独秀"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动的直接导火线是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "巴黎和会上中国的外交失败"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动的中心由北京转移到上海后，运动的新特点是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "工人阶级登上政治舞台"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动后期斗争的中心由北京转到(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "上海"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动前期的运动主力是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "学生"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动是一次真正的(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "群众运动"
+        ]
+      ]
+    },
+    {
+      stem: "武昌起义爆发后，列强的态度由准备武装干涉变为“严守中立”，后又变为扶植袁世凯策划“南北议和”，造成这一系列变化的决定性因素是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "帝国主义在华利益的得失"
+        ]
+      ]
+    },
+    {
+      stem: "武昌起义的主力是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "新军"
+        ]
+      ]
+    },
+    {
+      stem: "武昌起义后，立宪派和旧官僚投机革命，对革命形势的发展的影响是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "东南各省纷纷独立，清朝统治土崩瓦解"
+        ]
+      ]
+    },
+    {
+      stem: "武昌起义后成立湖北军政府推举的都督是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "黎元洪"
+        ]
+      ]
+    },
+    {
+      stem: "戊戌变法运动的突出历史功绩在于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "促进思想启蒙"
+        ]
+      ]
+    },
+    {
+      stem: "戊戌维新前维新派与守旧派的这场论战，实质上是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "资产阶级思想与封建主义思想在中国的第一次正面交锋"
+        ]
+      ]
+    },
+    {
+      stem: "西方列强侵略中国的目的是要把中国变成自己的(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "殖民地"
+        ]
+      ]
+    },
+    {
+      stem: "下列不属于中共一大通过的党纲内容的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "联合共产国际"
+        ]
+      ]
+    },
+    {
+      stem: "下列各项最能说明五四运动标志着新民主主义革命开始的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "无产阶级成为运动的主力军"
+        ]
+      ]
+    },
+    {
+      stem: '下列关于"九一八事变"影响，不正确的是(  )',
+      type: "danxuan",
+      versions: [
+        [
+          "它促使中共立即作出国共合作共同抗日的主张"
+        ]
+      ]
+    },
+    {
+      stem: "下列关于遵义会议的表述，不正确的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "彻底清算了王明“左”倾路线"
+        ],
+        [
+          '彻底清算了王明"左"倾错误路线的思想根源'
+        ]
+      ]
+    },
+    {
+      stem: "下列会议，结束了王明“左”倾冒险主义在党中央的统治的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "遵义会议"
+        ]
+      ]
+    },
+    {
+      stem: "下列抗战胜利后中国社会主要矛盾的理解正确的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国近代社会的两大矛盾仍然存在"
+        ]
+      ]
+    },
+    {
+      stem: "下列民主人士担任过中国民主同盟主席的(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "张澜"
+        ]
+      ]
+    },
+    {
+      stem: "下列哪个条约允许外国公使常驻北京(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《天津条约》"
+        ]
+      ]
+    },
+    {
+      stem: "下列哪一个条约并非第一次鸦片战争后签定的? (  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《北京条约》"
+        ]
+      ]
+    },
+    {
+      stem: "下列事件中，没有共产国际代表直接参与的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "南昌起义"
+        ]
+      ]
+    },
+    {
+      stem: "下列通商口岸开放的先后顺序是：(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "上海、汉口、天津、重庆"
+        ]
+      ]
+    },
+    {
+      stem: "下列土地政策符合1931年毛泽东制定的土地革命路线的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "“没收公共土地及地主阶级土地分配给农民所有”"
+        ]
+      ]
+    },
+    {
+      stem: "下列文献明确规定毛泽东思想为中国共产党指导思想的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          '中共"七大"通过的党章'
+        ]
+      ]
+    },
+    {
+      stem: "下列英国攫取的在华权益，通过片面最惠国待遇取得的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "在通商口岸租赁土地房屋并拥有居住权"
+        ]
+      ]
+    },
+    {
+      stem: "下列有关林则徐的评价，不正确的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "“师夷长技”是为了维护人民利益"
+        ]
+      ]
+    },
+    {
+      stem: "下面那一个事件标志着旧民主主义革命的终结(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "护法运动的失败"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命的中坚力量是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "留学生为骨干的青年知识分子"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命和国民大革命的失败是指(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "没有完成反帝反封建的任务"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命后，窃取革命果实的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "袁世凯"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命开始的标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "武昌起义"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命前后，帝国主义加紧对中国边疆地区的侵略，主要是利用了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国政局动荡，中央集权削弱"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命取得的最大成就是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "推翻了封建帝制"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命与戊戌维新运动失败的共同原因是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "不能依靠和发动人民群众"
+        ]
+      ]
+    },
+    {
+      stem: "新民主主义革命的开端是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "1919年爆发的五四爱国运动"
+        ]
+      ]
+    },
+    {
+      stem: "新民主主义社会是()",
+      type: "danxuan",
+      versions: [
+        [
+          "过渡性的社会"
+        ]
+      ]
+    },
+    {
+      stem: "新三民主义和中共在民主革命时期的纲领(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "在基本原则上是一致的"
+        ]
+      ]
+    },
+    {
+      stem: "新时代中国特色社会主义思想，明确坚持和发展中国特色社会主义，总任务是实现社会主义现代化和中华民族伟大复兴，在全面建成小康社会的基础上，分____在本世纪中叶建成富强民主文明和谐美丽的社会主义现代化强国。",
+      type: "danxuan",
+      versions: [
+        [
+          "两步走"
+        ]
+      ]
+    },
+    {
+      stem: "新时代中国特色社会主义思想，明确中国特色社会主义最本质的特征是____。",
+      type: "danxuan",
+      versions: [
+        [
+          "中国共产党领导"
+        ]
+      ]
+    },
+    {
+      stem: "新时期党的基本路线的思想开始形成于",
+      type: "danxuan",
+      versions: [
+        [
+          "中共十一届三中全会"
+        ]
+      ]
+    },
+    {
+      stem: "新时期以来，农村产业结构发生重大变化的标志是",
+      type: "danxuan",
+      versions: [
+        [
+          "乡镇企业的兴起"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动的基本口号(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "民主与科学"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动对中国革命产生的最深刻的影响是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "后期传播社会主义思想，成为知识分子拯救国家改造社会的思想武器"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动兴起的标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "陈独秀在上海创办《青年杂志》"
+        ]
+      ]
+    },
+    {
+      stem: "新文学运动的第一篇白话文小说是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《狂人日记》"
+        ]
+      ]
+    },
+    {
+      stem: "新中国成立之初的“过渡时期”是指新中国成立之初的“过渡时期”是指()",
+      type: "danxuan",
+      versions: [
+        [
+          "从建国到三大改造完成"
+        ]
+      ]
+    },
+    {
+      stem: "宣传新文化的主要刊物是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《新青年》"
+        ]
+      ]
+    },
+    {
+      stem: "鸦片战争爆发前夕，一英国殖民者说：“这是把我们将来和这个帝国的商务安放在稳固而广阔的基础之上的最有希望的机会。”此观点的本质，是通过战争使英国(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "获得倾销商品的市场和原料供应地"
+        ]
+      ]
+    },
+    {
+      stem: "鸦片战争给中国带来的最大变化是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "开始转变为半殖民地半封建社会"
+        ]
+      ]
+    },
+    {
+      stem: "鸦片战争后，提出“师夷长技以制夷”思想的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "魏源"
+        ]
+      ]
+    },
+    {
+      stem: "严复将英国人赫胥黎的《进化与伦理》的前两章翻译为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《天演论》"
+        ]
+      ]
+    },
+    {
+      stem: "洋务派能够掀起洋务运动的主要条件是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "他们都是地方实权派"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动持续了三十多年，取得一定成效，而戊戌变法的措施却难以实施，造成这一不同的直接原因在于戊戌变法(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "缺乏地方实力派的支持"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动创办新式学堂，主要培养军事、科技和翻译人才，从根本上反映了洋务运动(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "把培养人才才作为维护封建统治的手段"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动的指导思想是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中学为体、西学为用"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动失败的标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "北洋水师的覆灭"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动最先从哪入手的？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "兴办军工企业"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动最终没有使中国走上富强道路是因为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "没有改变中国社会性质"
+        ]
+      ]
+    },
+    {
+      stem: "要坚持党管干部原则，_____，把好干部标准落到实处。",
+      type: "danxuan",
+      versions: [
+        [
+          "坚持德才兼备、以德为先，坚持五湖四海、任人唯贤，坚持事业为上、公道正派"
+        ]
+      ]
+    },
+    {
+      stem: "要坚持无禁区、全覆盖、零容忍，坚持_______，坚持受贿行贿一起查，坚决防止党内形成利益集团。",
+      type: "danxuan",
+      versions: [
+        [
+          "重遏制、强高压、长震慑"
+        ]
+      ]
+    },
+    {
+      stem: "要以提升____为重点，突出政治功能，把企业、农村、机关、学校、科研院所、街道社区、社会组织等基层党组织建设成为宣传党的主张、贯彻党的决定、领导基层治理、团结动员群众、推动改革发展的坚强战斗堡垒。",
+      type: "danxuan",
+      versions: [
+        [
+          ".组织力"
+        ]
+      ]
+    },
+    {
+      stem: "要尊崇党章，严格执行新形势下党内政治生活若干准则，增强党内政治生活的____。",
+      type: "danxuan",
+      versions: [
+        [
+          "政治性、时代性、原则性、战斗性"
+        ]
+      ]
+    },
+    {
+      stem: "以(  )为起点，国共两党掀起了全国范围的大革命高潮(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "五卅运动"
+        ]
+      ]
+    },
+    {
+      stem: "以王明为代表的“左”倾冒险主义错误的特征是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "教条主义"
+        ]
+      ]
+    },
+    {
+      stem: "以下哪个人物是中国近代睁眼看世界的第一人(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "林则徐"
+        ]
+      ]
+    },
+    {
+      stem: "以下哪个是外国侵略者控制中国政治的重要手段之一(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "把持中国海关"
+        ]
+      ]
+    },
+    {
+      stem: "以下农民运动受基督教影响的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "太平天国运动"
+        ]
+      ]
+    },
+    {
+      stem: "义和团“扶清灭洋”口号突出反映了当时社会最主要矛盾是：(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "帝国主义与中华民族的矛盾"
+        ]
+      ]
+    },
+    {
+      stem: "英国的大炮轰开了中国闭关自守的大门，使一些爱国知识分子从“天朝大国”的梦幻中凉醒，一股新思潮萌发了。这一新思潮的核心是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "向西方寻求强国御侮之道"
+        ]
+      ]
+    },
+    {
+      stem: "有首上海的旧民谣，讲述了清朝260多年的大事，其中与戊戌政变有关的句子是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "好头颅六个凭空送，菜市街夜夜叫冤魂"
+        ]
+      ]
+    },
+    {
+      stem: "右图是外国侵略者在洗劫并焚毁圆明园时掠夺的文物照片。法国佳士得公司于2009年2月25日将这两件文物公开拍卖，引起中国人民的愤慨。该文物被掠夺时在位的清朝皇帝是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "咸丰帝"
+        ]
+      ]
+    },
+    {
+      stem: "与中共“一大”相比较，中共“二大”最重要的贡献是确定了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "提出反帝反封建的民主革命阶段的纲领"
+        ]
+      ]
+    },
+    {
+      stem: "袁世凯暗杀国民党领袖宋教仁后，孙中山发动了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "“二次革命”"
+        ]
+      ]
+    },
+    {
+      stem: "袁世凯复辟帝制，举行登基大典是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "1916年"
+        ]
+      ]
+    },
+    {
+      stem: "袁世凯取消帝制，在人民的唾骂声中死去是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "1916年"
+        ]
+      ]
+    },
+    {
+      stem: "在《关于正确处理人民内部矛盾的问题》的讲话中，毛泽东提出中国工业化道路的问题，主要是指()",
+      type: "danxuan",
+      versions: [
+        [
+          "重工业、轻工业和农业的发展关系问题"
+        ]
+      ]
+    },
+    {
+      stem: "在1931年毛泽东制定的土地革命路线中，对富农的政策是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "限制富农"
+        ]
+      ]
+    },
+    {
+      stem: "在20世纪第二个十年，堪称中国历史转折之里程碑的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中华民国建立、五四运动"
+        ]
+      ]
+    },
+    {
+      stem: "在保路运动期间，四川总督赵尔丰下令军警向手无寸铁的群众开枪，造成(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "成都血案"
+        ]
+      ]
+    },
+    {
+      stem: "在惨绝人寰、震惊中外的南京大屠杀中，日军共杀害了约(  )中国军民",
+      type: "danxuan",
+      versions: [
+        [
+          "30万以上"
+        ]
+      ]
+    },
+    {
+      stem: "在重庆政治协商会议上，与中国共产党合作反对国民党反动派专制独裁的主要势力是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "民主党派和无党派人士"
+        ]
+      ]
+    },
+    {
+      stem: "在大革命失败的危急关头，中共八七会议确定总方针是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "土地革命和武装反抗国民党反动统治"
+        ]
+      ]
+    },
+    {
+      stem: "在第二次国内革命战争时期，中国共产党领导下的土地革命(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "变半封建的土地所有制为农民的土地所有制"
+        ]
+      ]
+    },
+    {
+      stem: "在对经济体制改革的初步探索中，提出“三个主体”和“三个补充”重要思想的是()",
+      type: "danxuan",
+      versions: [
+        [
+          "陈云"
+        ]
+      ]
+    },
+    {
+      stem: "在粉碎帝国主义列强瓜分中国的斗争中发挥了重大的历史作用的事件是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "义和团运动"
+        ]
+      ]
+    },
+    {
+      stem: "在甲午战争中英勇殉国的爱国将领是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "邓世昌"
+        ]
+      ]
+    },
+    {
+      stem: "在近代中国掀起第一次思想解放的潮流是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "戊戌变法运动"
+        ]
+      ]
+    },
+    {
+      stem: "在抗日战争的淞沪会战中，率领“八百壮士”孤军据守四行仓库的爱国将领是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "谢晋元"
+        ]
+      ]
+    },
+    {
+      stem: "在抗日战争的战略防御阶段，国民党军队在正面战场上取得胜利的战役是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "台儿庄战役"
+        ]
+      ]
+    },
+    {
+      stem: "在抗战困难时期，中共采取的巩固统一战线的措施有(  ) ①建立三三制政权②开展大生产运动③进行整风运动④实行减租减息政策⑤实行精兵简政。",
+      type: "danxuan",
+      versions: [
+        [
+          "①④"
+        ]
+      ]
+    },
+    {
+      stem: "在马关条约中最有利于列强对华经济扩张的条款是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "允许日本在通商口岸开设工厂"
+        ]
+      ]
+    },
+    {
+      stem: "在民主革命时期，知识分子走向社会、与工农群众结合开始于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "五四运动时期"
+        ]
+      ]
+    },
+    {
+      stem: "在社会主义经济建设方面，毛泽东提出，要实行以农业为基础、以工业为主导的方针，正确处理重工业、轻工业和农业的关系，以()为序发展国民经济。",
+      type: "danxuan",
+      versions: [
+        [
+          "农、轻、重"
+        ]
+      ]
+    },
+    {
+      stem: "在社会主义制度确立后，国家政治生活的主题是()",
+      type: "danxuan",
+      versions: [
+        [
+          "正确处理人民内部矛盾"
+        ]
+      ]
+    },
+    {
+      stem: "在维新派推动下实行“戊戌变法”的清帝是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "光绪皇帝"
+        ]
+      ]
+    },
+    {
+      stem: "在下列不平等条件中，含有强迫清政府把台湾割让给日本这一内容的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《马关条约》"
+        ]
+      ]
+    },
+    {
+      stem: "在向西方学习问题上，《资政新篇》与《海国图志》的主要区别在于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "是否发展资本主义"
+        ]
+      ]
+    },
+    {
+      stem: "在中法战争期间指挥清军取得镇南关大捷的爱国将领是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "冯子材"
+        ]
+      ]
+    },
+    {
+      stem: "在中共八大后对经济体制改革的探索中，毛泽东提出的“新经济政策”是指()",
+      type: "danxuan",
+      versions: [
+        [
+          "可以消灭了资本主义，又搞资本主义"
+        ]
+      ]
+    },
+    {
+      stem: "在中国大地上率先举起马克思主义旗帜的是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "李大钊"
+        ]
+      ]
+    },
+    {
+      stem: "在中国共产党领导下，中国人民推翻了三座大山，于1949年成立了中华人民共和国，这标志着()",
+      type: "danxuan",
+      versions: [
+        [
+          "新民主主义革命的胜利"
+        ]
+      ]
+    },
+    {
+      stem: "在中国延续了两千多年的封建帝制覆灭的标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "1912年2月12日，清帝退位"
+        ]
+      ]
+    },
+    {
+      stem: "增强党自我净化能力，根本靠强化____和____。",
+      type: "danxuan",
+      versions: [
+        [
+          "党的自我监督群众监督"
+        ]
+      ]
+    },
+    {
+      stem: "章炳麟的《驳康有为论革命书》一文，在当时的积极影响主要是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "批驳了“保皇”主张，宣传了革命的必要性"
+        ]
+      ]
+    },
+    {
+      stem: "长征三大红军主力胜利会师是指(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "红一方面军、红二方面军、红四方面军"
+        ]
+      ]
+    },
+    {
+      stem: "掌握中国海关大权达40余年的英国人是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "赫德"
+        ]
+      ]
+    },
+    {
+      stem: "中法战争与甲午中日战争的失败，最深刻地表明了：(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "要取得反侵略斗争的胜利必须进行反封建斗争"
+        ]
+      ]
+    },
+    {
+      stem: "中共八大后，中国共产党在探索中又提出一些重要的思想。1956年12月，()提出，可以消灭了资本主义，又搞资本主义，并把这称作“新经济政策”。",
+      type: "danxuan",
+      versions: [
+        [
+          "毛泽东"
+        ]
+      ]
+    },
+    {
+      stem: "中共参加重庆谈判和北平和谈都是为了(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "实现和平，减轻人民苦难"
+        ]
+      ]
+    },
+    {
+      stem: "中共成立之后，农民运动轰轰烈烈地开展起来，1921年9月成立的中国第一个农民协会是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "衙前农民协会"
+        ]
+      ]
+    },
+    {
+      stem: "中共创立时的领导人是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "陈独秀"
+        ]
+      ]
+    },
+    {
+      stem: "中共二大制定民主革命纲领的依据(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国的社会性质和革命性质"
+        ]
+      ]
+    },
+    {
+      stem: "中共十三大和中共八大对中国国情的分析最重要的相似之处是",
+      type: "danxuan",
+      versions: [
+        [
+          "国内的主要矛盾是社会生产不能满足人民物质文化需要的矛盾"
+        ]
+      ]
+    },
+    {
+      stem: "中共十三大提出了“三步走”的现代化发展战略，其中第二步所要达到的目标是",
+      type: "danxuan",
+      versions: [
+        [
+          "人民生活达到小康水平"
+        ]
+      ]
+    },
+    {
+      stem: "中共十一届三中全会后，农业和农村经济的发展面临两大问题。一是“政社合一”的人民公社体制亟待改革；二是还有一亿农民的温饱问题尚未解决。这些都涉及农村()的调整问题",
+      type: "danxuan",
+      versions: [
+        [
+          "生产关系"
+        ]
+      ]
+    },
+    {
+      stem: "中共一大召开的时间是1921年(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "7月23日"
+        ]
+      ]
+    },
+    {
+      stem: "中国半殖民地半封建社会最主要的矛盾是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "帝国主义与中华民族的矛盾"
+        ]
+      ]
+    },
+    {
+      stem: "中国的抗日战争对世界反法西斯战争的胜利做出了巨大贡献，突出表现在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国战场对日本法西斯的牵制"
+        ]
+      ]
+    },
+    {
+      stem: "中国的资产阶级民主革命是由(  )首先发动的",
+      type: "danxuan",
+      versions: [
+        [
+          "革命派"
+        ]
+      ]
+    },
+    {
+      stem: "中国封建社会的基本生产结构是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "小农经济"
+        ]
+      ]
+    },
+    {
+      stem: "中国革命必须走农村包围城市最后夺取城市这样一条道路，主要取决于(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国半殖民地半封建社会性质"
+        ]
+      ]
+    },
+    {
+      stem: "中国工人阶级的产生(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "先于中国资产阶级"
+        ]
+      ]
+    },
+    {
+      stem: "中国工人阶级以独立的姿态登上政治舞台是在哪一时期？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "五四运动"
+        ]
+      ]
+    },
+    {
+      stem: "中国工人阶级政党最早的组织是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "上海"
+        ]
+      ]
+    },
+    {
+      stem: "中国工人运动第一次高潮的起点是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "香港海员工人罢工"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党成立的标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中共一大的召开"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党成立以后，成立了(  )，作为领导工人运动的专门机关。",
+      type: "danxuan",
+      versions: [
+        [
+          "中国劳动组合书记部"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党从理论上初步说明无产阶级领导权和工农联盟的会议是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中共四大"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党从南昌起义、秋收起义和广州起义中，得出的最重要的教训是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "必须把党的工作重心由城市转向农村"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党第十九次全国代表大会，是在全面建成小康社会决胜阶段、中国特色社会主义进入_____的关键时期召开的一次十分重要的大会。",
+      type: "danxuan",
+      versions: [
+        [
+          "新时代"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党第十四次全国代表大会指出的经济体制改革的目标是",
+      type: "danxuan",
+      versions: [
+        [
+          "建立社会主义市场经济体制，进一步解放和发展生产力"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党独立领导革命战争和创建人民军队的开端是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "南昌起义"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党发出“停止内战，一致抗日”的号召是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "“何梅协定”签订后"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党继承了孙中山的未竟事业，这主要表现在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "完成了反帝反封建的历史任务"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党就国共合作的方针和方法做出正式决定的是在哪次会议上？(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中共“三大”"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党人的初心和使命，就是为中国人民____，为中华民族____。这个初心和使命是激励中国共产党人不断前进的根本动力。",
+      type: "danxuan",
+      versions: [
+        [
+          "谋幸福，谋复兴"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党十一届三中全会以后我国的经济体制改革逐步展开，其目的是",
+      type: "danxuan",
+      versions: [
+        [
+          "解放和发展社会生产力"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党十一届三中全会重新确立的思想路线，其核心是",
+      type: "danxuan",
+      versions: [
+        [
+          "实事求"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党提出全面抗战路线，其主要内容是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "动员全民族一切力量，进行人民战争"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党在洛川会议上明确的规定；以(  )为抗战时期解决农民问题的基本政策。",
+      type: "danxuan",
+      versions: [
+        [
+          "减租减息"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党制定的《抗日救国十大纲领》的重要会议是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "洛川会议"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党做出《关于“民主的联合战线”的决议案》的会议是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中共“二大”"
+        ]
+      ]
+    },
+    {
+      stem: "中国官僚资本垄断全国的经济命脉是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "国民党统治时期"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代历史的起点标志是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "鸦片战争"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代历史上第一个比较完备的民主主义革命纲领是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "三民主义学说"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代史以鸦片战争为开端，主要是因为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "社会性质开始发生根本变化"
+        ]
+      ]
+    },
+    {
+      stem: "中国进入全面建设社会主义的历史阶段后，毛泽东适时提出了()",
+      type: "danxuan",
+      versions: [
+        [
+          "实行马克思主义同中国实际的“第二次结合”的任务"
+        ]
+      ]
+    },
+    {
+      stem: "中国历史上第一个具有资产阶级共和国性质的法典是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《中华民国临时约法》"
+        ]
+      ]
+    },
+    {
+      stem: "中国民主革命的基本问题(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "农民问题"
+        ]
+      ]
+    },
+    {
+      stem: "中国民主革命胜利的基本经验的核心是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "中国共产党的正确领导"
+        ]
+      ]
+    },
+    {
+      stem: "中国民族资产阶级登上政治舞台的第一次表演是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "戊戌维新"
+        ]
+      ]
+    },
+    {
+      stem: "中国民族资产阶级对外国资本主义和本国封建主义(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "既有矛盾、斗争的一面，又有依赖、妥协的一面"
+        ]
+      ]
+    },
+    {
+      stem: "中国人民坚持了(  )年抗日战争",
+      type: "danxuan",
+      versions: [
+        [
+          "十四"
+        ]
+      ]
+    },
+    {
+      stem: "中国人民抗日战争胜利的纪念日是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "9月3日"
+        ]
+      ]
+    },
+    {
+      stem: "中国人民在(  )事变后开始的抗日战争，揭开了世界反法西斯战争的序幕。",
+      type: "danxuan",
+      versions: [
+        [
+          "九一八"
+        ]
+      ]
+    },
+    {
+      stem: "中国人民政治协商会议第一届全体会议一致选举为中央人民政府主席(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "毛泽东"
+        ]
+      ]
+    },
+    {
+      stem: "中国特色社会主义进入新时代，我国社会主要矛盾已经转化为人民日益增长的____需要和____的发展之间的矛盾。",
+      type: "danxuan",
+      versions: [
+        [
+          "美好生活不平衡不充分"
+        ]
+      ]
+    },
+    {
+      stem: "中国先进分子学习和接受马克思主义是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "俄国十月革命之后"
+        ]
+      ]
+    },
+    {
+      stem: "中华民国临时政府正式成立是在(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "1912年"
+        ]
+      ]
+    },
+    {
+      stem: "中日甲午战争中，在平壤战役中牺牲的清军爱国将领是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "左宝贵"
+        ]
+      ]
+    },
+    {
+      stem: "资产阶级革命派的阶级基础是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "民族资产阶级"
+        ]
+      ]
+    },
+    {
+      stem: "资产阶级革命政党中国同盟会的机关报是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "《民报》"
+        ]
+      ]
+    },
+    {
+      stem: "综合分析国际国内形势和我国发展条件，从二〇二〇年到本世纪中叶可以分两个阶段来安排。第二个阶段，从_____到_____，在基本实现现代化的基础上，再奋斗十五年，把我国建成富强民主文明和谐美丽的社会主义现代化强国。",
+      type: "danxuan",
+      versions: [
+        [
+          "二〇三五年本世纪中叶"
+        ]
+      ]
+    },
+    {
+      stem: "组织“护国军”，发起护国运动的人是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "蔡锷"
+        ]
+      ]
+    },
+    {
+      stem: "最能体现五四运动性质的口号是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "外争国权，内惩国贼"
+        ]
+      ]
+    },
+    {
+      stem: "遵义会议成为中共从幼稚走向成熟的标志主要是因为(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "独立运用马克思主义原理妥善处理自身问题"
+        ]
+      ]
+    },
+    {
+      stem: "遵义会议后，中共中央政治局成立了新的三人团负责红军的军事行动，其成员是(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "毛泽东、周恩来、王稼祥"
+        ]
+      ]
+    },
+    {
+      stem: "遵义会议是中国共产党从幼稚走向成熟的标志，主要由于它(  )",
+      type: "danxuan",
+      versions: [
+        [
+          "在军事上确定了以毛泽东为核心的新的党中央的正确领导"
+        ]
+      ]
+    },
+    {
+      stem: "作为1953年开始的发展国民经济的一五计划建设的中心环节是()",
+      type: "danxuan",
+      versions: [
+        [
+          "重工业"
+        ]
+      ]
+    },
+    {
+      stem: "“八七”会议与遵义会议的相同点是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "毛泽东都参加了会议并提出正确主张",
+          "在危急关头挽救了党"
+        ]
+      ]
+    },
+    {
+      stem: "“我们希望社会上的革命分子，大家都集中到国民党，使国民革命运动得以迅速实现，同时希望中国国民党断然抛弃依赖外国及专力军事两个旧观念……以树立国民革命之真正领袖地位。”上述中共三大宣言内容反映出中国共产党(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "认为国民党是一个革命政党",
+          "承认国民党在革命中的领导地位",
+          "希望改组国民党",
+          "放弃了对民主革命的领导权"
+        ]
+      ]
+    },
+    {
+      stem: "“一二·九”运动的主要口号有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "“反对华北自治运动”",
+          "“停止内战，一致对外”",
+          "“打倒日本帝国主义”"
+        ]
+      ]
+    },
+    {
+      stem: "“一五”期间，我国钢铁基地建设取得重大进展“是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "鞍山",
+          "包头",
+          "武汉"
+        ]
+      ]
+    },
+    {
+      stem: "《临时约法》的内容包括(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "中华民国主权属于国民全体",
+          "国内各民族一律平等",
+          "参议院对临时大总统有弹劾权",
+          "国民享有人身、财产、集会、结社、言论、出版等自由，选举与被选举权等民主权利"
+        ]
+      ]
+    },
+    {
+      stem: '《马关条约》签订后，"三国干涉还辽"事件的三国是(  )',
+      type: "duoxuan",
+      versions: [
+        [
+          "俄国",
+          "德国",
+          "法国"
+        ]
+      ]
+    },
+    {
+      stem: "《辛丑条约》的签订，标志着(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "清政府彻底放弃了抵抗外国侵略者的念头",
+          "清政府甘心成为“洋人的朝廷”",
+          "国人对清政府更为失望",
+          "中国半殖民地半封建社会的格局基本形成"
+        ]
+      ]
+    },
+    {
+      stem: "1861年，维克多?雨果在给朋友的信中怒斥火烧圆明园的罪行：“在我们眼中，中国人是野蛮人，可是你看文明人对野蛮人干了些什么！”信中的“文明人”指 (  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "英国军队",
+          "法国军队"
+        ]
+      ]
+    },
+    {
+      stem: "1905-1907年间，围绕着中国究竟是采用革命手段还是改良方式展开大论战的主要内容是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "要不要以革命手段推翻清王朝",
+          "要不要推翻帝制，实行共和",
+          "要不要社会革命"
+        ]
+      ]
+    },
+    {
+      stem: "1919年爆发的五四运动是在新的社会历史条件下发生的，它具有的历史特点是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "反帝反封建的彻底性",
+          "真正的群众运动",
+          "促进了马克思主义在中国的传播",
+          "促进了马克思主义与中国工人运动的结合"
+        ]
+      ]
+    },
+    {
+      stem: "1921 年 7 月召开的中国共产党第一次全国代表大会的主要内容有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "确定党的名称为中国共产党",
+          "提出了党的纲领",
+          "决定要特别注意组织工人，以共产主义精神教育他们",
+          "选举产生了由陈独秀、张国焘、李达组成的党的领导机构"
+        ]
+      ]
+    },
+    {
+      stem: "1922 年 7 月召开的中国共产党第二次全国代表大会的主要内容有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "科学地阐明了中国社会的半殖民地半封建性质",
+          "提出了反帝反封建的民主革命的纲领",
+          "党的最高纲领是实现社会主义、共产主义",
+          "当前阶段的纲领是“打倒军阀，推翻国际帝国主义的压迫，统一中国为真正民主共和国”。"
+        ]
+      ]
+    },
+    {
+      stem: "1930年5月，毛泽东撰写的《反对本本主义》，提出了下列重要思想(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "马克思主义的“本本”是要学习的，但是必须同中国的实际情况相结合",
+          "没有调查，就没有发言权",
+          "必须洗刷唯心精神，坚持从斗争中创造新局面的思想路线我",
+          "中国革命斗争要靠中国同志了解情况"
+        ]
+      ]
+    },
+    {
+      stem: "1936年12月12日，(  )为了实现停止内战，共同抗日，毅然实行“兵谏”，扣留了蒋介石。",
+      type: "duoxuan",
+      versions: [
+        [
+          "杨虎城",
+          "张学良"
+        ]
+      ]
+    },
+    {
+      stem: "1937年8月，中国工农红军改编为国民革命军第八军后下辖(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "一一五师",
+          "一二0师",
+          "一二九师"
+        ]
+      ]
+    },
+    {
+      stem: "1939年7月，中共针对当时国内出现的妥协与分裂的危险，明确提出(  )三大方针。",
+      type: "duoxuan",
+      versions: [
+        [
+          "团结",
+          "抗战",
+          "进步"
+        ]
+      ]
+    },
+    {
+      stem: "1945年，联合发表波茨坦公告的三个国家是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "中国",
+          "美国",
+          "英国"
+        ]
+      ]
+    },
+    {
+      stem: "1945年8月28日赴重庆与国民党当局进行谈判的中共领导人有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "毛泽东",
+          "王若飞",
+          "周恩来"
+        ]
+      ]
+    },
+    {
+      stem: "1947年6月底，根据中共中央举行全国性的反攻部署，(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "陈赓、谢富治率军挺进豫西",
+          "刘邓大军千里跃进大别山",
+          "陈毅、粟裕率军挺进苏鲁豫皖地区"
+        ]
+      ]
+    },
+    {
+      stem: "1947年7月中共中央工作委员会召开全国土地会议，9月通过的《中国土地法大纲》主要内容是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "彻底废除封建性及半封建性剥削的土地制度",
+          "实行耕者有其田的土地制度",
+          "乡村中一切地主的土地及公地，由乡村农会接收，统一平均分配"
+        ]
+      ]
+    },
+    {
+      stem: "1948 年 4 月，毛泽东《在晋绥干部会议上的讲话》中完整地提出了中国共产党的新民主主义革命总路线。即:无产阶级领导的，人民大众的，反对的革命(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "帝国主义",
+          "封建主义",
+          "官僚资本主义"
+        ]
+      ]
+    },
+    {
+      stem: "1948年9月至1949年1月，中国人民解放军同国民党军队进行的战略决战，主要战役包括(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "辽沈战役",
+          "淮战役海",
+          "平津战役"
+        ]
+      ]
+    },
+    {
+      stem: "1949年3月中共中央离开西柏坡迁往北平。毛泽东说，今天是进京赶考的日子，我们决不当李自成，我们希望考个好成绩。这句话的意思是(  )。",
+      type: "duoxuan",
+      versions: [
+        [
+          "防止产生骄傲麻痹思想",
+          "防止干部中出现享乐腐化作风"
+        ]
+      ]
+    },
+    {
+      stem: "1951年底到1952年，中国共产党开展了轰轰烈烈的“三反”运动，即()",
+      type: "duoxuan",
+      versions: [
+        [
+          "反贪污",
+          "反浪费",
+          "反官僚主义"
+        ]
+      ]
+    },
+    {
+      stem: "1952年，毛泽东指出“不应再把民族资产阶级称为中间阶级。”其依据是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "中国社会的主要矛盾发生根本变化",
+          "“三反”、“五反”运动即将结束",
+          "全国范围土改基本完成"
+        ]
+      ]
+    },
+    {
+      stem: "1953年中国共产党提出“一化三改”的过渡时期总路线，其中“三改”是指“(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "对农业的改造",
+          "对资本主义工商业的改造",
+          "对手工业的改造"
+        ]
+      ]
+    },
+    {
+      stem: "1956年9月召开的党的八大提出在社会主义改造基本完成后，我国国内的主要矛盾是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "人民对于经济文化迅速发展的需要同当前经济文化不能满足人民需要的状况之间的矛盾",
+          "人民对建立先进工业国的要求同落后的农业国的现实之间的矛盾"
+        ]
+      ]
+    },
+    {
+      stem: "1961年，中央决定对国民经济实行八字方针，这八个字是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "巩固",
+          "提高",
+          "调整",
+          "充实"
+        ]
+      ]
+    },
+    {
+      stem: "1979年3月30日，邓小平在理论工作务虚会上发表讲话，指出必须的坚持四项基本原则是",
+      type: "duoxuan",
+      versions: [
+        [
+          "坚持社会主义道路",
+          "坚持人民民主专政",
+          "坚持共产党的领导",
+          "坚持马克思列宁主义、毛泽东思想"
+        ]
+      ]
+    },
+    {
+      stem: "1990年3月，邓小平在同江泽民等谈话时提出了中国社会主义农业的改革和发展“两个飞跃”的思想，它们是",
+      type: "duoxuan",
+      versions: [
+        [
+          "废除人民公社，实行家庭联产承包为主的责任制",
+          "改革农产品流通制度，发展农村市场经济"
+        ]
+      ]
+    },
+    {
+      stem: "1992年，邓小平同志在视察南方的谈话中阐述了一系列重要思想，其中有",
+      type: "duoxuan",
+      versions: [
+        [
+          "关于“三个有利于”的思想",
+          "关于社会主义本质的思想",
+          "关于计划和市场都是经济手段的思想",
+          "关于发展才是硬道理的思想"
+        ]
+      ]
+    },
+    {
+      stem: "1996年10月．中共十四届六中全会作出了《关于加强社会主义精神文明建设若干重要问题的决议》，对新形势下的精神文明建设作出了具体部署和规划，强调要",
+      type: "duoxuan",
+      versions: [
+        [
+          "以科学的理论武装人",
+          "以正确的舆论引导人",
+          "以高尚的精神塑造人",
+          "以优秀的作品鼓舞人"
+        ]
+      ]
+    },
+    {
+      stem: "20 世纪初，传播民主革命思想的书籍纷纷涌现，其中包括(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《革命军》",
+          "《猛回头》",
+          "《警世钟》",
+          "《驳康有为论革命书》"
+        ]
+      ]
+    },
+    {
+      stem: "20 世纪初，宣传资产阶级民主革命思想的主要人物有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "章炳麟",
+          "邹容",
+          "陈天华"
+        ]
+      ]
+    },
+    {
+      stem: "2000年2月江泽民在广东考察工作时提出“三个代表”重要思想的完整概念，其主要内容是",
+      type: "duoxuan",
+      versions: [
+        [
+          "代表中国先进生产力的发展要求",
+          "代表中国先进文化的前进方向",
+          "代表中国最广大人民的根本利益"
+        ]
+      ]
+    },
+    {
+      stem: "20世纪50年代末的“大跃进”和人民公社化运动中提出的“三面红旗”是指()",
+      type: "duoxuan",
+      versions: [
+        [
+          "总路线",
+          "“大跃进”",
+          "人民公社"
+        ]
+      ]
+    },
+    {
+      stem: "2过去五年，开放型经济新体制逐步健全，____、____、____稳居世界前列。",
+      type: "duoxuan",
+      versions: [
+        [
+          "对外贸易",
+          "对外投资",
+          "外汇储备"
+        ]
+      ]
+    },
+    {
+      stem: "把民主革命和社会主义革命“毕其功于一役”的错误在于(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "忽视民主革命和社会主义革命的区别",
+          "混淆了民主革命和社会主义革命的不同性质"
+        ]
+      ]
+    },
+    {
+      stem: "保持香港、澳门长期繁荣稳定，必须全面准确贯彻____的方针。",
+      type: "duoxuan",
+      versions: [
+        [
+          "“一国两制”",
+          "“港人治港”",
+          "“澳人治澳”",
+          "高度自治"
+        ]
+      ]
+    },
+    {
+      stem: "北伐战争推翻的北洋军阀有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "吴佩孚",
+          "孙传芳"
+        ]
+      ]
+    },
+    {
+      stem: "必须坚持____、____、____为主的方针，形成节约资源和保护环境的空间格局、产业结构、生产方式、生活方式，还自然以宁静、和谐、美丽。",
+      type: "duoxuan",
+      versions: [
+        [
+          "节约优先",
+          "保护优先",
+          "自然恢复"
+        ]
+      ]
+    },
+    {
+      stem: "策划武昌起义的革命党领导人是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "孙武",
+          "蒋翊武"
+        ]
+      ]
+    },
+    {
+      stem: "曾作出决定把进行经济建设，发展生产力作为党的主要任务的会议有",
+      type: "duoxuan",
+      versions: [
+        [
+          "七届二中全会",
+          "中共八大",
+          "十一届三中全会"
+        ]
+      ]
+    },
+    {
+      stem: '陈独秀被毛泽东称为"五四运动的总司令"，主要因为他(  )',
+      type: "duoxuan",
+      versions: [
+        [
+          "是五四以前的新文化运动的精神领袖",
+          "领导了新文化运动，为五四运动作了思想准备",
+          "联系进步青年和社团，指导和推动运动发展"
+        ]
+      ]
+    },
+    {
+      stem: "陈独秀右倾机会主义和王明“左”倾机会主义错误产生的共同原因是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "共产国际的错误指导",
+          "中国共产党不够成熟，缺乏理论修养和实践经验",
+          "主观主义"
+        ]
+      ]
+    },
+    {
+      stem: "陈独秀指出：“对于与此新社会新国家，新信仰不可相容之孔教不可不有彻底之觉悟猛通之决心。不塞不流，不止不行”。这句话说明(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "新文化运动把斗争目标直指孔教",
+          "儒家思想束缚了民主和科学的传播",
+          "陈独秀认为儒家思想和民主政治完全对立",
+          "新文化运动有对东方文化全盘否定的倾向"
+        ]
+      ]
+    },
+    {
+      stem: "出台中央八项规定，严厉整治____、____、____和____，坚决反对特权。",
+      type: "duoxuan",
+      versions: [
+        [
+          "形式主义",
+          ".官僚主义",
+          "享乐主义",
+          "奢靡之风"
+        ]
+      ]
+    },
+    {
+      stem: "从19世纪60年代到90年代，洋务派举办的洋务事业主要有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "兴办近代工业",
+          "建立新式海陆军",
+          "创办新式学堂和派遣留学生"
+        ]
+      ]
+    },
+    {
+      stem: "从新中国成立到现在，中国人民沿着社会主义道路，经过半个多世纪的艰苦奋斗，取得了举世瞩目的巨大成就。其主要成就有：",
+      type: "duoxuan",
+      versions: [
+        [
+          "从争取经济独立到建设社会主义现代化国家",
+          "从赢得政治独立到建设社会主义民主政治",
+          "从发展新民主主义文化到建设中国特色社会主义文化",
+          "从打破封锁到全方位对外开放"
+        ]
+      ]
+    },
+    {
+      stem: "党全国各族人民要紧密团结在党中央周围，高举中国特色社会主义伟大旗帜，锐意进取，埋头苦干，为实现推进现代化建设、完成祖国统一、维护世界和平与促进共同发展三大历史任务，为___________继续奋斗！",
+      type: "duoxuan",
+      versions: [
+        [
+          "决胜全面建成小康社会",
+          "夺取新时代中国特色社会主义伟大胜利",
+          "实现人民对美好生活的向往",
+          "实现中华民族伟大复兴的中国梦"
+        ]
+      ]
+    },
+    {
+      stem: "党在社会主义初级阶段的基本路线是“一个中心”、“两个基本点”",
+      type: "duoxuan",
+      versions: [
+        [
+          "以经济建设为中心",
+          "坚持四项基本原则",
+          "坚持改革开放"
+        ]
+      ]
+    },
+    {
+      stem: "党政军民学，东西南北中，党是领导一切的。必须增强____，自觉维护党中央权威和集中统一领导，自觉在思想上政治上行动上同党中央保持高度一致。",
+      type: "duoxuan",
+      versions: [
+        [
+          "政治意识",
+          "大局意识",
+          "核心意识",
+          "看齐意识"
+        ]
+      ]
+    },
+    {
+      stem: "帝国主义对近代中国的侵略包括：(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "政治侵略",
+          "军事侵略",
+          "经济侵略",
+          "文化侵略"
+        ]
+      ]
+    },
+    {
+      stem: "帝国主义通过什么手段对中国进行侵略？(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "军事侵略",
+          "政治控制",
+          "经济掠夺",
+          "文化渗透"
+        ]
+      ]
+    },
+    {
+      stem: "第二次鸦片战争英法的主要借口是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "亚罗号事件",
+          "马神甫事件"
+        ]
+      ]
+    },
+    {
+      stem: "第三届全国人民代表大会提出“四个现代化”的宏伟目标，是要把我国建设成为一个具有()的社会主义强国，赶上和超过世界先进水平。",
+      type: "duoxuan",
+      versions: [
+        [
+          "现代农业",
+          "现代工业",
+          "现代科学技术",
+          "现代国防"
+        ]
+      ]
+    },
+    {
+      stem: "第三条道路的主要主张有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "在政治上，必须实现英美式的民主政治",
+          "在经济上，应当实行改良的资本主义",
+          "在方法上，走和平的改良道路"
+        ]
+      ]
+    },
+    {
+      stem: "第一次鸦片战争后签定的不平等条约有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《南京条约》",
+          "《望厦条约》",
+          "《黄埔条约》"
+        ]
+      ]
+    },
+    {
+      stem: "渡江战役的人民军队有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "人民解放军第二野战军",
+          "人民解放军第三野战军",
+          "人民解放军第四野战军"
+        ]
+      ]
+    },
+    {
+      stem: "对辛亥革命的描述正确的有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "辛亥革命是一次资产阶级民主革命",
+          "辛亥革命推翻了“洋人的朝廷”",
+          "辛亥革命结束了中国的封建君主专制制度"
+        ]
+      ]
+    },
+    {
+      stem: "革命党人为推翻北洋军阀而进行的斗争有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "二次革命",
+          "护国运动",
+          "护法运动"
+        ]
+      ]
+    },
+    {
+      stem: "各地共产党的早期组织创办了的专门供工人阅读的马克思主义启蒙教育的刊物有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《劳动界》",
+          "《劳动音》",
+          "《工人月刊》",
+          "《济南劳动月刊》"
+        ]
+      ]
+    },
+    {
+      stem: "巩固和发展爱国统一战线。坚持______，支持民主党派按照中国特色社会主义参政党要求更好履行职能。",
+      type: "duoxuan",
+      versions: [
+        [
+          "长期共存",
+          "互相监督",
+          "肝胆相照",
+          "荣辱与共"
+        ]
+      ]
+    },
+    {
+      stem: "构成《中国人民政治协商会议共同纲领》的政策基础，为中华人民共和国的诞生作了思想上和理论上的准备的重要文献是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《论人民民主专政》",
+          "《中国共产党七届二中全会决议》"
+        ]
+      ]
+    },
+    {
+      stem: "构建市场导向的绿色技术创新体系，发展绿色金融，壮大____、____、____。",
+      type: "duoxuan",
+      versions: [
+        [
+          "节能环保产业",
+          "清洁生产产业",
+          "清洁能源产业"
+        ]
+      ]
+    },
+    {
+      stem: "关于真理标准问题的意义有",
+      type: "duoxuan",
+      versions: [
+        [
+          "纠正了“文革”以来的“左”倾错误",
+          "肯定了“实践是检验真理的唯一标准”",
+          "否定了“两个凡是”的错误观点",
+          "重新确立实事求是的思想路线"
+        ]
+      ]
+    },
+    {
+      stem: "国民党新军阀连年混战对中国政局的影响包括(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "给帝国主义侵略造成可乘之机",
+          "使蒋介石的地位日益提高",
+          "为红军的壮大创造了有利条件"
+        ]
+      ]
+    },
+    {
+      stem: "国民党一大确定的三大革命政策是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "联俄",
+          "联共",
+          "扶助农工"
+        ]
+      ]
+    },
+    {
+      stem: "国民革命与近代前期的资产阶级民主革命相比，其突出的新特点是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "以国共合作为基础",
+          "群众基础扩大",
+          "反帝反封建相结合"
+        ]
+      ]
+    },
+    {
+      stem: "洪秀全据以指导太平天国农民革命斗争的理论著作有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《原道救世歌》",
+          "《原道醒世训》",
+          "《原道觉世训》"
+        ]
+      ]
+    },
+    {
+      stem: "淮海战役总前委由组成(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "刘伯承",
+          "陈毅、粟裕",
+          "邓小平",
+          "谭震林"
+        ]
+      ]
+    },
+    {
+      stem: "加强社会保障体系建设。坚持房子是用来住的、不是用来炒的定位，加快建立______的住房制度，让全体人民住有所居。",
+      type: "duoxuan",
+      versions: [
+        [
+          "多主体供给",
+          "多渠道保障",
+          "租购并举"
+        ]
+      ]
+    },
+    {
+      stem: "加强社会治理制度建设，完善党委领导、政府负责、社会协同、公众参与、法治保障的社会治理体制，提高社会治理________水平。",
+      type: "duoxuan",
+      versions: [
+        [
+          "社会化",
+          "法治化",
+          "智能化",
+          "专业化"
+        ]
+      ]
+    },
+    {
+      stem: "坚持______的要求，开展党的群众路线教育实践活动和“三严三实”专题教育，推进“两学一做”学习教育常态化制度化，全党理想信念更加坚定、党性更加坚强。",
+      type: "duoxuan",
+      versions: [
+        [
+          ".照镜子",
+          "正衣冠",
+          "洗洗澡",
+          "治治病"
+        ]
+      ]
+    },
+    {
+      stem: "坚定不移在和平共处五项原则基础上发展同各国的友好合作，推动建设____、____、____的新型国际关系。",
+      type: "duoxuan",
+      versions: [
+        [
+          "相互尊重",
+          "公平正义",
+          "合作共赢"
+        ]
+      ]
+    },
+    {
+      stem: "建设一支____、____、____的人民军队，是实现“两个一百年”奋斗目标、实现中华民族伟大复兴的战略支撑。",
+      type: "duoxuan",
+      versions: [
+        [
+          "听党指挥",
+          "能打胜仗",
+          "作风优良"
+        ]
+      ]
+    },
+    {
+      stem: "解放初期，我国社会主义国营企业资产的来源有()",
+      type: "duoxuan",
+      versions: [
+        [
+          "国民政府财产",
+          "官僚资本",
+          "帝国主义在华企业"
+        ]
+      ]
+    },
+    {
+      stem: "解放战争时期，中国人民解放军发动的三大战役是指(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "淮海战役",
+          "辽沈战役",
+          "平津战役"
+        ]
+      ]
+    },
+    {
+      stem: "近代对国家出路的早期探索是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "太平天国农民战争",
+          "维新运动",
+          "洋务运动"
+        ]
+      ]
+    },
+    {
+      stem: "近代以来，许多知识分子提出一些救国的新思想，意图唤醒国人，如(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "“师夷长技以制夷”",
+          "与西方“商战”的主张",
+          "“振兴中华”"
+        ]
+      ]
+    },
+    {
+      stem: "近代以来列强没能实现瓜分中国的图谋，原因在于(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "列强之间的矛盾和相互制约",
+          "中华民族不屈不挠的反侵略斗争"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国，列强对华文化渗透主要表现在(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "披着宗教外衣，进行侵略活动",
+          "为侵略中国制造舆论"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国的历史任务是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "民族独立",
+          "人民解放",
+          "国家富强",
+          "人民共同富裕"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国反侵略战争失败的主要原因是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "社会制度的腐败",
+          "经济技术落后"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国占支配地位的主要社会矛盾是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "帝国主义和中华民族的矛盾",
+          "封建主义和人民大众的矛盾"
+        ]
+      ]
+    },
+    {
+      stem: "九一八事变日军进攻沈阳同时，也对南满路沿线的(  )发动了进攻。",
+      type: "duoxuan",
+      versions: [
+        [
+          "长春",
+          "四平",
+          "公主岭"
+        ]
+      ]
+    },
+    {
+      stem: "卷入天京事变的太平天国领导人有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "东王杨秀清",
+          "北王韦昌辉",
+          "翼王石达开"
+        ]
+      ]
+    },
+    {
+      stem: "康有为《新学伪经考》的主要思想是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "提倡“新学”，认为历代统治者提倡信奉的古文经学是“伪学”",
+          "指出封建信条不足为训"
+        ]
+      ]
+    },
+    {
+      stem: "抗日根据地的政权是具有统一战线性质的政权，政权结构包括(  )机关",
+      type: "duoxuan",
+      versions: [
+        [
+          "立法",
+          "行政",
+          "司法"
+        ]
+      ]
+    },
+    {
+      stem: "抗日民族统一战线的策略总方针是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "发展进步势力",
+          "争取中间势力",
+          "孤立顽固势力"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争前后建立的中国各民主党派形成的社会基础主要是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "民族资产阶级",
+          "城市小资产阶级",
+          "知识分子",
+          "其他爱国民主人士"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争胜利后，国共两党举行的和平谈判有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "重庆谈判",
+          "北平谈判"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争胜利后，内战并未立即爆发，主要原因是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "国民党尚未完成军事部署",
+          "争取和平反对内战的舆论压力",
+          "中共提出“和平、民主、团结”三大口号"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争胜利后的政治形势，总的说来，对中国人民实现建设新中国的目标是有利的,这是因为(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "国际上社会主义国家、民族解放运动的力量有了新的发展",
+          "中国人民的觉悟程度、组织程度空前提高",
+          "人民军队发展和解放区扩大",
+          "中国共产党在毛泽东思想基础上达到了高度的团结"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争时期阶级斗争与民族斗争的关系是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "民族斗争高于阶级斗争",
+          "阶级斗争与民族斗争是统一的",
+          "阶级斗争以民族斗争的形式体现出来"
+        ]
+      ]
+    },
+    {
+      stem: "抗战初期，国民党正面战场除了台儿庄战役取得大捷外，其他战役几乎都是以退却、失败而结束的，造成这种状况的原因(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "由于在敌我力量对比上，日军占很大优势",
+          "国民党战略指导方针上的失误",
+          "实行片面抗战路线"
+        ]
+      ]
+    },
+    {
+      stem: "抗战初期，正面战场所进行的(  )战役，给日军以沉重打击。",
+      type: "duoxuan",
+      versions: [
+        [
+          "淞沪",
+          "忻口",
+          "徐州",
+          "武汉"
+        ]
+      ]
+    },
+    {
+      stem: "抗战胜利后，美国支持国民党反共方针目的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "为了让蒋介石政府成为它在亚洲的主要支持者，以此稳定它的亚洲战线",
+          "从“遏制苏联”这个总的战略考虑和反对人民革命的一贯立场出发，担心“一个共产党统治的中国将在政治、经济和军事上和苏联结成紧密的联盟”，担心中国革命的胜利会对整个亚洲发生深刻的影响",
+          "为了维护美国在中国的殖民主义利益，即为了便于使战后的中国成为它倾销商品、获取廉价原料和进行自由投资的场所"
+        ]
+      ]
+    },
+    {
+      stem: "科学立法、严格执法、公正司法、全民守法深入推进，____、____、____建设相互促进，中国特色社会主义法治体系日益完善，全社会法治观念明显增强。",
+      type: "duoxuan",
+      versions: [
+        [
+          "法治国家",
+          "法治政府",
+          "法治社会"
+        ]
+      ]
+    },
+    {
+      stem: "领导十三亿多人的社会主义大国，我们党既要政治过硬，也要本领高强。要_______。",
+      type: "duoxuan",
+      versions: [
+        [
+          "增强学习本领，增强政治领导本领",
+          "增强改革创新本领，增强科学发展本领",
+          "增强依法执政本领，增强群众工作本领",
+          "增强狠抓落实本领，增强驾驭风险本领"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东从1928年到1930年提出并阐述了农村包围城市、武装夺取政权道路理论的主要文章是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《中国的红色政权为什么能够存在》",
+          "《井冈山的斗争》",
+          "《星星之火，可以燎原》",
+          "《反对本本主义》"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东提出的繁荣科学文化的基本方针有()",
+      type: "duoxuan",
+      versions: [
+        [
+          "百花齐放，百家争鸣",
+          "古为今用，洋为中用"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东在《关于正确处理人民内部矛盾的问题》的讲话中强调，解决人民内部矛盾只能用()方法去解决",
+      type: "duoxuan",
+      versions: [
+        [
+          "民主的",
+          "说服的",
+          "教育的",
+          "团结-批评-团结的"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东在《关于正确处理人民内部矛盾的问题》一文中提出的解决人民内部矛盾的方法是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "民主的方法",
+          "说服教育的方法",
+          "“团结——批评——团结”的方法"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东在《星星之火，可以燎原》一文中阐述的主要内容是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "批评了“城市中心论”的思想",
+          "提出了红色政权巩固和扩大的路线",
+          "强调了坚持农村根据地建设的意义"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东指出：“如果不帮助农民推翻封建地主阶级，就不能组成中国革命最强大的队伍而推翻帝国主义的统治。”其实质含义是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "农民是中国革命最可靠的同盟军",
+          "没有农民阶级参加，中国革命就不能取胜"
+        ]
+      ]
+    },
+    {
+      stem: "民主党派的主要领导人有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "李济深",
+          "张澜",
+          "沈钧儒"
+        ]
+      ]
+    },
+    {
+      stem: "南京临时政府的局限性表现为(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "承认清政府与列强所订的一切不平等条约和一切外债有效",
+          "没有提出任何可以满足农民土地要求的政策和措施",
+          "维护封建土地制度以及官僚、地主所占有的土地财产"
+        ]
+      ]
+    },
+    {
+      stem: "判断我们各方面工作得失的三个有利于的标准是",
+      type: "duoxuan",
+      versions: [
+        [
+          "是否有利于发展社会主义社会的生产力",
+          "是否有利于增强社会主义国家的综合国力",
+          "是否有利于提高人民的生活水平"
+        ]
+      ]
+    },
+    {
+      stem: "平津战役的主要作战部队有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "东北野战军",
+          "华北解放军主力"
+        ]
+      ]
+    },
+    {
+      stem: "平津战役前线总前委由组成(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "聂荣臻",
+          "林彪",
+          "罗荣桓"
+        ]
+      ]
+    },
+    {
+      stem: "青年兴则国家兴，青年强则国家强。青年一代____、____、____，国家就有前途，民族就有希望。",
+      type: "duoxuan",
+      versions: [
+        [
+          "有理想",
+          "有本领",
+          "有担当"
+        ]
+      ]
+    },
+    {
+      stem: "清末“新政”的内容包括(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "设立商部、学部、巡警部等中央行政机构",
+          "裁撤绿营，建立新军",
+          "颁布商法商律，奖励工商",
+          "颁布新的学制"
+        ]
+      ]
+    },
+    {
+      stem: "全党同志一定要永远与人民____、____、____，永远把人民对美好生活的向往作为奋斗目标，以永不懈怠的精神状态和一往无前的奋斗姿态，继续朝着实现中华民族伟大复兴的宏伟目标奋勇前进。",
+      type: "duoxuan",
+      versions: [
+        [
+          "同呼吸",
+          "共命运",
+          "心连心"
+        ]
+      ]
+    },
+    {
+      stem: "全党要更加自觉地增强____、____、____、____，既不走封闭僵化的老路，也不走改旗易帜的邪路，保持政治定力，坚持实干兴邦，始终坚持和发展中国特色社会主义。",
+      type: "duoxuan",
+      versions: [
+        [
+          "道路自信",
+          "理论自信",
+          "制度自信",
+          "文化自信"
+        ]
+      ]
+    },
+    {
+      stem: "全国胜利后，中国社会经济中存在着哪几种经济成分()",
+      type: "duoxuan",
+      versions: [
+        [
+          "社会主义性质的国营经济",
+          "半社会主义性质的合作社经济",
+          "农民和手工业者的个体经济",
+          "私人资本主义经济"
+        ]
+      ]
+    },
+    {
+      stem: "日本投降后，蒋介石表示愿意与中共进行和平谈判，其目的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "以此敷衍国内外舆论，掩盖其正在进行的内战准备",
+          "诱使中共交出人们军队和解放区政权，以期不战而控制全中国",
+          "如果谈判不成，即放手发动内战，并把战争责任转嫁给中共"
+        ]
+      ]
+    },
+    {
+      stem: "日本在全面侵华战争中给中华民族造成的深重灾难表现在(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "制造了惨绝人寰的大屠杀",
+          "疯狂掠夺中国的资源与财富",
+          "强制推行奴化教育"
+        ]
+      ]
+    },
+    {
+      stem: "上世纪70年代我国取得的外交成就主要有()",
+      type: "duoxuan",
+      versions: [
+        [
+          "中美建立正式外交关系",
+          "恢复了在联合国的合法席位",
+          "《中日友好条约》签订"
+        ]
+      ]
+    },
+    {
+      stem: "社会主义的本质是",
+      type: "duoxuan",
+      versions: [
+        [
+          "解放生产力，发展生产力",
+          "消灭剥削，消除两极分化，最终达到共同富裕"
+        ]
+      ]
+    },
+    {
+      stem: "十一届三中全会后，在平反冤假错案的工作中，得到平反的有",
+      type: "duoxuan",
+      versions: [
+        [
+          "撤销了强加给刘少奇的种种罪名",
+          "1957年错划的右派分子",
+          "天安门事件"
+        ]
+      ]
+    },
+    {
+      stem: "实施乡村振兴战略。______问题是关系国计民生的根本性问题，必须始终把解决好“三农”问题作为全党工作重中之重。",
+      type: "duoxuan",
+      versions: [
+        [
+          "农业",
+          "农村",
+          "农民"
+        ]
+      ]
+    },
+    {
+      stem: "世界正处于大发展大变革大调整时期，和平与发展仍然是时代主题。____、____、____、____深入发展。",
+      type: "duoxuan",
+      versions: [
+        [
+          "世界多极化",
+          "经济全球化",
+          "社会信息化",
+          "文化多样化"
+        ]
+      ]
+    },
+    {
+      stem: "随着北伐的胜利进军，中国形成了历史上空前广大的人民解放运动有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "以湖南为中心，广大农村掀起了大革命的风暴",
+          "工人运动迅速走向高涨",
+          "国民政府进行了收回汉口、九江的英租界的斗争",
+          "上海工人举行了三次武装起义"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山同意辞职，但向袁世凯提出的条件是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "以南京为首都",
+          "在南京就职",
+          "遵守临时约法"
+        ]
+      ]
+    },
+    {
+      stem: "提高就业质量和人民收入水平，鼓励勤劳守法致富，就要____。",
+      type: "duoxuan",
+      versions: [
+        [
+          "扩大中等收入群体",
+          "增加低收入者收入",
+          "调节过高收入",
+          "取缔非法收入"
+        ]
+      ]
+    },
+    {
+      stem: "提高污染排放标准，强化排污者责任，健全_______、_______、______等制度。",
+      type: "duoxuan",
+      versions: [
+        [
+          "环保信用评价",
+          "信息强制性披露",
+          "严惩重罚"
+        ]
+      ]
+    },
+    {
+      stem: "同盟会的政治纲领是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "驱除鞑虏",
+          "恢复中华",
+          "创立民国",
+          "平均地权"
+        ]
+      ]
+    },
+    {
+      stem: "土地革命战争前期红色政权根据地的政权(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "是工农民主专政性质的政权",
+          "属于新民主主义的政权",
+          "政权的主体是工农兵代表大会"
+        ]
+      ]
+    },
+    {
+      stem: "土地革命战争时期，中国的红色政权能够存在与发展的条件有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "几个帝国主义国家间接统治的政治经济发展不平衡的半殖民地半封建的大国",
+          "第一次国内革命战争的影响，全国革命形势的继续向前发展",
+          "相当力量的正式红军的存在",
+          "共产党组织的坚强有力和政策的正确"
+        ]
+      ]
+    },
+    {
+      stem: "完成_____、_____、_____三条控制线划定工作。",
+      type: "duoxuan",
+      versions: [
+        [
+          "生态保护红线",
+          "永久基本农田",
+          "城镇开发边界"
+        ]
+      ]
+    },
+    {
+      stem: "维新派的代表人物有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "康有为",
+          "梁启超",
+          "谭嗣同"
+        ]
+      ]
+    },
+    {
+      stem: "维新派与守旧派论战的议题包括(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "要不要变法",
+          "要不要兴民权、设议院，实行君主立宪",
+          "要不要废八股、改科举",
+          "要不要兴西学"
+        ]
+      ]
+    },
+    {
+      stem: "为了推翻清朝的统治，洪秀全创立拜上帝教，其教义综合了多种思想，主要有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "西方基督教教义",
+          "农民的平均主义",
+          "儒家大同思想"
+        ]
+      ]
+    },
+    {
+      stem: "我国《国民经济和社会发展“九五”计划和2010年远景目标纲要》提出的我国国民经济和社会发展要实现的两个根本转变是",
+      type: "duoxuan",
+      versions: [
+        [
+          "从传统的计划经济体制向社会主义市场经济体制转变",
+          "从粗放型增长方式向集约型增长方式转变"
+        ]
+      ]
+    },
+    {
+      stem: "五年来，我们勇于面对党面临的重大风险考验和党内存在的突出问题，以顽强意志品质正风肃纪、反腐惩恶，消除了党和国家内部存在的严重隐患，党内政治生活气象更新，党内政治生态明显好转，党的_______显著增强。",
+      type: "duoxuan",
+      versions: [
+        [
+          "创造力",
+          "凝聚力",
+          "战斗力"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动的参加者主要有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "青年学生",
+          "工人阶级",
+          "小资产阶级",
+          "资产阶级"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动后，马克思主义在中国传播的特点是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "进步知识分子起了推动作用",
+          "马克思主义宣传与工人运动相结合",
+          "马克思主义同非马克思主义展开斗争",
+          "马克思主义成为新文化运动的主流"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动与以往的民主主义革命的显著区别是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "有广泛的群众基础",
+          "工人阶级发挥了主力军作用",
+          "在俄国十月革命影响下发生的"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动中北洋政府罢免的亲日派官僚是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "曹汝霖",
+          "章宗祥",
+          "陆宗舆"
+        ]
+      ]
+    },
+    {
+      stem: "武装斗争、土地革命、根据地建设在“工农武装割据”中各自的地位是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "武装斗争是主要形式，土地革命是基本内容",
+          "根据地是开展武装斗争和土地革命的战略依托",
+          "土地革命是中心工作"
+        ]
+      ]
+    },
+    {
+      stem: "武装斗争是中国革命的一大法宝，也是中国革命的一个基本特点，这是因为(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "近代中国的特殊国情",
+          "近代中国内部没有民主制度，而受封建制度压迫",
+          "近代中国外部没有民族独立，而受帝国主义压迫",
+          "统治阶级凭借强大的反革命武装对人民实施法西斯恐怖统治"
+        ]
+      ]
+    },
+    {
+      stem: "戊戌维新运动具有哪些性质？(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "爱国救亡运动",
+          "资产阶级性质的政治改革运动",
+          "思想启蒙运动"
+        ]
+      ]
+    },
+    {
+      stem: "下列不属于八大民主党派的有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "中国青年党",
+          "中国民主社会党"
+        ]
+      ]
+    },
+    {
+      stem: "下列对秋收起义的认识正确的有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "是发动群众武装反抗国民党统治的正确抉择",
+          "进攻长沙是在“八七会议”“左”倾情绪影响下的决定",
+          "文家市会议迈出了到农村建立革命根据地的第一步"
+        ]
+      ]
+    },
+    {
+      stem: "下列对中国早期无产阶级的表述，正确的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "收入低微，生活极端贫困",
+          "先于中国民族资产阶级诞生",
+          "人数不多，但比较集中"
+        ]
+      ]
+    },
+    {
+      stem: "下列各项中，与洋务运动有关的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "引进西方一些近代生产技术",
+          "刺激了中国资本主义的发展",
+          "对外国经济侵略作了些抵制"
+        ]
+      ]
+    },
+    {
+      stem: "下列关于“八七”会议的表述正确的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "纠正了陈独秀的右倾投降主义错误",
+          "毛泽东提出“政权是由枪杆子中取得的”",
+          "会议确定土地革命和武装斗争的方针"
+        ]
+      ]
+    },
+    {
+      stem: "下列关于1952年土地改革后确立的农民土地所有制的表述正确的是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "实质上是一种土地私有制",
+          "它彻底消灭了我国封建剥削土地制度",
+          "它极大地解放了农村生产力",
+          "为农业生产力发展和国家工业化开辟道路"
+        ]
+      ]
+    },
+    {
+      stem: "下列关于林则徐、魏源等倡导新思想的代表人物的评述，正确的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "都是地主阶级开明知识分子",
+          "其思想都带有鲜明的时代特点",
+          "都主张放眼世界、探索救国之路",
+          "都未能完全冲破封建思想的牢笼"
+        ]
+      ]
+    },
+    {
+      stem: "下列关于相持阶段两个战场演变的说法，正确的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "正面战场消极抗战形势恶化",
+          "敌后战场逐渐成为抗日的主战场",
+          "正面战场仍在一定程度上起了牵制日军的作用"
+        ]
+      ]
+    },
+    {
+      stem: "下列关于新中国成立初期国内外形势的表述不正确的是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "取得了人民解放战争的伟大胜利",
+          "国内反封建斗争的任务已经完成",
+          "资本主义国家都不承认新中国"
+        ]
+      ]
+    },
+    {
+      stem: "下列关于遵义会议的表述正确的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "事实上确立了毛泽东为核心的正确领导",
+          "在危急的情况下挽救了党和红军",
+          "取消了李德的军事最高指挥权"
+        ]
+      ]
+    },
+    {
+      stem: "下列活动与陈独秀有关的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "创办《新青年》",
+          "指导和推动五四运动",
+          "1920年初开始考虑成立中国共产党"
+        ]
+      ]
+    },
+    {
+      stem: "下列哪些是1949年3月七届二中全会的内容(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "规定了党在全国胜利后在政治、经济、外交方面应当采取的基本政策",
+          "指出了中国由农业国转变为工业国、由新民主主义社会转变为社会主义社会的发展方向",
+          "毛泽东告诫全党，夺取全国胜利，这只是万里长征走完了第一步，革命以后的路更长，工作更伟大，更艰苦",
+          "毛泽东提出了“两个务必”的思想，即“务必使同志们继续地保持谦虚、谨慎、不骄、不躁的作风，务必使同志们继续低保持艰苦奋斗的作风”"
+        ]
+      ]
+    },
+    {
+      stem: "下列人物中，属于洋务派地方代表的有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "李鸿章",
+          "左宗棠"
+        ]
+      ]
+    },
+    {
+      stem: "下列属于资产阶级革命派的人物有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "黄兴",
+          "秋瑾",
+          "宋教仁"
+        ]
+      ]
+    },
+    {
+      stem: "下列说明五四运动是中国新民主主义革命开端的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "无产阶级以独立姿态登上政治舞台",
+          "发生在俄国十月社会主义革命之后，属于世界无产阶级革命一部分",
+          "是反帝反封建的群众运动",
+          "具有初步共产主义思想的知识分子起了领导作用"
+        ]
+      ]
+    },
+    {
+      stem: "下列有关中共第一次工作重心转移的叙述，正确的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "在革命面临危机的背景下被迫转移的",
+          "经历了一个先实践后理论的认识过程",
+          "找到了一条适合中国国情的正确革命道路"
+        ]
+      ]
+    },
+    {
+      stem: "下列运动中，孙中山亲自参加或领导的是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "二次革命",
+          "护法运动"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命的历史意义是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "推翻了统治中国两千多年的封建君主专制制度，是一次思想上的解放。",
+          "建立了中国历史上第一个资产阶级共和政府。",
+          "促使社会经济、思想习惯和社会风俗等方面发生了新的积极变化。",
+          "打击了帝国主义的侵略势力，推动了亚洲各国民族解放运动的高涨。"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命前夕，革命派与改良派展开了一场大论战，下面属于革命派的言论有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "“革命之破坏与革命之建设必相辅而行”",
+          "不是“国民恶劣”，而是“政府恶劣”",
+          "“是何异见将溃之疽而戒毋施刀圭”？"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命时期，资产阶级革命派领导和发动的起义，有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "“黄花岗起义”",
+          "武昌起义"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动的基本口号是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "民主",
+          "科学"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动的主要阵地有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《新青年》杂志",
+          "北京大学"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动中，陈独秀提出“德先生”和“赛先生”口号的进步意义体现在(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "反对封建专制统治",
+          "反对愚昧，促进科学事业的发展",
+          "促进中国的富强",
+          "敢于向两千年来神圣不可侵犯的封建礼教进行自觉挑战"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动中宣传十月革命的著作有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《法俄革命之比较观》",
+          "《庶民的胜利》",
+          "《 Bolshevism 的胜利》"
+        ]
+      ]
+    },
+    {
+      stem: "新中国成立初期，面对着许多严重的困难和一些紧迫的问题，中国共产党和人民政府着重抓了以下几个方面的工作：()",
+      type: "duoxuan",
+      versions: [
+        [
+          "完成民主革命的遗留任务",
+          "领导国民经济恢复工作",
+          "巩固民族独立，维护国家主权和安全",
+          "加强中国共产党的自身建设"
+        ]
+      ]
+    },
+    {
+      stem: "新中国从建立之日起确定的对外工作的目标是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "坚持独立自主",
+          "维护世界和平",
+          "促进人类进步事业"
+        ]
+      ]
+    },
+    {
+      stem: "鸦片战争成为中国近代史的起点，这是因为随着西方列强的入侵(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "中国逐步成为半殖民地半封建国家",
+          "中国社会主要矛盾的变化",
+          "中国逐渐开始了反帝反封建的资产阶级民主革命"
+        ]
+      ]
+    },
+    {
+      stem: "鸦片战争后，中国经济逐渐被卷入资本主义世界市场，这对中国的影响包括 (  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "自给自足的自然经济逐步解体",
+          "西方的先进生产技术逐步传入",
+          "英国输华商品激增"
+        ]
+      ]
+    },
+    {
+      stem: "鸦片战争后新产生的阶级有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "工人阶级",
+          "资产阶级"
+        ]
+      ]
+    },
+    {
+      stem: "洋务派的代表人物有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "曾国藩",
+          "李鸿章",
+          "左宗棠"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动的事业包括(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "兴办近代军工企业",
+          "兴办近代民用企业",
+          "建立新式海陆军",
+          "创办新式学堂，派遣留学生"
+        ]
+      ]
+    },
+    {
+      stem: "要支持香港、澳门融入国家发展大局，以____、____、____等为重点，全面推进内地同香港、澳门互利合作。",
+      type: "duoxuan",
+      versions: [
+        [
+          "粤港澳大湾区建设",
+          "粤港澳合作",
+          "泛珠三角区域合作"
+        ]
+      ]
+    },
+    {
+      stem: "以胡锦涛为总书记的党中央提出()的战略思想和战略任务。",
+      type: "duoxuan",
+      versions: [
+        [
+          "科学发展观",
+          "构建社会主义和谐社会",
+          "建设社会主义新农村"
+        ]
+      ]
+    },
+    {
+      stem: "以下属于第一个五年计划内实现的项目是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "长春第一汽车制造厂",
+          "宝成铁路",
+          "武汉长江大桥",
+          "包头钢铁基地"
+        ]
+      ]
+    },
+    {
+      stem: "以袁世凯为首的北洋军阀投靠帝国主义的表现为(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "出卖路权、矿权，大肆借款，并签订众多不平等条约",
+          "与列强签订“善后大借款”合同，使列强控制和监督中国财政",
+          "基本接受日本提出的严重损害中国权益的“二十一条”",
+          "以各种手段兼并土地，对农民征收苛捐杂税"
+        ]
+      ]
+    },
+    {
+      stem: "义和团的主要成员是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "贫苦农民",
+          "手工业者",
+          "城市贫民",
+          "小商贩"
+        ]
+      ]
+    },
+    {
+      stem: "引导应对气候变化国际合作，成为全球生态文明建设的重要____、____、____。",
+      type: "duoxuan",
+      versions: [
+        [
+          "参与者",
+          "贡献者",
+          "引领者"
+        ]
+      ]
+    },
+    {
+      stem: "与以往的农民战争相比，太平天国运动新的特点表现在(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "反封建同时反侵略",
+          "《资政新篇》的资本主义色彩"
+        ]
+      ]
+    },
+    {
+      stem: "袁世凯篡夺辛亥革命胜利果实的主要原因是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "帝国主义的支持",
+          "国内封建势力的支持",
+          "袁世凯拥有强大的军事力量、袁世凯假意赞成共和",
+          "资产阶级的软弱性"
+        ]
+      ]
+    },
+    {
+      stem: "袁世凯死后，北洋军阀分裂为(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "皖系",
+          "直系",
+          "奉系"
+        ]
+      ]
+    },
+    {
+      stem: "在大规模进行社会主义建设的初期，体现以毛泽东为代表的中国共产党人探索自己的社会主义建设道路所取得的思想理论成果的重要文献有()",
+      type: "duoxuan",
+      versions: [
+        [
+          "《论十大关系》",
+          "中共八大文献",
+          "《关于正确处理人民内部矛盾的问题》"
+        ]
+      ]
+    },
+    {
+      stem: "在二十世纪40年代前期，中国共产党以延安为中心，在全党范围内开展了一场整风运动。其主要内容是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "反对主观主义以整顿学风",
+          "反对宗派主义以整顿党风",
+          "反对党八股以整顿文风"
+        ]
+      ]
+    },
+    {
+      stem: "在反抗外来侵略斗争中哪分人起了主力军作用(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "人民群众",
+          "爱国官兵"
+        ]
+      ]
+    },
+    {
+      stem: "在国民党统治时期，属于四大家族垄断的大银行有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "中央银行",
+          "中国银行",
+          "交通银行",
+          "中国农民银行"
+        ]
+      ]
+    },
+    {
+      stem: "在解放战争时期开展土地改革运动中，中国共产党颁布的土地法令有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《关于清算、减租及土地问题的指示》",
+          "《中国土地法大纲》"
+        ]
+      ]
+    },
+    {
+      stem: "在日本发动对中国的侵略战争中，美国先后采取了(  )政策",
+      type: "duoxuan",
+      versions: [
+        [
+          "绥靖政策",
+          "两面政策",
+          "支持中国、联合中国共同抗日的政策"
+        ]
+      ]
+    },
+    {
+      stem: "在社会主义发展阶段问题上，毛泽东提出，社会主义这个阶段又可分为两个阶段，分别是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "不发达社会主义阶段",
+          "比较发达社会主义阶段"
+        ]
+      ]
+    },
+    {
+      stem: "在社会主义民主政治建设方面，毛泽东提出的“六又”政治局面是()",
+      type: "duoxuan",
+      versions: [
+        [
+          "又有纪律又有自由",
+          "又有统一意志、又有个人心情舒畅、生动活泼",
+          "又有集中又有民主"
+        ]
+      ]
+    },
+    {
+      stem: "在探索中国工业化道路的过程中，毛泽东阐述的重工业、轻工业和农业关系的观点主要有()",
+      type: "duoxuan",
+      versions: [
+        [
+          "通过多发展一些农业和轻工业来促进重工业的发展",
+          "以农业、轻工业、重工业的次序安排国民经济计划",
+          "在优先发展重工业的条件下，发展农业和发展工业同时并举"
+        ]
+      ]
+    },
+    {
+      stem: "在新民主主义革命时期，中国共产党的建设面临的特殊困难是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "党的理论长时期准备不足",
+          "中国社会封建思想的影响",
+          "农民和小资产阶级出身的革命者大量入党，使党处于小资产阶级思想的包围之中",
+          "共产国际在一段时期内存在的教条主义倾向对中国共产党的影响"
+        ]
+      ]
+    },
+    {
+      stem: "在中共七大上，分别做了重要报告的有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "毛泽东",
+          "刘少奇",
+          "周恩来",
+          "朱德"
+        ]
+      ]
+    },
+    {
+      stem: "在资产阶级革命思想的传播过程中，陆续成立的革命团体有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "华兴会",
+          "科学补习所",
+          "光复会",
+          "岳王会"
+        ]
+      ]
+    },
+    {
+      stem: "造成1959年至1961年我国国民经济严重困难的原因主要有()",
+      type: "duoxuan",
+      versions: [
+        [
+          "自然灾害的影响",
+          "苏联撕毁经济技术合作协议",
+          "经济建设中的“左”倾错误"
+        ]
+      ]
+    },
+    {
+      stem: "战斗在白山黑水间的东北抗联的优秀代表有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "杨靖宇",
+          "赵尚志",
+          "李兆麟",
+          "周保中"
+        ]
+      ]
+    },
+    {
+      stem: "中共七届二中全会解决的由新民主主义革命转变为社会主义革命的重大问题有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "党的工作作风问题",
+          "国家建设的总任务问题",
+          "党的工作重心问题",
+          "党的基本政策问题"
+        ]
+      ]
+    },
+    {
+      stem: "中共十二大对社会主义民主和文明的有关论述有",
+      type: "duoxuan",
+      versions: [
+        [
+          "社会主义精神文明是社会主义的重要特征，是社会主义优越性的重要表现",
+          "建设社会主义的物质文明和精神文明，都要靠发展社会主义民主来保证",
+          "社会主义民主建设必须同社会主义法制建设紧密地结合起来，使社会主义民主制度化、法律化"
+        ]
+      ]
+    },
+    {
+      stem: "中共十三大确定的“三步走”的战略包括的三个阶段是",
+      type: "duoxuan",
+      versions: [
+        [
+          "1990年实现国民生产总值比1980年翻一番，解决人民的温饱问题",
+          "到20世纪末，使国民生产总值再增长一倍，人民生活达到小康水平",
+          "到21世纪中叶，人均国民生产总值达到中等发达国家水平，人民生活比较富裕，基本实现现代化"
+        ]
+      ]
+    },
+    {
+      stem: "中共十五大后，改革开放和现代化建设事业，是在应对来自经济、政治和自然界等方面的一系列严峻考验中稳步前进的。这些考验有",
+      type: "duoxuan",
+      versions: [
+        [
+          "亚洲金融危机",
+          "长江等流域发生了历史上罕见的洪涝灾害",
+          "以美国为首的北约集团袭击中国驻南斯拉夫使馆",
+          "李登辉抛出“两国论”"
+        ]
+      ]
+    },
+    {
+      stem: "中国半殖民地半封建社会经济上的特征是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "自然经济的基础虽然遭到破坏，但封建地主的土地所有制依然保持着",
+          "中国新兴的民族资本主义经济虽然已经产生，但始终不占地位"
+        ]
+      ]
+    },
+    {
+      stem: "中国工农红军“长征”的胜利是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "革命英雄主义的胜利",
+          "革命乐观主义的胜利",
+          "艰苦奋斗革命精神的胜利",
+          "毛泽东正确思想的胜利"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党成立后，“中国革命的面貌焕然一新”，其“新”主要表现在(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "以马克思主义为指导",
+          "采取群众路线的方法",
+          "提出彻底的反帝反封建的纲领",
+          "以社会主义、共产主义为远大目标"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党的早期组织在促进马克思主义和中国工人运动结合过程中创办的刊物有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "《劳动界》",
+          "《劳动音》",
+          "《工人月刊》",
+          "《济南劳动月刊》"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党第一次全国代表大会于1921年7月23日在上海法租界望志路106号举行。参加会议的代表有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "张国焘",
+          "毛泽东",
+          "董必武"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党建立以来，在80多年的时间里，紧紧依靠和紧密团结全国各族人民做的三件大事是",
+      type: "duoxuan",
+      versions: [
+        [
+          "建立了人民当家作主的新中国",
+          "确立了社会主义基本制度",
+          "初步建立起社会主义市场经济体系"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党七届二中全会的召开(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "解决了中国由新民主主义革命向社会主义革命转变的重大问题",
+          "指出党的工作重心由乡村转移到城市"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党强调，必须在统一战线中坚持独立自主的原则，其具体表现是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "共产党必须保持在思想上、政治上和组织上的独立性",
+          "必须坚持党对军队的绝对领导,放手发动群众，壮大人民力量",
+          "必须对国民党采取又团结又斗争、以斗争求团结的方针",
+          "冲破国民党的限制和束缚，努力发展人民武装和抗日根据地"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党在新民主主义革命阶段的基本纲领，即：()。",
+      type: "duoxuan",
+      versions: [
+        [
+          "推翻帝国主义和封建主义的压迫，建立一个以无产阶级为领导、以工农联盟为基础的各革命阶级联合专政的新民主主义共和国",
+          "没收操纵国计民生的大银行、大工业、大商业归新民主主义国家所有，建立国营经济",
+          "没收操没收地主阶级的土地归农民所有，并引导个体农民发展合作经济",
+          "允许民族资本主义经济的发展和富农经济的存在"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党在中国革命中战胜敌人的三个法宝是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "统一战线",
+          "党的建设",
+          "武装斗争"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党早期的组织活动是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "研究和宣传马克思主义",
+          "到工人中去进行宣传和组织工作",
+          "进行关于建党问题的讨论和实际组织工作"
+        ]
+      ]
+    },
+    {
+      stem: "中国国民党第一次全国代表大会对三民主义作出的新解释有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "在民族主义中突出了“反帝”的内容，强调对外实行中华民族的独立",
+          "主张国内各民族一律平等",
+          "在民权主义中强调了民主权利应“为一般平民所共有”，不应为“少数人所得而私”",
+          "在民生主义中则提出了“平均地权”和“节制资本”两大原则"
+        ]
+      ]
+    },
+    {
+      stem: "中国基层民主自治体系的主要内容是",
+      type: "duoxuan",
+      versions: [
+        [
+          "农村村民委员会",
+          "城市居民委员会",
+          "企业职工代表大会"
+        ]
+      ]
+    },
+    {
+      stem: "中国将高举___、___、___、___的旗帜，恪守维护世界和平、促进共同发展的外交政策宗旨。",
+      type: "duoxuan",
+      versions: [
+        [
+          "和平",
+          "发展",
+          "合作",
+          "共赢"
+        ]
+      ]
+    },
+    {
+      stem: "中国民族觉醒意识的口号是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "救亡图存",
+          "振兴中华"
+        ]
+      ]
+    },
+    {
+      stem: "中国同盟会纲领中涉及到的问题有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "推翻满洲贵族的统治",
+          "建立资产阶级共和国",
+          "提出了资本主义的土地纲领"
+        ]
+      ]
+    },
+    {
+      stem: "中国在20世纪80年代设立的首批经济特区有",
+      type: "duoxuan",
+      versions: [
+        [
+          "深圳",
+          "珠海",
+          "汕头",
+          "厦门"
+        ]
+      ]
+    },
+    {
+      stem: "中国早期马克思主义思想运动的特点有(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "重视对马克思主义基本理论的学习，拥有马克思主义者的队伍",
+          "明确地同第二国际的社会民主主义划清界限",
+          "注意从中国的实际出发，学习、运用马克思主义的理论",
+          "开始提出知识分子应当同劳动群众相结合的思想"
+        ]
+      ]
+    },
+    {
+      stem: "中国早期民族资产阶级来源于(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "官僚",
+          "地主",
+          "商人",
+          "手工业作坊主"
+        ]
+      ]
+    },
+    {
+      stem: "中国早期信仰马克思主义的人物的三种主要类型是(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "五四以前的新文化运动的精神领袖",
+          "五四爱国运动的左翼骨干",
+          "一部分原中国同盟会会员"
+        ]
+      ]
+    },
+    {
+      stem: "中国逐步变成半殖民地的原因(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "西方列强通过发动侵略战争，中国已经丧失了完全独立的地位",
+          "西方列强侵略中国的目的，是要把它变成自己的殖民地，但中国仍然维持着独立国家和政府的名义，还有一定的主权"
+        ]
+      ]
+    },
+    {
+      stem: "周恩来说：“革命靠军阀的部队是靠不住的，我们必须建立自己的武装来打倒反革命。现在，我们起义成功了。这里的军队归共产党领导。”这段话表明中共(  )",
+      type: "duoxuan",
+      versions: [
+        [
+          "明确了掌握军队，开展武装斗争的重要性",
+          "确立了党对军队的领导地位"
+        ]
+      ]
+    },
+    {
+      stem: "“城市中心论”是适合我国实际的革命理论。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "“春愁难遣强看山，往事惊心泪欲潸。四百万人同一哭，去年今日割台湾”。这首诗反映的历史史实发生在八国联军侵华事件之后",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "“凡大法国兵船往来游弋，保护商船，所过中国通商各口，均以友谊接待。”中法近代交往史上的这一不平等规定，严重破坏了中国的关税主权",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "“九一八”事变是一次偶发事件。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "“君权与民权合，则情易通，议法与行法分，则易就，二者斯强也”反映的是资产阶级维新派的观点",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "“善师四夷者，能制四夷；不善师夷者，外夷制之”。这个思想是康有为在《孔子改制考》中最早提出来的",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "“有了土地改革，就有了打倒蒋介石的胜利”。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "《共同纲领》在当时是全国人民的宪章，起着临时宪法的作用。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "《马关条约》签订后，日军遭到了冯子材领导的黑旗军的英勇抗击",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "《天朝田亩制度》和《资政新篇》中关于社会经济的主张大同小异",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "《天演论》的作者是陈独秀。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "《五四指示》决定将党在抗日战争时期实行的减租减息政策改变为实现“耕者有其田”的政策。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "《训政纲领》是1928年国民政府颁布的规定国民党一党专制独裁统治的文件。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "《中国土地法大纲》明确规定，依靠贫雇农，团结中农，有步骤、有分别地消灭封建剥削制度。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "《中华民国临时约法》是中国历史上第一部具有资产阶级共和国宪法性质的法典。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "《资政新篇》是农民平均主义的反封建纲领。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "《资政新篇》主要反映了农民废除封建土地所有制的要求",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1894年，孙中山在檀香山创立了中国第一个资产阶级革命团体同盟会。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1911年10月10日武昌起义爆发。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1914年7月，孙中山在日本东京组建了中国国民党。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1915年，蔡锷等在云南组织“护国军”，宣布独立，很快形成席卷半个中国的护国运动。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1919年7月发表《多研究些问题，少谈些主义》文章的资产阶级改良主义的代表是梁启超。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1927年4月18日，南京国民政府成立，国民党所实行的是代表地主阶级、买办性的大资产阶级利益的一党专政和军事独裁统治。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1927年大革命失败后至解放战争胜利前夕，中国共产党在农村的土地政策是没收地主阶级的土地分配给农民。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1927年毛泽东领导发动秋收起义，首次使用工农革命军的的旗帜和名号。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1928年有人主张，既然中国革命的动力是无产阶级，那么革命本身就是无产阶级革命。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1929年4月，毛泽东在调查研究的基础上，制定了《兴国土地法》，把《井冈山土地法》中“没收一切土地”的规定，改为“没收一切公共土地及地主阶级土地”，保护了中农的利益不受侵犯。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1930年5月，毛泽东在《反对本本主义》一文中批判了教条主义。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1931年“九一八”事变，标志着中国抗日战争进入全国性抗战的新时期。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1931年11月中华苏维埃共和国临时中央政府成立，实行工农兵代表大会制度。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1931年中共制定了土地革命纲领和路线：坚定地依靠贫农、雇农，联合中农，限制富农，保护中小工商业者，消灭地主阶级；以乡为单位，按人口平分土地，在原耕地的基础上，实行抽多补少、抽肥补瘦。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1935年12月，毛泽东在瓦窑堡会议上作了《论反对日本帝国主义的策略》的报告，阐明党的抗日民族统一战线的新政策，批判了党内的关门主义和对于革命的急性病，系统地解决了党的政治路线问题。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1935年12月，毛泽东作了《论反对日本帝国主义的策略》的报告，阐明党的抗日民族统一战线的新政策，批判党内的关门主义和对于革命的急性病，系统地解决了党的政治路线问题。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1936年12月，毛泽东写了《中国革命战争的战略问题》，总结土地革命战争中党内在军事问题上的大争论，系统地说明了有关中国革命战争战略方面的诸问题。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1937年夏，毛泽东写了《实践论》、《矛盾论》，从马克思主义认识论的高度，总结了中国共产党的历史经验，揭露和批评党内的主观主义尤其是教条主义的错误，深入论证马克思列宁主义基本原理同中国具体实际相结合的原则，科学地阐明了党的思想路线。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1937年夏，毛泽东写了《实践论》、《矛盾论》，总结土地革命战争中党内在军事问题上的大争论，系统地说明了有关中国革命战争战略方面的诸问题。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1941年，抗日根据地政权机构在人员分配上实行“三三制”原则。即抗日民主政权中人员的分配，共产党员大体占三分之一，左派进步分子大体占三分之一，中间分子和其他分子大体占三分之一。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1945年国共双方在重庆进行谈判，双方签署了《和平建国纲领》，确认和平建国的基本方针。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1947年6月底,在解放军数量不占优势的情况下,中共中央决定举行全国性反攻,将战争引向国民党区域。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1948年1月在民盟一届三中全会上指出独立的中间路线不符合中国的现实环境是“行不通”的，标志着民盟站到新民主主义革命的立场上来。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "1949年4月23日，人民解放军占领南京，宣告人民解放战争的胜利。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "1956年，社会主义基本制度的全面确立标志着中国进入开始全面建设社会主义的历史阶段。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "19世纪40-60年代外国资本主义的入侵，给中国近代资本主义的产生与发展起了一定的促进作用，造成了某些客观的条件和可能。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "19世纪六七十年代，清王朝内部的顽固派与洋务派的分歧在于要不要在中国发展资本主义",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "19世纪中期，外国资本主义势力深入长江，进入中国腹地。1864年时他们最远可到的通商口岸是汉口",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "2001年12月11日，经过长达15年的艰苦谈判，中国正式加入世界贸易组织，标志着对外开放进入一个新阶段。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "八七会议是中国共产党历史上由大革命失败到土地革命战争兴起过程中的一次具有转折意义的会议。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "百日维新期间，维新派没有提出开国会，定宪法，是因为他们对封建势力作了妥协",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "北伐战争的发动，标志着第一次国共合作的建立。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "北洋军阀是在清末由袁世凯一手培植的反动政治武装集团。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "北洋军阀政府代表的是大地主和买办资产阶级利益。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "标志着中国完全沦为半殖民地半封建社会的不平等条约是：《马关条约》",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "标志着中国资产阶级民主革命进入了一个新阶段的是兴中会的成立。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "查田运动是土地革命时期，在苏区进行的为巩固革命根据地而进行的一次群众运动。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "成立于1898年的京师大学堂是清华大学的前身。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "慈禧曾说：“我本来执定不同洋人破脸的，中间一段时期，因洋人欺负太甚了，也不免有些动气。虽是没拦阻他们，始终总没叫他们十分尽意的胡闹。……我若由他们尽意的闹，难道一个使馆有攻不下来的道理?”慈禧所称的“他们”是指太平军",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "从1922年1月香港海员罢工到1923年2月京汉铁路工人罢工，中国掀起了第一个工人运动的高潮。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "从1930年10月起到 1932年底中共先后取得了四次反“围剿”的胜利。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "从1937年日本发动卢沟桥事变到1941年，中国战场通常牵制日本陆军兵力70%左右，空军50%左右。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "从1948年9月到1949年1月，人民解放军发动了举世闻名的辽沈、淮海、渡江三大战役，与国民党军队展开了主力决战。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "从全面建成小康社会到基本实现现代化，再到全面建成社会主义现代化国家，是新时代中国特色社会主义发展的战略安排。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "大革命后期中共中央领导机关犯了“左”倾机会主义错误。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "大革命失败后，蒋介石建立了南京国民政府。此后，中国社会性质发生了根本的变化。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "党的工作重点必须由乡村转移到城市这一重大决策是在党的七大上作出的。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "党的建设制度改革深入推进，党内法规制度体系不断完善。把纪律挺在前面，着力解决人民群众反映最强烈、对党的执政基础威胁最大的突出问题。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "党的十一届三中全会通过了《关于建国以来党的若干历史问题的决议》。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "党的制度建设是党的根本性建设，决定党的建设方向和效果。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "道路自信是一个国家、一个民族发展中更基本、更深沉、更持久的力量。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "邓小平南方谈话时强调，革命是解放生产力，改革也是解放生产力。不坚持社会主义，不改革开放，不发展经济，不改善人民生活，只能是死路一条。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "邓小平指出：从建国到1978年30年的成绩很大，但做的事情不能说都是成功的。问题是什么是社会主义，如何建设社会主义。我们的经验教训有许多条，最重要的一条，就是要搞清楚这个问题。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "第二次鸦片战争爆发的根本原因是列强要使鸦片贸易合法化",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "第二次鸦片战争后，中国半殖民地化程度进一步加深，主要在于自然经济进一步解体",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "第三次长沙会战，给日军以有力的打击。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "第三条道路的领导人认为，抗战胜利后，当时的形势是国民党不能用武力消灭共产党，共党也不能用武力推翻国民党。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "第一次国共合作的政治基础是讨伐北洋军阀。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "第一次国共合作时期的“三大政策”是联俄、联共、扶助农工。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "第一次国共合作正式形成的标志是中共二大的召开。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "第一次国内革命战争失败的最深刻的教训是无产阶级必须警惕统一战线内部的野心家。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "第一个在中国比较系统地阐述马克思主义唯物史观、政治经济学和科学社会主义基本原理的作者和作品是李大钊的《我的马克思主义观》。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "二次革命、护国战争和护法战争都是由孙中山直接领导的。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "二次革命的导火索是袁世凯称帝。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "革命的根本问题是国家政权问题。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "工人阶级、小资产阶级和资产阶级从五四运动一开始就参加了这场革命运动。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "巩固和扩大统一战线的关键，是坚持工人阶级及其政党的领导权。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "官僚资本是中国的垄断资本。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "国共两党都参加了抗日战争，因此两党的抗战是没有区别的。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "国共两党两条不同抗战路线的根本分歧是要不要抗日的问题。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "国民党当局虽然极度仇视中国共产党，但对民主党派、民主人士非常友好，承认他们的合法地位，并允许开展一切政治活动。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "国民党军的几次较大战役，对日军进行了英勇的抗击，大体上保住了西南、西北大后方地区。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "国民革命失败后，中国革命进入低潮。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "国民革命失败后，中国民族资产阶级追随大地主大资产阶级，因而成了革命的对象。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "国民军是在中国共产党人的帮助和推动下建立起来的。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "黄埔陆军军官学校是国共两党为未来的革命战争准备军事力量骨干而合作创办的一所军校。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "减租减息是中国共产党在抗日战争时期解决农民问题的基本政策。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "近代帝国主义列强不能灭亡和瓜分中国的最根本原因是中国政府进行了不屈不挠的反侵略斗争",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国，中国人民第一次大规模的反侵略武装斗争是太平天国起义",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国半殖民地半封建社会的主要矛盾是资产阶级与地主阶级的矛盾",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国诞生的新的被压迫阶级是工人阶级",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国的半封建化主要指中国丧失了部分主权",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国的半殖民地化主要指中国的自然经济遭到破坏，被纳入了世界资本主义经济体系。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国的革命是被外国侵略者和本国封建统治者逼出来的。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国的两对主要矛盾：帝国主义和中华民族的矛盾；封建主义和人民大众的矛盾",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国的主要社会矛盾是农民阶级与地主阶级的矛盾，工人阶级与资产阶级的矛盾",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国反侵略战争的失败主要由于社会制度的腐败和经济技术的落后",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "近代中国沦为半殖民地半封建社会的根本原因是封建主义的腐朽。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "近代中华民族面临着两大历史任务，一个是推翻帝国主义的统治，争得民族独立和人民解放。另一个是推翻封建主义的压迫，实现国家的富强和人民的富裕。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "井冈山根据地的建立点燃了“工农武装割据”的星星之火，为在革命低潮形势下，保存和发展革命力量，找到了一条新道路。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "旧三民主义是中国历史上比较完整的民主革命纲领",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "抗日民族统一战线形成后，必须“一切经过统一战线”，“一切服从统一战线”。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "抗日民族统一战线中，国民党是顽固派。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "抗日民族统一战线中的中间势力是指城市小资产阶级。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争促进了中国社会的进步。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争奠定了中国在国际上的政治大国地位。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争结束后,美国对华政策是“实行大规模的军事干涉,帮助国民党消灭共产党”。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争进入战略防御阶段，中国国民党的军队始终消极抗战。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争胜利结束后,中国各民主党派和无党派人士就自愿的接受了中国共产党领导。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争时期大地主大资产阶级是抗日民族统一战线的组成部分。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争是在国共合作为主体的抗日民族统一战线的旗帜下进行的。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "抗日战争中游击战争并不具有战略地位。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "抗战胜利后，中国最佳的选择是走第三条道路，可以避免战争。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "抗战时期，中国政府最高统帅部提出了“以空间换时间，积小胜为大胜”的正面战场总体战略。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "科举制废除于洋务运动时期。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "科学发展观坚持以经济建设为中心，把发展生产力作为首要任务，把经济增长作为一切发展的前提。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "梁启超在《变法通议》中指出“变法之本，在育人才；人才之兴，在开学校；学校之立，在变科举。而一切要其大成，在变官制。”这表明梁启超认为变法之本在于学习西方的科学知识",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "林则徐提出“师夷长技以制夷”的口号",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "刘邓大军开辟了大别山根据地，严重威胁了国民党统治中心南京和湖北重镇武汉。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "洛川会议制定了建立抗日民族统一战线的策略。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东的《论人民民主专政》一文，全面阐述新中国的国家政权理论。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东提出农村包围城市的根据，就在于“中国革命是半殖民地的资产阶级民主革命和革命的长期性这两个基本特点”。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东在开国大典上庄严地宣告：“我们的工作将写在人类的历史上，它将表明：占人类总数四分之一的中国人从此站立起来了”。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "毛泽东在七届二中全会上提出“两个务必”，即务必一切从实际出发，务必坚持群众路线。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "美国历史学家写道：“想象一下，哥伦比亚麦德林可卡因垄断集团成功发动一起对美国的军事袭击，迫使其允许可卡因合法化，还须支付巨额战争赔款——这幅场景当然荒谬绝伦，但类似的事件在19世纪的中国确曾发生过。”“类似的事件”是指甲午战争",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "民国初年两次复辟失败的根本原因是资产阶级力量强大。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "民主革命时期，中国共产党党员的绝大多数来自农民，因而它不是工人阶级先锋队。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "民族资产阶级是中国新民主主义革命的对象。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "明代松江地区棉纺织业兴盛，鸦片战争以后走向衰落。衰落的主要原因是洋纱、洋布大量倾销",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "南京解放后，人民解放军继续向中南、西北、西南各省举行大进军，迅速解决国民党残余军队。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "清政府内部洋务派和顽固派之间的根本分歧在于要不要维护封建的政治制度",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "全面依法治国是中国特色社会主义的本质要求和重要保障。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "人民民主专政的基础是工人阶级、农民阶级和城市小资产阶级。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "人民民主专政的新中国的创建，标志着近代以来中国面临的争取民族独立、人民解放这个历史任务的基本完成。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "人民民主专政理论是毛泽东思想关于社会主义革命和建设理论的重要内容。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "人民民主专政是中国革命的主要经验和主要纲领。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "日本侵华的真正目的是为了帮助中国尽快地走上资本主义发展道路。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "如果没有无产阶级加入，五四运动不可能取得胜利。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "三大战役结束后，国民党军队在军事上不得不实行“重点防御”。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "三民主义是指民族主义、民权主义、民生主义。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "三元里人民抗英斗争是中国近代史上中国人民第一次大规模反侵略武装斗争",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "社会主义改造的基本完成是中国进入社会主义社会的最主要的标志。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "社会主义改造是在生产关系方面由私有制到公有制的一场伟大的变革。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "身为顽固派的慈禧太后重用洋务派的原因是为了摆脱贫穷落后的面貌",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "十月革命推动中国先进分子从资产阶级民主主义转向社会主义。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "实现“两个一百年”奋斗目标、实现中华民族伟大复兴的中国梦，不断提高人民生活水平，必须坚定不移把改革作为党执政兴国的第一要务。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山从中国共产党发动工农群众开展革命斗争中，认识到中国共产党是一支新兴的、生机勃勃的革命力量，因而下决心同它进行合作。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山三民主义思想的核心是民族主义?。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山是中国民主革命的伟大的先行者，是二十世纪初期推动中国发生历史性巨变的主要代表。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "孙中山在《救亡决论》中提出“救亡”的口号。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国颁布的《天朝田亩制度》具有资本主义性质",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国后期曾出现“国中无人”“朝中无将”的危险局面，其直接原因是太平天国内讧",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国失败的根本原因是太平天国领导集团的内讧。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "太平天国运动的时期，中国社会最主要的矛盾是封建主义和人民大众的矛盾",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "谭嗣同是辛亥革命时期的著名革命者。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "同盟会成立后，资产阶级革命派发动了一系列武装起义，其中影响最大的是七女湖起义。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "土地制度改革，是从根本上摧毁中国封建制度根基的社会大变革。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "晚清有御史上奏称：“近日人心浮动，民主民权之说日益猖獗。若准各省纷纷立会，恐会匪闻风而起，其患不可胜言。”这个奏折针对的是维新派",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "皖南事变是“四·一二”政变的重演。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "王明“左”倾冒险主义的使党在白区的革命力量几乎损失了100%。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "王韬在其著作《盛世危言》中主张与西方国家“商战”。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "维新派和洋务派当时斗争的焦点，在于是否要改变封建专制政体，是否要在中国发展资本主义。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "维新运动的指导思想是“中学为体，西学为用”。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "为了贯彻执行全面抗战路线，中国共产党做出了开辟敌后战场的战略决策，并坚持在敌后广泛开展游击战。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "为了支撑中国战场的持久抗战，国民政府在坚持正面战场作战的同时，以内迁工厂为龙头，在西南、西北地区开展了战时经济和其他方面的建设。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "我国近代历史上，成立最早的新式学堂是洋务派举办的京师大学堂",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "我国社会主要矛盾的变化，没有改变我们对我国社会主义所处历史阶段的判断，我国仍处于并将长期处于全面建成小康社会的基本国情没有变，我国是世界最大发展中国家的国际地位没有变。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "五四以前的新文化运动是资产阶级民主主义的新文化反对封建主义的旧文化的斗争。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动标志着中国旧民主主义革命的开端。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "五四运动的直接导火线是北洋军阀政府的黑暗统治。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "戊戌变法的首要目标是夺取政权",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "戊戌维新运动的导火线是《辛丑条约》的签订。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "戊戌维新运动的目标是在中国建立民主共和制的资本主义制度。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "戊戌维新运动的失败主要是由于维新派自身的局限和以慈禧太后为首的强大的守旧势力的反对。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "西安事变的和平解决标志着抗日民族统一战线正式形成。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "习近平指出，经过长期努力，中国特色社会主义进入了新时代，这是我国发展新的历史方位。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命的流产宣告了资产阶级共和国方案在中国的彻底终结。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命的性质是新式的资产阶级民主主义革命。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命结束了以地主、买办为代表的封建专制制度。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命结束了中国半殖民地半封建社会的状况。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命失败的根本原因是南京临时政府的涣散和软弱。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命使民主共和的观念开始深入人心，并在中国形成了“敢有帝制自为者，天下共击之”的民主主义观念。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命是一次比较完全意义上的资产阶级民主革命。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "辛亥革命完成了反帝反封建的任务，所以说辛亥革命取得了胜利。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "新民主主义革命的发展前途是社会主义。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "新民主主义革命的总路线是无产阶级领导的，人民大众的，反对帝国主义封建主义和民族资产阶级的革命。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "新民主主义革命开始的标志是中国共产党的建立。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "新民主主义社会存在的五种经济成分是社会主义性质的国营经济、半社会主义性质的合作社经济、农民和手工业者的个体经济、私人资本主义经济和国家资本主义经济。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "新时代中国特色社会主义思想，明确坚持和发展中国特色社会主义，总任务是实现社会主义现代化和中华民族伟大复兴，在全面建成小康社会的基础上，分两阶段在本世纪中叶建成富强民主文明和谐美丽的社会主义现代化强国。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "新时代中国特色社会主义思想，明确中国特色社会主义最本质的特征是社会主义初级阶段。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动标志着中国新民主主义革命的开端。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动的倡导者批判孔学，是为了指明它在根本上已经不适于现代生活，是为了反对孔学对人们的思想禁锢，是为了动摇孔学的绝对权威的地位，从而使人们敢于冲破封建思想的牢笼，去进行独立思考，以求得“真实合理的信仰”。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动的口号是民主与富强。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动对资本主义持完全接受态度。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动是新民主主义性质的运动。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动因批判孔学而否定中国传统文化。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "新文化运动在宣传民主、科学的同时，提出必须反对封建的伦理道德。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "新中国的成立标志着中国进入新民主主义社会，并开始了由新民主主义向社会主义过渡的历史时期。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "兴中会是中国第一个全国性的资产阶级革命政党。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "鸦片战争后中国的关税主权遭到破坏，主要表现在英国有权决定中国的关税税率",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "鸦片战争前，英国东印度公司向中国大量贩运鸦片的直接目的是扭转对华贸易的逆差",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "鸦片战争前夕中国社会的经济状况是自给自足的自然经济占统治地位，土地高度集中",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "延安整风运动的内容是：反对主观主义以整顿学风；反对宗派主义以整顿党风；反对党八股以整顿文风。其中心内容是反对主观主义。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "洋务派倡导洋务运动的根本目的是抵抗外国侵略",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "洋务派创办了中国第一家民族工业企业。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "洋务派兴办洋务新政，并不是要使中国朝着独立的资本主义方向发展。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "洋务思想与当时的封建顽固思想保持着根本的一致性。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动的直接目的是为了中华民族的独立、富强。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动客观上促进了中国早期工业化和民族资本主义的产生与发展。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动失败的标志是中法战争中清政府的“不败而败”。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动失败的根本原因是没有兴办真正的资本主义企业",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "洋务运动失败的根本原因是中体西用，布新而不除旧。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "以“中学为体，西学为用”为核心的洋务思想是一种带有资本主义因素的封建主义思想。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "以十一届三中全会为起点，中国进入了改革开放和社会主义现代化建设的历史新时期。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "英国通过《虎门条约》取得了“领事裁判权”，这意味着中国的司法主权遭到破坏",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "袁世凯的去世是造成北洋军阀迅速分裂的根本原因。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "袁世凯死后北洋政府统治下的中国在形式上是统一的。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "在《〈共产党人〉发刊词》一文中，毛泽东首次阐述了中国共产党的三大优良作风。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "在1925年至1927年中国反帝反封建的革命中，中国共产党起着独特的、不可代替的作用。没有中国共产党，不会有这场大革命。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "在工人阶级政党产生以前，中国国民党及其前身在中国革命中起领导作用。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "在近代中国，民众与外国传教士及信徒的冲突称为“民教冲突”，据记载,冲突最多的三个年份分别为1884年、1898年，1900年，这表明民教冲突随民族危机加深而突显",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "在抗日战争的初期和中期，游击战争被提到了战略的地位，具有全局性的意义。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "在抗战时期，国民党实行片面抗战，正面战场未能起到抗击日军的作用。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "在新民主主义革命时期，只有当民族资产阶级拥护革命时，才要保护民族资本主义。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "在中国各民主党派形成时,一定数量的革命知识分子和少数共产党人也加入了民主党派甚至成为领导骨干。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "战略反攻阶段，中国军队从缅甸开始的反攻，缅北战役的胜利，与盟军的对日反攻一起，构成了彻底打败日本法西斯的强大攻势。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "之所以说鸦片战争是不可避免的，最主要是因为林则徐的禁烟运动激化了中英矛盾",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "只有通过革命获得民族独立、人民解放以后，中国人民才可能集中力量进行现代化建设，实现国家富强、人民富裕。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "致使太平天国由战略进攻转为战略防御的事件是安庆失陷",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中法战争中，清军在军事上处于被动地位的主要原因在于李鸿章奉行“不可轻言战事”的投降政策",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中共“一大”制定了民主革命纲领。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中共建党之初主要成员是工人。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中共十六大确立邓小平理论为中国共产党的指导思想。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中共四大前后，党内有人认为，中国的资产阶级不敢出来做领导、打先锋，中国工人阶级天然是国民革命的领导者。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中共中央于1937年2月致国民党三中全会电，提出五项要求、四项保证。四项保证是取消国内两个政权对立，停止土地革命和武装起义的方针，实行抗日民族统一战线的政策。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国的新民主主义革命属于世界无产阶段社会主义革命的一部分，具有无产阶级社会主义革命的性质。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国的资产阶级分为官僚资产阶级和小资产阶级。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国第一批无产阶级出现于洋务派举办的军工企业里",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国革命的三个主要法宝是指统一战线，武装斗争和土地革命。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国革命是在俄国十月革命影响下发生和发展的，所以中国革命应该象俄国一样按“城市中心”模式进行。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国工人阶级政党最早的组织是在敌人统治力量薄弱的农村建立的。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党的第一任总书记是李大钊。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党第七次全国代表大会是党在民主革命时期一次最重要的代表大会。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党第十五次全国代表大会把“三个代表”重要思想同马克思列宁主义、毛泽东思想、邓小平理论一道确立为中国共产党的指导思想，并写入修改后的《中国共产党章程》。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党第一次代表大会于1921年7月23日在上海法租界望志路106号举行。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党刚成立时，其主体是知识分子。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党内在革命的前途问题上曾有过两种错误倾向：一种是陈独秀的“二次革命”论，一种是王明为代表的“左”倾教条主义。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党一经成立，中国革命就展现了新的面貌。第一次提出了反帝反封建的民主革命的纲领，为中国人民指出了明确的斗争目标。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党与中国国民党实行“党内合作”，是指共产党员、青年团员以个人身份加入国民党，把国民党改组成为各革命阶级联盟的主张。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党在抗日民族统一战线中的孤立顽固势力，就是孤立亲英美派的大地主大资产阶级。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党在抗日战争时期的土地政策是没收地主土地，彻底消灭土地所有制。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党在统一战线中坚持独立自主的原则，坚持抗战，团结，进步的方针，反对妥协，分裂和倒退。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国共产党直接领导了东北人民的抗日武装斗争。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代历史上第一个比较完备的民主主义革命纲领是三民主义学说。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代史上有人提出：“议院者，公议政事之院也。……昏暴之君无所施其虐，跋扈之臣无所擅其权……”。其主张是倡导民主共和",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代史以鸦片战争为开端，主要是因为中国第一次被西方国家战败",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代外交体制的变革始于总理衙门的设立",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代早期改良思想家主张“中体西用”。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代早期改良思想家主张仿效西方议会制度。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代资本主义是由封建社会中的资本主义萌芽发展而来的",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国近代最早的带有资本主义色彩的社会方案是《资政新篇》。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国抗日战争揭开了世界反法西斯战争的序幕。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国抗日战争胜利的根本原因是美国在日本投下了原子弹。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国抗日战争为世界反法西斯战争做出了重大贡献。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国抗日战争有力地配合英美在太平洋战场的作战，支援了苏联的对德作战。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国人民的斗争之所以屡遭挫折和失败，重要原因之一，是由于没有一个先进的坚强政党作为凝聚自己力量的领导核心。而自从有了中国共产党，这种局面就根本改变了。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国人民抗日战争，是近代以来中国反抗外敌入侵第一次取得完全胜利的民族解放战争，是20世纪中国和人类历史上的重大事件。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国人民抗日战争积累了丰富的经验。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国特色社会主义道路是实现社会主义现代化、创造人民美好生活的必由之路。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国特色社会主义进入了新时代，标志着我国社会主要矛盾已经转化为人民日益增长的美好生活需要和不平衡不充分的增长之间的矛盾。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国同盟会政纲是中国近代史上第一次提出的彻底的反帝反封建的革命纲领。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中国统治集团的不统一为中国革命首先在农村得到发展提供了可以利用的最大的缝隙。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国无产阶级的产生之所以早于资产阶级，最主要原因是资本主义列强对中国的侵略",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国早期信仰马克思主义的人物主要有三种类型：一是五四以前的新文化运动的精神领袖；二是五四爱国运动的左翼骨干；三是一部分原中国同盟会会员、辛亥革命时期的活动家。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "中国最早接受和宣传马克思主义的先进分子是毛泽东。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "中华苏维埃共和国的性质是人民民主专政。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "资产阶级革命派的阶级基础是民族资产阶级。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "最能体现太平天国社会理想和这次起义特色的是《天朝田亩制度》。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "最先提出“中体西用”思想的是冯桂芬，系统论述“中体西用”思想的重要人物是张之洞。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "遵义会议清算了以陈独秀为代表的右倾机会主义错误。",
+      type: "panduan",
+      versions: [
+        [
+          "错误"
+        ]
+      ]
+    },
+    {
+      stem: "遵义会议是中国共产党历史上一个生死攸关的转折点。",
+      type: "panduan",
+      versions: [
+        [
+          "正确"
+        ]
+      ]
+    },
+    {
+      stem: "____人民的抗英斗争，是中国近代史上中国人民第一次大规模的反侵略武装斗争",
+      type: "tiankong",
+      answer: "三元里"
+    },
+    {
+      stem: "____是近代中国睁眼看世界的第一人。",
+      type: "tiankong",
+      answer: "林则徐"
+    },
+    {
+      stem: "____是太平天国运动由胜转衰的转折点",
+      type: "tiankong",
+      answer: "天京事变"
+    },
+    {
+      stem: "____在1843年1月编成《海国图志》。",
+      type: "tiankong",
+      answer: "魏源"
+    },
+    {
+      stem: "“三个代表”重要思想写入党章的时间是____。",
+      type: "tiankong",
+      answer: "十六大"
+    },
+    {
+      stem: "“钟山风雨起苍黄，百万雄师过大江。虎踞龙盘今胜昔，天翻地覆慨而慷。宜将剩勇追穷寇，不可沽名学霸王”。是毛泽东在解放军占领____后所作的诗。。",
+      type: "tiankong",
+      answer: "南京"
+    },
+    {
+      stem: "《____》是最能体现太平天国社会理想的纲领性文件。",
+      type: "tiankong",
+      answer: "天朝田亩制度"
+    },
+    {
+      stem: "《关于建国以来党的若干历史问题的决议》强调：党和国家工作的重点必须转移到以____为中心的社会主义现代化建设上来, 大大发展社会生产力，并在这个基础上逐步改善人民的物质文化生活。",
+      type: "tiankong",
+      answer: "经济建设"
+    },
+    {
+      stem: "《我的马克思主义观》的作者是____。",
+      type: "tiankong",
+      answer: "李大钊"
+    },
+    {
+      stem: "1843年洪秀全创立____，利用它发动和组织群众。",
+      type: "tiankong",
+      answer: "拜上帝教"
+    },
+    {
+      stem: "1898年9月，以慈禧太后为首的保守势力扼杀了维新变法，史称“____”，谭嗣同等六位维新派人士被杀害。",
+      type: "tiankong",
+      answer: "戊戌政变"
+    },
+    {
+      stem: "1905年至1907年，改良派与革命派展开论战，改良派以____为主要舆论阵地。",
+      type: "tiankong",
+      answer: "《新民丛报》"
+    },
+    {
+      stem: "1946年5月4日中共中央发出《关于清算、减租及土地问题的指示》（五四指示），决定将减租减息政策改变为____政策。",
+      type: "tiankong",
+      answer: "耕者有其田"
+    },
+    {
+      stem: "1949年10月2日，第一个照会中国政府，决定通中华人民共和国建立外交关系的国家是____。",
+      type: "tiankong",
+      answer: "苏联"
+    },
+    {
+      stem: "1978年12月13日，邓小平在中央工作会议闭幕会上作题为《解放思想，____，团结一致向前看》的讲话。",
+      type: "tiankong",
+      answer: "实事求是"
+    },
+    {
+      stem: "1980年2月，中共十一届五中全会决定予以彻底平反并恢复名誉的党和国家领导人是____。",
+      type: "tiankong",
+      answer: "刘少奇"
+    },
+    {
+      stem: "2013年3月，国家主席习近平在俄罗斯莫斯科国际关系学院发表演讲，首次面向世界提出____理念。",
+      type: "tiankong",
+      answer: "人类命运共同体"
+    },
+    {
+      stem: "第一次国共合作形成的标志是国民党“____”。",
+      type: "tiankong",
+      answer: "一大"
+    },
+    {
+      stem: "解放战争爆发的标志是国民党军队进攻____解放区。",
+      type: "tiankong",
+      answer: "中原"
+    },
+    {
+      stem: "近代中国人民始终面临着争取____和实现国家富强两大历史任务。",
+      type: "tiankong",
+      answer: "民族独立"
+    },
+    {
+      stem: "抗战胜利后，因内战准备工作尚未就绪，蒋介石三次电邀毛泽东去____谈判。",
+      type: "tiankong",
+      answer: "重庆"
+    },
+    {
+      stem: "科举制是清政府在清末“____”中废除的。",
+      type: "tiankong",
+      answer: "新政"
+    },
+    {
+      stem: "李鸿章创办的____是当时国内最大的兵工厂，左宗棠在福建创办的福州船政局是当时国内最大的造船厂。",
+      type: "tiankong",
+      answer: "江南制造总局"
+    },
+    {
+      stem: "毛泽东对中共党员提出两个“务必”要求的会议是____。",
+      type: "tiankong",
+      answer: "中共七届二中全会"
+    },
+    {
+      stem: "清末“预备立宪”的根本目的在于____ 。",
+      type: "tiankong",
+      answer: "延续清政府的统治"
+    },
+    {
+      stem: "确立习近平新时代中国特色社会主义思想的历史地位是在党的____。",
+      type: "tiankong",
+      answer: "十九大"
+    },
+    {
+      stem: "热情讴歌革命的文章《革命军》的作者是____。",
+      type: "tiankong",
+      answer: "邹容"
+    },
+    {
+      stem: "人民军队始终保持强大的凝聚力向心力、创造力、战斗力的根本保证是____。",
+      type: "tiankong",
+      answer: "党的领导"
+    },
+    {
+      stem: "十一届三中全会，开启了我国____和社会主义现代化建设 新时期，实现了历史性的伟大转折。",
+      type: "tiankong",
+      answer: "改革开放"
+    },
+    {
+      stem: "实践证明，以____为中心是兴国之要，四项基本原则是立国之本，改革开放是强国之路，这个基本路线是党和国家的生命线、人民的幸福线。",
+      type: "tiankong",
+      answer: "经济建设"
+    },
+    {
+      stem: "实现“两个一百年”奋斗目标、实现中华民族伟大复兴的中国梦，不断提高人民生活水平,必须坚定不移把____作为党执政兴国的第一要务。",
+      type: "tiankong",
+      answer: "发展"
+    },
+    {
+      stem: "实现中华民族伟大复兴的中国梦就是国家富强、民族振兴、____。",
+      type: "tiankong",
+      answer: "人民幸福"
+    },
+    {
+      stem: "四个自信包括道路自信、理论自信、____、文化自信。",
+      type: "tiankong",
+      answer: "制度自信"
+    },
+    {
+      stem: "随着外国资本主义的入侵，中国的社会性质开始发生质的变化。中国逐步成为____国家。",
+      type: "tiankong",
+      answer: "半殖民地半封建"
+    },
+    {
+      stem: "孙中山三民主义中所说的社会革命是指____。",
+      type: "tiankong",
+      answer: "平均地权"
+    },
+    {
+      stem: "太平天国后期，洪秀全提拔的军事将领主要有陈玉成和____。",
+      type: "tiankong",
+      answer: "李秀成"
+    },
+    {
+      stem: "维新派与守旧派论战实质上是资产阶级思想与____思想在中国的第一次正面交锋。",
+      type: "tiankong",
+      answer: "封建主义"
+    },
+    {
+      stem: "我国经济已由高速发展阶段转向____阶段,正处在转变发展方式、优化经济结构、转换增长动力的攻关期,建设现代化经济体系是跨越关口的迫切要求和我国发展的战略目标。",
+      type: "tiankong",
+      answer: "高质量发展"
+    },
+    {
+      stem: "五四以前的新文化运动的精神领袖是陈独秀和____。",
+      type: "tiankong",
+      answer: "李大钊"
+    },
+    {
+      stem: "五四运动后期斗争的中心由北京转到____。",
+      type: "tiankong",
+      answer: "上海"
+    },
+    {
+      stem: "五四运动是一次真正的____运动。",
+      type: "tiankong",
+      answer: "群众"
+    },
+    {
+      stem: "先进的中国人最早提出在中国发展资本主义方案的著作是《____》。",
+      type: "tiankong",
+      answer: "资政新篇"
+    },
+    {
+      stem: "新民主主义革命的开端是____。",
+      type: "tiankong",
+      answer: "五四运动"
+    },
+    {
+      stem: "新文学运动的第一篇白话文小说是《____》。",
+      type: "tiankong",
+      answer: "狂人日记"
+    },
+    {
+      stem: "新中国建立社会主义国营经济的最主要途径和手段____。",
+      type: "tiankong",
+      answer: "没收官僚资本"
+    },
+    {
+      stem: "宣传新文化的主要刊物是《____》。",
+      type: "tiankong",
+      answer: "新青年"
+    },
+    {
+      stem: "严复将英国人赫胥黎的《进化与伦理》的前两章翻译为《____》。",
+      type: "tiankong",
+      answer: "天演论"
+    },
+    {
+      stem: "洋务派提出自强和____的主张，在客观上促进中国资本主义发展。",
+      type: "tiankong",
+      answer: "求富"
+    },
+    {
+      stem: "洋务派兴办民用企业多数都采取____的方式。",
+      type: "tiankong",
+      answer: "官督商办"
+    },
+    {
+      stem: "在第二次世界大战结束后新的国际格局下，美国采取的对华政策是____。",
+      type: "tiankong",
+      answer: "扶蒋反共"
+    },
+    {
+      stem: "在农业社会主义改造中建立的高级农业合作社属于____性质。",
+      type: "tiankong",
+      answer: "社会主义"
+    },
+    {
+      stem: "在中国大地上率先举起马克思主义旗帜的是____。",
+      type: "tiankong",
+      answer: "李大钊"
+    },
+    {
+      stem: "中共七届二中全会需要解决的重要问题____。",
+      type: "tiankong",
+      answer: "党的工作重心转移"
+    },
+    {
+      stem: "中共一大召开的时间是1921年7月____日。",
+      type: "tiankong",
+      answer: "23"
+    },
+    {
+      stem: "中共中央和邓小平在毛泽东、周恩来等老一辈革 命家关于争取和平解放台湾思想的基础上，正视历史和现实，创造性地 提出“____”科学构想，开辟了以和平方式实现祖国统一的新途径。",
+      type: "tiankong",
+      answer: "一国两制"
+    },
+    {
+      stem: "中共中央正式提出过渡时期总路线是在____年。",
+      type: "tiankong",
+      answer: "1953"
+    },
+    {
+      stem: "中国的近现代史，是指____年以来中国的历史。",
+      type: "tiankong",
+      answer: "1840"
+    },
+    {
+      stem: "中国共产党制定的过渡时期总路线的主体是____。",
+      type: "tiankong",
+      answer: "实现国家的社会主义工业化"
+    },
+    {
+      stem: "中国近代社会最主要的矛盾是____和帝国主义的矛盾。",
+      type: "tiankong",
+      answer: "中华民族"
+    },
+    {
+      stem: "中国进入社会主义社会的最主要的标志是____基本完成。",
+      type: "tiankong",
+      answer: "社会主义改造"
+    },
+    {
+      stem: "中国人民解放军完成全国大陆解放的标志性事件是____。",
+      type: "tiankong",
+      answer: "西藏和平解放"
+    },
+    {
+      stem: "资产阶级革命派的阶级基础是____。",
+      type: "tiankong",
+      answer: "民族资产阶级"
+    }
+  ];
+  var SHOU_BANK = {
+    meta,
+    items
+  };
+  const SECTION_KEYS = ["danxuan", "duoxuan", "panduan", "tiankong"];
+  const SECTION_TITLES = {
+    danxuan: "单选题",
+    duoxuan: "多选题",
+    panduan: "判断题",
+    tiankong: "填空题"
+  };
+  const SECTION_CONTAINERS = {
+    danxuan: "#danxuan_content",
+    duoxuan: "#duoxuan_content",
+    panduan: "#panduan_content",
+    tiankong: "#tiankong_content"
+  };
+  const MD5_RE = /^[a-f0-9]{32}$/i;
+  function isExamPage() {
+    return /\/file\/student\/html\/exam\.html(?:[?#]|$)/.test(location.href);
+  }
+  function getMode() {
+    return isExamPage() ? "exam" : "practice";
+  }
+  function toResolverType(key) {
+    switch (key) {
+      case "duoxuan":
+        return "multiple";
+      case "panduan":
+        return "judgement";
+      case "tiankong":
+        return "completion";
+      default:
+        return "single";
+    }
+  }
+  function readPaper() {
+    const paper = window.data;
+    return paper && typeof paper === "object" ? paper : void 0;
+  }
+  function countQuestions(paper) {
+    return SECTION_KEYS.reduce((sum, key) => {
+      var _a, _b;
+      return sum + (((_b = (_a = paper[key]) == null ? void 0 : _a.children) == null ? void 0 : _b.length) || 0);
+    }, 0);
+  }
+  function isCommitted() {
+    if (window.hasCommit === true)
+      return true;
+    return !!document.querySelector(
+      "#danxuan_content input[disabled], #duoxuan_content input[disabled], #panduan_content input[disabled], #tiankong_content input[disabled]"
+    );
+  }
+  function renderedQuestionCount() {
+    return SECTION_KEYS.reduce((sum, key) => {
+      return sum + document.querySelectorAll(`${SECTION_CONTAINERS[key]} .container_common_content_item`).length;
+    }, 0);
+  }
+  function readDisplayedScore() {
+    const el = document.querySelector(".score_content_number, .exam_score_content_number");
+    return ((el == null ? void 0 : el.innerText) || (el == null ? void 0 : el.textContent) || "").trim();
+  }
+  function isExamScoreVisible() {
+    const box = document.querySelector(".exam_score");
+    if (!box)
+      return false;
+    const style = window.getComputedStyle(box);
+    return style.display !== "none" && visible(box) && readDisplayedScore() !== "";
+  }
+  function visible(el) {
+    return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  }
+  function normalizeText(input) {
+    return String(input).replace(/^[A-Za-z][.、．]\s*/, "").replace(/[\s\u3000]+/g, "").replace(/[，,、；;：:。.？?！!“”"'‘’·…—\-_()（）]/g, "").toLowerCase();
+  }
+  function normalizeMultiple(raw) {
+    return (raw || "").toUpperCase().replace(/[^A-Z]/g, "").split("").sort().join("");
+  }
+  function normalizeJudgement(raw) {
+    const s = String(raw || "").trim().toLowerCase().replace(/[\s。.!！]/g, "");
+    if (["正确", "对", "√", "t", "true", "是", "1", "a"].includes(s))
+      return "正确";
+    if (["错误", "错", "×", "x", "f", "false", "否", "0", "b"].includes(s))
+      return "错误";
+    return void 0;
+  }
+  function optionLetters(item) {
+    const count = (item.options || "").split("|").filter((s) => s !== "").length || 4;
+    return "ABCDEFGH".slice(0, Math.min(count, 8)).split("");
+  }
+  function bruteForceHash(hash, key, item) {
+    const target = hash.toLowerCase();
+    const digest = (value) => md5(encodeURIComponent(value));
+    if (key === "panduan") {
+      for (const cand of ["正确", "错误"]) {
+        if (digest(cand) === target)
+          return cand;
+      }
+      return void 0;
+    }
+    const letters = optionLetters(item);
+    if (key === "danxuan") {
+      for (const letter of letters) {
+        if (digest(letter) === target)
+          return letter;
+      }
+      return void 0;
+    }
+    if (key === "duoxuan") {
+      const permute = (prefix, remaining) => {
+        if (prefix && digest(prefix) === target)
+          return prefix;
+        for (let i = 0; i < remaining.length; i++) {
+          const found = permute(
+            prefix + remaining[i],
+            remaining.slice(0, i).concat(remaining.slice(i + 1))
+          );
+          if (found)
+            return found;
+        }
+        return void 0;
+      };
+      return permute("", letters);
+    }
+    return void 0;
+  }
+  function resolveStandardAnswer(key, item) {
+    var _a;
+    const raw = String((_a = item.standardAnswer) != null ? _a : "").trim();
+    if (!raw)
+      return void 0;
+    if (key === "tiankong") {
+      return MD5_RE.test(raw) ? void 0 : raw;
+    }
+    if (MD5_RE.test(raw))
+      return bruteForceHash(raw, key, item);
+    return raw;
+  }
+  const SHOU_BANK_ITEMS = SHOU_BANK.items || [];
+  function normalizeBankStem(input) {
+    return String(input || "").normalize("NFKC").replace(/[_＿]{2,}/g, "□").replace(/[\s\u3000]+/g, "").replace(/[^\u4e00-\u9fa5a-zA-Z0-9□]/g, "").toLowerCase();
+  }
+  let shouBankIndex;
+  function getShouBankIndex() {
+    if (!shouBankIndex) {
+      shouBankIndex = /* @__PURE__ */ new Map();
+      for (const entry of SHOU_BANK_ITEMS) {
+        const q = normalizeBankStem(entry.stem);
+        if (!q)
+          continue;
+        const key = entry.type + "\0" + q;
+        if (!shouBankIndex.has(key))
+          shouBankIndex.set(key, entry);
+      }
+    }
+    return shouBankIndex;
+  }
+  function findShouBankEntry(key, title) {
+    const q = normalizeBankStem(title);
+    if (!q)
+      return void 0;
+    const index = getShouBankIndex();
+    const exact = index.get(key + "\0" + q);
+    if (exact)
+      return exact;
+    let best;
+    let bestDiff = Infinity;
+    for (const entry of SHOU_BANK_ITEMS) {
+      if (entry.type !== key)
+        continue;
+      const k = normalizeBankStem(entry.stem);
+      if (!k || Math.abs(k.length - q.length) > 8)
+        continue;
+      if (k.includes(q) || q.includes(k)) {
+        const diff = Math.abs(k.length - q.length);
+        if (diff < bestDiff) {
+          best = entry;
+          bestDiff = diff;
+        }
+      }
+    }
+    return best;
+  }
+  function optionTextOf(input) {
+    const label = inputLabelText(input);
+    const value = input.value.trim();
+    if (value && label.startsWith(value)) {
+      return label.slice(value.length).replace(/^[.、．:：\s]+/, "");
+    }
+    return label.replace(/^[A-Za-z][.、．]?\s*/, "");
+  }
+  async function applyBankEntry(key, item, rootEl, entry) {
+    var _a, _b;
+    if (key === "tiankong") {
+      if (!entry.answer)
+        return false;
+      return answerCompletion(item, rootEl, entry.answer);
+    }
+    const selector = key === "duoxuan" ? 'input[type="checkbox"]' : 'input[type="radio"]';
+    const inputs = Array.from(rootEl.querySelectorAll(selector));
+    if (!inputs.length || !((_a = entry.versions) == null ? void 0 : _a.length))
+      return false;
+    const domTexts = inputs.map((input) => optionTextOf(input));
+    const picked = pickAnswerTexts(entry, domTexts);
+    if (!picked.indices.length)
+      return false;
+    if (key === "duoxuan") {
+      const wanted = new Set(picked.indices);
+      for (let i = 0; i < inputs.length; i++) {
+        if (inputs[i].checked !== wanted.has(i))
+          await clickOptionInput(inputs[i]);
+      }
+      const actual = inputs.filter((input) => input.checked).map((input) => input.value.trim().toUpperCase()).sort().join("");
+      const expected = picked.indices.map((i) => inputs[i].value.trim().toUpperCase()).sort().join("");
+      return actual === expected && normalizeMultiple(String((_b = item.answer) != null ? _b : "")) === expected;
+    }
+    const target = inputs[picked.indices[0]];
+    if (!target.checked)
+      await clickOptionInput(target);
+    return target.checked && item.answer === target.value;
+  }
+  function findQuestionRoot(key, index) {
+    const items2 = document.querySelectorAll(
+      `${SECTION_CONTAINERS[key]} .container_common_content_item`
+    );
+    return items2[index];
+  }
+  function inputLabelText(input) {
+    var _a;
+    const option = input.closest(".container_common_content_item_options_option");
+    return ((option == null ? void 0 : option.innerText) || ((_a = input.parentElement) == null ? void 0 : _a.innerText) || "").trim();
+  }
+  function isQuestionAnswered(key, item, rootEl) {
+    var _a;
+    if (rootEl) {
+      if (key === "tiankong") {
+        const inputs = Array.from(rootEl.querySelectorAll('input[type="text"]'));
+        if (inputs.length)
+          return inputs.every((input) => input.value.trim() !== "");
+      } else {
+        return !!rootEl.querySelector("input:checked");
+      }
+    }
+    return !!String((_a = item.answer) != null ? _a : "").trim();
+  }
+  async function clickOptionInput(input) {
+    input.scrollIntoView({ block: "center", inline: "nearest" });
+    await lib.$.sleep(20);
+    input.click();
+    await lib.$.sleep(50);
+  }
+  async function setBlankInput(input, value) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await lib.$.sleep(30);
+  }
+  async function answerSingle(item, rootEl, raw) {
+    const inputs = Array.from(rootEl.querySelectorAll('input[type="radio"]'));
+    if (!inputs.length)
+      return false;
+    const normalized = raw.trim().toUpperCase().replace(/^[A-Z][.、．]\s*/, "");
+    let target = inputs.find((input) => input.value.trim().toUpperCase() === normalized);
+    if (!target && normalized.length > 1) {
+      const wanted = normalizeText(raw);
+      target = inputs.find((input) => {
+        const label = normalizeText(inputLabelText(input));
+        return label === wanted || wanted.length >= 2 && label.includes(wanted);
+      });
+    }
+    if (!target)
+      return false;
+    if (!target.checked)
+      await clickOptionInput(target);
+    return target.checked && item.answer === target.value;
+  }
+  async function answerMultiple(item, rootEl, raw) {
+    var _a;
+    const inputs = Array.from(rootEl.querySelectorAll('input[type="checkbox"]'));
+    if (!inputs.length)
+      return false;
+    const target = normalizeMultiple(raw);
+    if (!target)
+      return false;
+    const targetSet = new Set(target.split(""));
+    for (const input of inputs) {
+      const wanted = targetSet.has(input.value.trim().toUpperCase());
+      if (input.checked !== wanted)
+        await clickOptionInput(input);
+    }
+    const actual = inputs.filter((input) => input.checked).map((input) => input.value.trim().toUpperCase()).sort().join("");
+    return actual === target && normalizeMultiple(String((_a = item.answer) != null ? _a : "")) === target;
+  }
+  async function answerJudgement(item, rootEl, raw) {
+    const wanted = normalizeJudgement(raw);
+    if (!wanted)
+      return false;
+    const inputs = Array.from(rootEl.querySelectorAll('input[type="radio"]'));
+    const target = inputs.find((input) => input.value.trim() === wanted) || inputs.find((input) => normalizeJudgement(input.value) === wanted);
+    if (!target)
+      return false;
+    if (!target.checked)
+      await clickOptionInput(target);
+    return target.checked && item.answer === target.value;
+  }
+  async function answerCompletion(item, rootEl, raw) {
+    var _a;
+    const inputs = Array.from(rootEl.querySelectorAll('input[type="text"]'));
+    if (!inputs.length)
+      return false;
+    const parts = raw.split("|");
+    if (inputs.length > 1 && parts.length !== inputs.length)
+      return false;
+    const values = inputs.length === 1 ? [raw] : parts;
+    for (let i = 0; i < inputs.length; i++) {
+      if (inputs[i].value !== values[i])
+        await setBlankInput(inputs[i], values[i]);
+    }
+    const expected = values.join("|");
+    return inputs.every((input) => input.value !== "") && String((_a = item.answer) != null ? _a : "") === expected;
+  }
+  async function applyStandardAnswer(key, item, rootEl, raw) {
+    switch (key) {
+      case "danxuan":
+        return answerSingle(item, rootEl, raw);
+      case "duoxuan":
+        return answerMultiple(item, rootEl, raw);
+      case "panduan":
+        return answerJudgement(item, rootEl, raw);
+      case "tiankong":
+        return answerCompletion(item, rootEl, raw);
+    }
+  }
+  async function clickWithDialogs(btn, done, timeoutMs = 15e3) {
+    const w = window;
+    const originalConfirm = w.confirm;
+    const originalAlert = w.alert;
+    w.confirm = () => true;
+    w.alert = () => void 0;
+    try {
+      btn.click();
+      return !!await waitFor$2(done, { timeout_seconds: timeoutMs / 1e3, check_period_ms: 200 });
+    } finally {
+      w.confirm = originalConfirm;
+      w.alert = originalAlert;
+    }
+  }
+  class ShouExamWorker extends lib.CommonEventEmitter {
+    constructor(options) {
+      super();
+      this.options = options;
+      this.isClose = false;
+      this.isStop = false;
+      this.once("close", () => this.isClose = true);
+      this.on("stop", () => this.isStop = true);
+      this.on("continuate", () => this.isStop = false);
+    }
+    async doWork() {
+      try {
+        await this.run();
+      } catch (e) {
+        $console.error(e);
+        lib.$message.error({
+          content: "思政课自动答题出错：" + (e instanceof Error ? e.message : String(e)),
+          duration: 0
+        });
+      } finally {
+        this.emit("done");
+      }
+    }
+    async waitIfStopped() {
+      while (this.isStop && !this.isClose) {
+        await lib.$.sleep(300);
+      }
+    }
+    async waitForPaper(timeoutMs = 3e4) {
+      const storageKey = this.options.mode === "exam" ? "exam_userInfo" : "practice_userInfo";
+      const start2 = Date.now();
+      while (Date.now() - start2 < timeoutMs) {
+        if (this.isClose)
+          return void 0;
+        const paper = readPaper();
+        if (paper && countQuestions(paper) > 0)
+          return paper;
+        await lib.$.sleep(300);
+      }
+      if (!localStorage.getItem(storageKey)) {
+        throw new Error("尚未登录，请先登录后再运行脚本");
+      }
+      return void 0;
+    }
+    async ensureFreshPractice(paper) {
+      if (this.options.mode !== "practice" || !isCommitted())
+        return paper;
+      const nextBtn = document.querySelector("button.nextBtn");
+      if (!nextBtn)
+        return paper;
+      $console.log("[思政课] 当前页面已提交，正在点击「继续练习」重新抽题...");
+      nextBtn.click();
+      const refreshed = await waitFor$2(
+        () => !isCommitted() && !!readPaper() && countQuestions(readPaper()) > 0,
+        {
+          timeout_seconds: 30,
+          check_period_ms: 300
+        }
+      );
+      if (!refreshed) {
+        throw new Error("重新开始练习失败，请手动点击「继续练习」后再运行脚本");
+      }
+      await lib.$.sleep(500);
+      return readPaper() || paper;
+    }
+    async waitForRendered(paper) {
+      const total = countQuestions(paper);
+      if (renderedQuestionCount() >= total)
+        return;
+      await waitFor$2(() => renderedQuestionCount() >= total, { timeout_seconds: 15, check_period_ms: 200 });
+    }
+    async searchByAnswerer(key, item, rootEl, title) {
+      const wrappers = this.options.answererWrappers || [];
+      const type = toResolverType(key);
+      if (!wrappers.length)
+        return { searchInfos: [], finish: false };
+      const optionEls = key === "tiankong" ? Array.from(rootEl.querySelectorAll('input[type="text"]')) : Array.from(rootEl.querySelectorAll(".container_common_content_item_options_option"));
+      if (!optionEls.length)
+        return { searchInfos: [], finish: false };
+      let searchInfos = [];
+      try {
+        searchInfos = await CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
+          var _a;
+          await lib.$.sleep(((_a = this.options.period) != null ? _a : 3) * 1e3);
+          return defaultAnswerWrapperHandler(wrappers, {
+            type,
+            title,
+            options: type === "completion" ? "" : optionEls.map((el) => (el.innerText || "").trim()).join("\n")
+          });
+        });
+      } catch (e) {
+        $console.warn(`[思政课] 搜题失败：${e instanceof Error ? e.message : String(e)}`);
+        return { searchInfos, finish: false };
+      }
+      if (!searchInfos || !searchInfos.length)
+        return { searchInfos: searchInfos || [], finish: false };
+      if (key === "duoxuan") {
+        for (const input of Array.from(rootEl.querySelectorAll('input[type="checkbox"]'))) {
+          if (input.checked)
+            await clickOptionInput(input);
+        }
+      }
+      const resolver = createDefaultQuestionResolver({
+        root: document.body,
+        elements: {},
+        searchInfos: [],
+        type: "single",
+        answerSeparators: this.options.answerSeparators.split(",").map((s) => s.trim())
+      });
+      try {
+        const handler = resolver[type] || resolver.single;
+        const resolved = await handler(searchInfos, optionEls, async (_t, answer, option) => {
+          if (!option)
+            return;
+          if (key === "tiankong") {
+            await setBlankInput(option, String(answer != null ? answer : ""));
+          } else {
+            const input = option.querySelector("input");
+            if (input && !input.checked)
+              await clickOptionInput(input);
+          }
+        });
+        return {
+          searchInfos,
+          finish: !!resolved.finish && isQuestionAnswered(key, item, rootEl)
+        };
+      } catch (e) {
+        $console.warn(`[思政课] 应用 AI 答案失败：${e instanceof Error ? e.message : String(e)}`);
+        return { searchInfos, finish: false };
+      }
+    }
+    async submit() {
+      if (this.options.mode === "practice") {
+        const btn2 = document.querySelector("button.saveBtn");
+        if (!btn2) {
+          lib.$message.warn({ content: "未找到「查看解析」按钮，请手动提交。", duration: 0 });
+          return;
+        }
+        const ok2 = await clickWithDialogs(btn2, () => isCommitted() && readDisplayedScore() !== "", 15e3);
+        if (ok2) {
+          lib.$message.success({ content: `已提交，得分：${readDisplayedScore() || "请查看页面"}`, duration: 0 });
+        } else {
+          lib.$message.warn({ content: "未能确认提交结果，请手动点击「查看解析」。", duration: 0 });
+        }
+        return;
+      }
+      const btn = document.querySelector(".exam_center_container_left_save");
+      if (!btn) {
+        lib.$message.warn({ content: "未找到「提交答卷」按钮，请手动交卷。", duration: 0 });
+        return;
+      }
+      const ok = await clickWithDialogs(btn, () => isExamScoreVisible(), 2e4);
+      if (ok) {
+        lib.$message.success({ content: `已自动交卷，得分：${readDisplayedScore() || "请查看页面"}`, duration: 0 });
+      } else {
+        lib.$message.warn({ content: "自动交卷结果未确认，请手动检查是否已提交。", duration: 0 });
+      }
+    }
+    async run() {
+      var _a, _b, _c, _d;
+      lib.$message.info({ content: "正在读取试卷..." });
+      let paper = await this.waitForPaper();
+      if (!paper) {
+        throw new Error("未读取到试卷，请确认试卷已加载完成");
+      }
+      paper = await this.ensureFreshPractice(paper);
+      await this.waitForRendered(paper);
+      const total = countQuestions(paper);
+      if (!total)
+        throw new Error("试卷中没有题目");
+      const hasExternalAnswerer = (this.options.answererWrappers || []).length > 0;
+      $console.log(
+        `[思政课] 试卷共 ${total} 题，题型：${SECTION_KEYS.map(
+          (key) => {
+            var _a2, _b2;
+            return `${SECTION_TITLES[key]}(${((_b2 = (_a2 = paper == null ? void 0 : paper[key]) == null ? void 0 : _a2.children) == null ? void 0 : _b2.length) || 0})`;
+          }
+        ).join(" / ")}`
+      );
+      if (!hasExternalAnswerer) {
+        $console.log("[思政课] 未配置 AI/题库接口，使用试卷数据标准答案与内置题库作答");
+      }
+      const results = [];
+      const missing = [];
+      let answered = 0;
+      let standardHits = 0;
+      let bankHits = 0;
+      let aiHits = 0;
+      for (const key of SECTION_KEYS) {
+        const children = ((_a = paper[key]) == null ? void 0 : _a.children) || [];
+        for (let index = 0; index < children.length; index++) {
+          if (this.isClose) {
+            $console.log("[思政课] 已手动关闭答题");
+            return;
+          }
+          await this.waitIfStopped();
+          if (this.isClose)
+            return;
+          const item = children[index];
+          const rootEl = findQuestionRoot(key, index);
+          const title = String((_b = item.title) != null ? _b : "").trim();
+          const type = toResolverType(key);
+          const titleElement = document.createElement("div");
+          titleElement.innerText = title;
+          const record = {
+            requested: false,
+            resolved: false,
+            ctx: {
+              root: document.body,
+              elements: { title: [titleElement], options: [] },
+              searchInfos: [],
+              type
+            }
+          };
+          results.push(record);
+          if (!rootEl || !title) {
+            missing.push(`${SECTION_TITLES[key]}第 ${index + 1} 题`);
+            record.error = "题干或题目节点为空";
+            $console.warn(`[思政课] ${SECTION_TITLES[key]}第 ${index + 1} 题题干或节点为空，跳过`);
+            continue;
+          }
+          if (this.options.skipAnswered && isQuestionAnswered(key, item, rootEl)) {
+            answered++;
+            record.result = { finish: true };
+            record.resolved = true;
+            record.requested = true;
+            $console.log(`[思政课] ${SECTION_TITLES[key]}第 ${index + 1} 题已有答案，跳过`);
+            continue;
+          }
+          $console.log(`[思政课] ${SECTION_TITLES[key]}第 ${index + 1} 题：${title.slice(0, 40)}`);
+          const standard = resolveStandardAnswer(key, item);
+          let finish = false;
+          if (standard !== void 0) {
+            finish = await applyStandardAnswer(key, item, rootEl, standard);
+            if (finish) {
+              standardHits++;
+              record.requested = true;
+              record.result = { finish: true };
+              record.resolved = true;
+              answered++;
+              $console.log(`[思政课] ${SECTION_TITLES[key]}第 ${index + 1} 题已按标准答案作答：${standard}`);
+            } else {
+              $console.warn(
+                `[思政课] ${SECTION_TITLES[key]}第 ${index + 1} 题标准答案无法应用：${standard}`
+              );
+            }
+          }
+          if (!finish && this.options.useBank && SHOU_BANK_ITEMS.length) {
+            const entry = findShouBankEntry(key, title);
+            if (entry) {
+              const bankOk = await applyBankEntry(key, item, rootEl, entry);
+              if (bankOk) {
+                finish = true;
+                bankHits++;
+                record.requested = true;
+                record.result = { finish: true };
+                record.resolved = true;
+                answered++;
+                $console.log(
+                  `[思政课] ${SECTION_TITLES[key]}第 ${index + 1} 题已按内置题库作答：${entry.answer || ((_d = (_c = entry.versions) == null ? void 0 : _c[0]) == null ? void 0 : _d.join("、")) || ""}`
+                );
+              } else {
+                $console.warn(`[思政课] ${SECTION_TITLES[key]}第 ${index + 1} 题命中题库但无法应用`);
+              }
+            }
+          }
+          if (!finish) {
+            const searched = await this.searchByAnswerer(key, item, rootEl, title);
+            record.requested = true;
+            record.ctx.searchInfos = searched.searchInfos;
+            if (searched.finish) {
+              finish = true;
+              aiHits++;
+              record.result = { finish: true };
+              record.resolved = true;
+              answered++;
+              $console.log(`[思政课] ${SECTION_TITLES[key]}第 ${index + 1} 题已按 AI 答案作答`);
+            } else {
+              record.result = { finish: false };
+              record.resolved = true;
+              record.error = "未匹配到答案";
+              missing.push(`${SECTION_TITLES[key]}第 ${index + 1} 题`);
+              $console.warn(`[思政课] ${SECTION_TITLES[key]}第 ${index + 1} 题未匹配到答案`);
+            }
+          }
+          CommonProject.scripts.workResults.methods.updateWorkStateByResults(results);
+        }
+      }
+      try {
+        const handled = results.filter((item) => !!item);
+        CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(handled));
+        CommonProject.scripts.workResults.methods.updateWorkStateByResults(handled);
+      } catch (e) {
+      }
+      $console.log(
+        `[思政课] 作答结束：共 ${total} 题，已作答 ${answered} 题（标准答案 ${standardHits} 题，内置题库 ${bankHits} 题，AI ${aiHits} 题），未答 ${missing.length} 题`
+      );
+      if (missing.length) {
+        lib.$message.warn({
+          content: `以下题目未匹配到答案，请手动处理：${missing.slice(0, 20).join("、")}${missing.length > 20 ? " 等" : ""}`,
+          duration: 0
+        });
+      }
+      if (this.options.autoSubmit) {
+        if (missing.length) {
+          lib.$message.warn({ content: "存在未作答题目，已跳过自动提交，请手动处理。", duration: 0 });
+        } else {
+          await this.submit();
+        }
+      } else {
+        const action = this.options.mode === "exam" ? "提交答卷" : "查看解析";
+        lib.$message.info({ content: `答题完成，请核对后手动点击「${action}」。`, duration: 0 });
+      }
+    }
+  }
+  const workNotes = lib.$ui.notes([
+    "打开高校思政课在线练习系统答题页（practiceSubject.html）或考试页（exam.html）后脚本会自动运行。",
+    "练习页直接读取试卷数据中的标准答案作答；考试页标准答案为 MD5 哈希，单选/多选/判断会在本地穷举还原。",
+    `内置中国近现代史纲要题库 ${SHOU_BANK_ITEMS.length} 题（练习页接口去重采集），考试页可匹配题干直接作答，填空题同样覆盖。`,
+    "题库未命中的题目才会回退到 AI / 题库接口；未配置时该题会留空，其余题目不受影响。",
+    "「查看解析 / 提交答卷」不会自动点击（除非开启自动提交），自动提交仅在全部题目都已作答时执行。",
+    "页面刷新或重新进入会重新开始一次作答。"
+  ]).outerHTML;
+  const ShouProject = lib.Project.create({
+    name: "高校思政课在线练习系统",
+    domains: ["222.73.57.153"],
+    scripts: {
+      guide: new lib.Script({
+        name: "使用提示",
+        matches: [["高校思政课在线考试-登录页", /\/file\/student\/html\/examLogin\.html/]],
+        namespace: "shou.exam.guide",
+        configs: {
+          notes: { defaultValue: workNotes }
+        },
+        oncomplete() {
+          CommonProject.scripts.render.methods.pin(this);
+          lib.$message.info({
+            content: "请先完成登录并进入答题页面，进入后脚本会自动运行。",
+            duration: 0
+          });
+        }
+      }),
+      exam: new lib.Script({
+        name: "思政课-考试自动答题",
+        matches: [
+          ["高校思政课在线考试-答题页", /\/file\/student\/html\/exam\.html(?:[?#]|$)/],
+          ["高校思政课在线练习-答题页", /\/file\/student\/html\/practiceSubject\.html(?:[?#]|$)/]
+        ],
+        namespace: "shou.exam.work",
+        configs: {
+          notes: { defaultValue: workNotes },
+          workDelay: {
+            label: "开始答题延迟（秒）",
+            defaultValue: 3,
+            attrs: { type: "number", min: 1, step: 1, max: 10 }
+          },
+          skipAnswered: {
+            label: "跳过已作答的题目",
+            defaultValue: true,
+            attrs: {
+              type: "checkbox",
+              title: "开启后不会覆盖页面上已有选择的答案；关闭则全部重新作答"
+            }
+          },
+          autoSubmit: {
+            label: "答完自动提交",
+            defaultValue: false,
+            attrs: {
+              type: "checkbox",
+              title: "开启并全部题目作答完成后自动点击「查看解析 / 提交答卷」；考试提交不可撤销"
+            }
+          },
+          useBank: {
+            label: "启用内置题库",
+            defaultValue: true,
+            attrs: {
+              type: "checkbox",
+              title: `使用练习页提取的 ${SHOU_BANK_ITEMS.length} 题题库匹配答案，考试页填空题依赖该题库`
+            }
+          }
+        },
+        async oncomplete() {
+          var _a;
+          CommonProject.scripts.render.methods.pin(this);
+          CommonProject.scripts.workResults.methods.init();
+          commonWork(this, {
+            enable_control_panel: true,
+            allowEmptyAnswerer: true,
+            start_delay_seconds: Number((_a = this.cfg.workDelay) != null ? _a : 3),
+            workerProvider: (opts) => {
+              return new ShouExamWorker({
+                ...opts,
+                autoSubmit: !!this.cfg.autoSubmit,
+                skipAnswered: this.cfg.skipAnswered !== false,
+                useBank: this.cfg.useBank !== false,
+                mode: getMode()
+              });
+            },
+            onWorkerCreated: (worker) => {
+              worker.doWork();
+            }
+          });
+        }
+      })
+    }
+  });
   function definedProjects() {
     return [
       ZHSProject,
@@ -35831,6 +47442,7 @@ ${lines.join("\n")}`);
       FIFProject,
       YoocProject,
       ChinahrtProject,
+      ShouProject,
       CommonProject,
       BackgroundProject
     ];
@@ -35854,6 +47466,7 @@ ${lines.join("\n")}`);
   exports2.LabsafeProject = LabsafeProject;
   exports2.RemotePlaywright = RemotePlaywright;
   exports2.RenderScript = RenderScript;
+  exports2.ShouProject = ShouProject;
   exports2.StringUtils = StringUtils;
   exports2.UnipusProject = UnipusProject;
   exports2.YKTProject = YKTProject;

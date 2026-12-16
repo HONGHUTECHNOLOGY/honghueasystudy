@@ -12,6 +12,7 @@ import { LabsafeProject } from './projects/labsafe';
 import { FIFProject } from './projects/fifedu';
 import { YoocProject } from './projects/yooc';
 import { ChinahrtProject } from './projects/chinahrt';
+import { ShouProject } from './projects/shou';
 
 /** 导出所有的鸿鹄易学核心模块 */
 export * from '@honghu/core';
@@ -31,6 +32,7 @@ export { LabsafeProject } from './projects/labsafe';
 export { FIFProject } from './projects/fifedu';
 export { YoocProject } from './projects/yooc';
 export { ChinahrtProject } from './projects/chinahrt';
+export { ShouProject } from './projects/shou';
 export { RenderScript } from './render';
 
 export function definedProjects(): Project[] {
@@ -46,6 +48,7 @@ export function definedProjects(): Project[] {
 		FIFProject,
 		YoocProject,
 		ChinahrtProject,
+		ShouProject,
 		CommonProject,
 		BackgroundProject
 	];

@@ -18,7 +18,7 @@ import {
 import semver_gt from 'semver/functions/gt';
 import semver_valid from 'semver/functions/valid';
 import { CommonProject } from './common';
-import { ChinahrtProject, CXProject, definedProjects, FIFProject, ICourseProject, IcveMoocProject, LabsafeProject, YKTProject, YoocProject, ZHSProject, ZJYProject } from '..';
+import { ChinahrtProject, CXProject, definedProjects, FIFProject, ICourseProject, IcveMoocProject, LabsafeProject, ShouProject, YKTProject, YoocProject, ZHSProject, ZJYProject } from '..';
 import { RenderScript } from '../render';
 import { SearchInfosElement } from '../elements/search.infos';
 import { $render } from '../utils/render';
@@ -883,6 +883,7 @@ export const BackgroundProject = Project.create({
 					FIFProject.scripts.study,
 					[ChinahrtProject.scripts.courseDetail, ChinahrtProject.scripts.study],
 					YoocProject.scripts.exam,
+					ShouProject.scripts.exam,
 					[CXProject.scripts.studyDispatcher, CXProject.scripts.study],
 					CXProject.scripts.work,
 					CXProject.scripts.mobilelearn,
