@@ -1,6 +1,14 @@
 # Changelog
 
 
+## [5.16.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.15.2...v5.16.0) (2026-12-17)
+
+
+### ✨ 新功能
+
+* **panel:** 悬浮面板支持收起为可拖动悬浮图标 ([c268141](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/c268141e743b9edf60fa7dd066558c384f790473))
+* **scripts:** 适配高校思政课在线练习系统并内置近代史题库 ([b043639](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/b04363933744e5d8dc18819bb7bc12e7777ae784))
+
 ## [5.15.2](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.15.1...v5.15.2) (2026-12-16)
 
 
