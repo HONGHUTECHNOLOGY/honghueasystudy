@@ -646,6 +646,23 @@ function buildMasteryReanswerHint(wrongItem: MasteryWrongItem, optionEls: HTMLEl
 	);
 }
 
+/**
+ * 写题库缓存前先排掉「答错过的题」
+ *
+ * 带掌握度流程的页面（练习页、重做轮）缓存里的答案还没经过判分验证，
+ * 而答错过的题缓存的多半就是那条错答案 —— 留着会一直污染后续答题，直接不写。
+ */
+async function addCacheExcludingWrong(swr: SimplifyWorkResult[]) {
+	const filtered: SimplifyWorkResult[] = [];
+	for (const r of swr) {
+		if (await lookupMasteryWrongAnswer(r.question)) continue;
+		filtered.push(r);
+	}
+	if (filtered.length > 0) {
+		CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(filtered);
+	}
+}
+
 /** 本地答案表里一共有多少题（tab 与全局取较大者） */
 async function countMasteryAnswers(): Promise<number> {
 	const tabStore = ((await $store.getTab(ZHS_MASTERY_ANSWERS_KEY)) || []) as MasteryAnswerItem[];
@@ -1042,6 +1059,11 @@ async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTi
 		// 解析页不公布错题的正确答案：之前记的答案既然没答对就是错的，删掉让 AI 重做
 		if (wrongTitles.length > 0) {
 			await removeMasteryAnswers(wrongTitles);
+			// 题库缓存里同样存着这条错答案，一并清掉
+			const removed = await CommonProject.scripts.apps.methods.removeQuestionCaches(...wrongTitles);
+			if (removed > 0) {
+				$console.log(`[新智慧掌握度] 已从题库缓存中清掉 ${removed} 条错题记录`);
+			}
 		}
 
 		if (collected.length > 0) {
@@ -6276,7 +6298,8 @@ function smartWork(
 					(r) => !r.searchInfos.some((i) => i.name === MASTERY_ANSWER_SOURCE)
 				);
 				if (cacheable.length) {
-					CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(cacheable);
+					// 答错过的题不写缓存（缓存里就是那条错答案）
+					void addCacheExcludingWrong(cacheable);
 				}
 			}
 			CommonProject.scripts.workResults.methods.updateWorkState({
@@ -6613,9 +6636,8 @@ function smartExam(
 			}
 
 			if (current.result?.finish) {
-				CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
-					simplifyWorkResult([current], titleTransform)
-				);
+				// 答错过的题不写缓存（缓存里就是那条错答案）
+				void addCacheExcludingWrong(simplifyWorkResult([current], titleTransform));
 			}
 			CommonProject.scripts.workResults.methods.updateWorkState({
 				totalQuestionCount,
@@ -6784,9 +6806,8 @@ function fusioncourseWork(
 			}
 
 			if (current.result?.finish) {
-				CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
-					simplifyWorkResult([current], titleTransform)
-				);
+				// 答错过的题不写缓存（缓存里就是那条错答案）
+				void addCacheExcludingWrong(simplifyWorkResult([current], titleTransform));
 			}
 			CommonProject.scripts.workResults.methods.updateWorkStateByResults(res);
 		}

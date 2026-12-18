@@ -2103,6 +2103,25 @@ export const CommonProject = Project.create({
 						questionCaches.splice(200);
 						this.cfg.localQuestionCaches = questionCaches;
 					},
+					/**
+					 * 从题库缓存里删掉指定题目
+					 *
+					 * 判分后知道答错的题，缓存里存的往往就是那条错答案 —— 留着会让下一轮
+					 * 继续命中同一条错答案，必须删掉才会重新搜题/AI 作答。
+					 * 题干按「去掉所有空白」比较，避免换行、缩进差异导致删不掉。
+					 */
+					removeQuestionCaches: async (...titles: string[]) => {
+						const norm = (t: string) => (t || '').replace(/\s+/g, '');
+						const keys = titles.map(norm).filter(Boolean);
+						if (keys.length === 0) return 0;
+						const questionCaches: QuestionCache[] = this.cfg.localQuestionCaches || [];
+						const next = questionCaches.filter((c) => !keys.includes(norm(c.title)));
+						const removed = questionCaches.length - next.length;
+						if (removed > 0) {
+							this.cfg.localQuestionCaches = next;
+						}
+						return removed;
+					},
 					addQuestionCacheFromWorkResult(swr: SimplifyWorkResult[]) {
 						CommonProject.scripts.apps.methods.addQuestionCache(
 							...swr

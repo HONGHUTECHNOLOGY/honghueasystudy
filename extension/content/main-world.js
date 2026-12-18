@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="fbc03fd0-434e-4768-9690-9c2c3b14bc94";
+var __HH_BRIDGE_KEY__="bcc36bb0-855c-41a8-a59d-31e8ce9716f1";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -9893,6 +9893,19 @@ ${options.note}`;
               questionCaches.splice(200);
               this.cfg.localQuestionCaches = questionCaches;
             },
+            removeQuestionCaches: async (...titles) => {
+              const norm = (t) => (t || "").replace(/\s+/g, "");
+              const keys = titles.map(norm).filter(Boolean);
+              if (keys.length === 0)
+                return 0;
+              const questionCaches = this.cfg.localQuestionCaches || [];
+              const next2 = questionCaches.filter((c) => !keys.includes(norm(c.title)));
+              const removed = questionCaches.length - next2.length;
+              if (removed > 0) {
+                this.cfg.localQuestionCaches = next2;
+              }
+              return removed;
+            },
             addQuestionCacheFromWorkResult(swr) {
               CommonProject.scripts.apps.methods.addQuestionCache(
                 ...swr.map(
@@ -12484,6 +12497,17 @@ ${options.note}`;
     return `【订正提示】这道题前面已经做过并答错了 ${rounds.length} 次，历次选过的错误答案是：${attempts}。本次是重新作答，请重新独立思考、认真审题后给出正确答案；以上列出的错误答案都不能再选，必须给出一个与之前所有错误答案都不同的正确答案。
 `;
   }
+  async function addCacheExcludingWrong(swr) {
+    const filtered = [];
+    for (const r of swr) {
+      if (await lookupMasteryWrongAnswer(r.question))
+        continue;
+      filtered.push(r);
+    }
+    if (filtered.length > 0) {
+      CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(filtered);
+    }
+  }
   async function countMasteryAnswers() {
     const tabStore = await lib.$store.getTab(ZHS_MASTERY_ANSWERS_KEY) || [];
     const globalStore = lib.$store.get(ZHS_MASTERY_ANSWERS_KEY) || [];
@@ -12746,6 +12770,10 @@ ${options.note}`;
       }
       if (wrongTitles.length > 0) {
         await removeMasteryAnswers(wrongTitles);
+        const removed = await CommonProject.scripts.apps.methods.removeQuestionCaches(...wrongTitles);
+        if (removed > 0) {
+          $console.log(`[新智慧掌握度] 已从题库缓存中清掉 ${removed} 条错题记录`);
+        }
       }
       if (collected.length > 0) {
         await saveMasteryAnswers(collected);
@@ -16752,7 +16780,7 @@ ${options.note}`;
             (r) => !r.searchInfos.some((i) => i.name === MASTERY_ANSWER_SOURCE)
           );
           if (cacheable.length) {
-            CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(cacheable);
+            void addCacheExcludingWrong(cacheable);
           }
         }
         CommonProject.scripts.workResults.methods.updateWorkState({
@@ -16991,9 +17019,7 @@ ${options.note}`;
           resolvedCount++;
         }
         if ((_a = current.result) == null ? void 0 : _a.finish) {
-          CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
-            simplifyWorkResult([current], titleTransform)
-          );
+          void addCacheExcludingWrong(simplifyWorkResult([current], titleTransform));
         }
         CommonProject.scripts.workResults.methods.updateWorkState({
           totalQuestionCount,
@@ -17135,9 +17161,7 @@ ${options.note}`;
           CommonProject.scripts.workResults.methods.setResults(simplifyWorkResult(res, titleTransform));
         }
         if ((_a = current.result) == null ? void 0 : _a.finish) {
-          CommonProject.scripts.apps.methods.addQuestionCacheFromWorkResult(
-            simplifyWorkResult([current], titleTransform)
-          );
+          void addCacheExcludingWrong(simplifyWorkResult([current], titleTransform));
         }
         CommonProject.scripts.workResults.methods.updateWorkStateByResults(res);
       }
