@@ -9300,6 +9300,32 @@ ${options.note}`;
               });
             };
           });
+          const cleanCachesBtn = lib.$ui.tooltip(
+            lib.h(
+              "div",
+              {
+                innerText: "清理题库缓存",
+                style: btnStyle,
+                title: "清空本地题库缓存（题目+答案）。答错过的题若被缓存成错误答案，清掉后重做才会重新搜题/AI 作答。"
+              },
+              (btn) => {
+                btn.onclick = () => {
+                  const count = this.cfg.localQuestionCaches.length;
+                  if (count === 0) {
+                    lib.$message.info({ content: "题库缓存已经是空的" });
+                    return;
+                  }
+                  lib.$modal.confirm({
+                    content: `确定要清理题库缓存吗？当前共 ${count} 条，清理后不可恢复。`,
+                    onConfirm: () => {
+                      this.cfg.localQuestionCaches = [];
+                      lib.$message.success({ content: `已清理 ${count} 条题库缓存` });
+                    }
+                  });
+                };
+              }
+            )
+          );
           const exportSetting = lib.$ui.tooltip(
             lib.h(
               "div",
@@ -9357,7 +9383,7 @@ ${options.note}`;
               }
             )
           );
-          [cachesBtn, exportSetting, importSetting].forEach((btn) => {
+          [cachesBtn, cleanCachesBtn, exportSetting, importSetting].forEach((btn) => {
             btn.onmouseover = () => {
               btn.style.boxShadow = "0px 0px 4px #0099ff9c";
             };
@@ -9367,7 +9393,14 @@ ${options.note}`;
           });
           const sep = (text) => lib.h("div", { className: "separator", style: { padding: "4px 0px" } }, text);
           panel.body.replaceChildren(
-            lib.h("div", [sep("题库拓展"), cachesBtn, sep("其他功能"), exportSetting, importSetting])
+            lib.h("div", [
+              sep("题库拓展"),
+              cachesBtn,
+              cleanCachesBtn,
+              sep("其他功能"),
+              exportSetting,
+              importSetting
+            ])
           );
         }
       })

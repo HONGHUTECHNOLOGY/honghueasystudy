@@ -2244,6 +2244,34 @@ export const CommonProject = Project.create({
 					};
 				});
 
+				/** 面板上的「清理题库缓存」：一键清掉本地题库缓存，方便让错题重新走 AI / 题库 */
+				const cleanCachesBtn = $ui.tooltip(
+					h(
+						'div',
+						{
+							innerText: '清理题库缓存',
+							style: btnStyle,
+							title: '清空本地题库缓存（题目+答案）。答错过的题若被缓存成错误答案，清掉后重做才会重新搜题/AI 作答。'
+						},
+						(btn) => {
+							btn.onclick = () => {
+								const count = this.cfg.localQuestionCaches.length;
+								if (count === 0) {
+									$message.info({ content: '题库缓存已经是空的' });
+									return;
+								}
+								$modal.confirm({
+									content: `确定要清理题库缓存吗？当前共 ${count} 条，清理后不可恢复。`,
+									onConfirm: () => {
+										this.cfg.localQuestionCaches = [];
+										$message.success({ content: `已清理 ${count} 条题库缓存` });
+									}
+								});
+							};
+						}
+					)
+				);
+
 				const exportSetting = $ui.tooltip(
 					h(
 						'div',
@@ -2302,7 +2330,7 @@ export const CommonProject = Project.create({
 					)
 				);
 
-				[cachesBtn, exportSetting, importSetting].forEach((btn) => {
+				[cachesBtn, cleanCachesBtn, exportSetting, importSetting].forEach((btn) => {
 					btn.onmouseover = () => {
 						btn.style.boxShadow = '0px 0px 4px #0099ff9c';
 					};
@@ -2314,7 +2342,14 @@ export const CommonProject = Project.create({
 				const sep = (text: string) => h('div', { className: 'separator', style: { padding: '4px 0px' } }, text);
 
 				panel.body.replaceChildren(
-					h('div', [sep('题库拓展'), cachesBtn, sep('其他功能'), exportSetting, importSetting])
+					h('div', [
+						sep('题库拓展'),
+						cachesBtn,
+						cleanCachesBtn,
+						sep('其他功能'),
+						exportSetting,
+						importSetting
+					])
 				);
 			}
 		})
