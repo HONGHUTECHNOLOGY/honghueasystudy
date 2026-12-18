@@ -11385,6 +11385,15 @@ ${options.note}`;
   const ZHS_MASTERY_REPORT_PATH = "/masteryHistory/";
   const ZHS_POINT_RESULT_PATH = "/point/";
   const ZHS_EXAM_PREVIEW_PATH = "/examPreview/";
+  const ZHS_WISDOM_HOST = "wisdom-mooc.zhihuishu.com";
+  const ZHS_WISDOM_POINT_RESULT_PATH = "/pointOfMastery/";
+  const ZHS_WISDOM_EXAM_ANALYSIS_PATH = "/examAnalysis";
+  let wisdomMasteryFlowRunning = false;
+  let wisdomAnalysisFlowRunning = false;
+  let wisdomEnteringMastery = false;
+  function isWisdomExamLocation() {
+    return location.hostname === ZHS_WISDOM_HOST && (location.pathname === "/exam" || location.pathname.startsWith("/exam/"));
+  }
   const ZHS_MASTERY_ANSWERS_KEY = "zhs-mastery-answers";
   const MASTERY_ANSWER_SOURCE = "[已记录] 解析页";
   const ZHS_MASTERY_RETRY_KEY = "zhs-mastery-retry";
@@ -11496,6 +11505,33 @@ ${options.note}`;
   function compactQuestion(text) {
     return (text || "").replace(/https?:\/\/[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+/g, "").replace(/[\s\u3000]+/g, "").replace(/[（(][)）]/g, "").replace(/[_＿]{2,}/g, "").replace(/[，。！？；：""''、（）【】《》,.\-!?;:'"()[\]<>]/g, "").toLowerCase();
   }
+  function stableJson(value) {
+    const normalize = (v) => {
+      if (Array.isArray(v))
+        return v.map(normalize);
+      if (v && typeof v === "object") {
+        const out = {};
+        for (const k of Object.keys(v).sort())
+          out[k] = normalize(v[k]);
+        return out;
+      }
+      return v;
+    };
+    return JSON.stringify(normalize(value));
+  }
+  async function setTabVerified(key, value) {
+    const expect = stableJson(value);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await lib.$store.setTab(key, value);
+      for (let i = 0; i < 12; i++) {
+        await lib.$.sleep(100);
+        const current = await lib.$store.getTab(key);
+        if (stableJson(current) === expect)
+          return;
+      }
+    }
+    $console.warn(`[掌握度] 写入 tab 存储未确认落地：${key}`);
+  }
   async function saveMasteryAnswers(items2) {
     if (items2.length === 0)
       return;
@@ -11516,7 +11552,7 @@ ${options.note}`;
       return list.slice(0, 500);
     };
     const tabStore = await lib.$store.getTab(ZHS_MASTERY_ANSWERS_KEY) || [];
-    await lib.$store.setTab(ZHS_MASTERY_ANSWERS_KEY, apply(tabStore));
+    await setTabVerified(ZHS_MASTERY_ANSWERS_KEY, apply(tabStore));
     const globalStore = lib.$store.get(ZHS_MASTERY_ANSWERS_KEY) || [];
     lib.$store.set(ZHS_MASTERY_ANSWERS_KEY, apply(globalStore));
   }
@@ -11686,6 +11722,254 @@ ${options.note}`;
         location.replace(back.url);
     } finally {
       previewCollectRunning = false;
+    }
+  }
+  function getWisdomMasteryItems() {
+    var _a;
+    const items2 = [];
+    for (const root2 of Array.from(document.querySelectorAll(".node-item"))) {
+      const name = (((_a = root2.querySelector(".node-item-top")) == null ? void 0 : _a.textContent) || "").replace(/\s+/g, " ").trim();
+      const statusEl = root2.querySelector(".node-item-bottom > div:first-child");
+      const status = ((statusEl == null ? void 0 : statusEl.textContent) || "").replace(/\s+/g, " ").trim();
+      const btn = root2.querySelector(".node-item-btn .btn-title") || root2.querySelector(".node-item-btn");
+      if (!name || !btn)
+        continue;
+      if (!isElementVisible(root2) || !isElementVisible(btn))
+        continue;
+      items2.push({ name, status, root: root2, btn });
+    }
+    return items2;
+  }
+  async function waitWisdomMasteryItems(timeoutSeconds = 15) {
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < timeoutSeconds * 1e3) {
+      const items2 = getWisdomMasteryItems();
+      if (items2.length > 0)
+        return items2;
+      await lib.$.sleep(500);
+    }
+    return [];
+  }
+  const wisdomMasteryKey = (name) => "wisdom:" + name;
+  function isWisdomMasteryFull(status) {
+    return /100\s*%|已掌握|已精通|已达标/.test(status || "");
+  }
+  async function getWisdomMasteryReturn(maxAgeMs = 2 * 60 * 60 * 1e3) {
+    const saved = await lib.$store.getTab(ZHS_MASTERY_RETURN_KEY) || null;
+    if (!(saved == null ? void 0 : saved.url) || saved.wisdom !== true)
+      return null;
+    if (Date.now() - (saved.at || 0) > maxAgeMs)
+      return null;
+    return saved;
+  }
+  async function submitWisdomPointExamPaper() {
+    const submit = Array.from(document.querySelectorAll(".exam .header .right .submit")).find(isElementVisible) || findVisibleClickableByText(/^提\s*交$/);
+    if (!submit) {
+      lib.$message.warn({ content: "未找到「提交」按钮，请手动提交。", duration: 0 });
+      return false;
+    }
+    lib.$message.info({ content: "正在提交试卷" });
+    await safeClick(submit);
+    await lib.$.sleep(1500);
+    const dialog = Array.from(
+      document.querySelectorAll(".el-message-box, .el-dialog, .confirm-dialog-component")
+    ).find(isElementVisible);
+    if (dialog) {
+      const confirm = findVisibleClickableByText(/^(确定|确认|提交|继续提交)$/, dialog);
+      if (confirm) {
+        await safeClick(confirm);
+        await lib.$.sleep(1500);
+      }
+    }
+    for (let i = 0; i < 15; i++) {
+      await lib.$.sleep(1e3);
+      if (location.pathname.includes(ZHS_WISDOM_POINT_RESULT_PATH)) {
+        lib.$message.success({ content: "熟练度练习已提交", duration: 5 });
+        return true;
+      }
+      if (!document.querySelector(".exam .header .right .submit")) {
+        lib.$message.success({ content: "熟练度练习已提交", duration: 5 });
+        return true;
+      }
+    }
+    lib.$message.warn({ content: "未能确认提交结果，请手动检查后返回学习页", duration: 0 });
+    return false;
+  }
+  async function finishWisdomPointExamPractice(autoSubmit) {
+    const back = await getWisdomMasteryReturn();
+    if (!back) {
+      lib.$message.info({ content: "练习已完成，请手动检查后提交。", duration: 0 });
+      return;
+    }
+    if (!autoSubmit) {
+      lib.$message.warn({ content: "已关闭自动提交，请手动提交试卷后返回学习页", duration: 0 });
+      return;
+    }
+    await submitWisdomPointExamPaper();
+  }
+  async function wisdomCollectAndRedo(back, cfg) {
+    var _a;
+    if (wisdomAnalysisFlowRunning)
+      return;
+    wisdomAnalysisFlowRunning = true;
+    try {
+      let lastCount = -1;
+      for (let i = 0; i < 15; i++) {
+        const count = document.querySelectorAll(".exam-item").length;
+        if (count > 0 && count === lastCount)
+          break;
+        lastCount = count;
+        await lib.$.sleep(1e3);
+      }
+      const collected = [];
+      for (const item of Array.from(document.querySelectorAll(".exam-item"))) {
+        const resultEl = item.querySelector(".question-result");
+        if (!resultEl || /\berror\b/.test(resultEl.className))
+          continue;
+        const title = (((_a = item.querySelector(".quest-title .option-name")) == null ? void 0 : _a.textContent) || "").replace(/\s+/g, " ").trim();
+        if (!title)
+          continue;
+        const labels = Array.from(item.querySelectorAll("label"));
+        const letters = labels.map((label, index) => label.classList.contains("is-checked") ? String.fromCharCode(65 + index) : "").join("");
+        if (letters)
+          collected.push({ title, answer: letters });
+      }
+      if (collected.length > 0) {
+        await saveMasteryAnswers(collected);
+        lib.$message.success({
+          content: `已记录 ${collected.length} 道答对题目的答案，正在重做练习`,
+          duration: 5
+        });
+        $console.log(`[新智慧掌握度] 已记录 ${collected.length} 道答对题目的答案`);
+      } else {
+        lib.$message.info({ content: "解析页没有可抄的答对题目，直接重新答题", duration: 5 });
+      }
+      const retry = await lib.$store.getTab(ZHS_MASTERY_RETRY_KEY) || { count: 0 };
+      const nextCount = (retry.count || 0) + 1;
+      await setTabVerified(ZHS_MASTERY_RETRY_KEY, { count: nextCount, active: true });
+      await setTabVerified(ZHS_MASTERY_RETURN_KEY, { ...back, at: Date.now(), skipReplay: true });
+      await lib.$.sleep(2e3);
+      let clicked = false;
+      for (let attempt = 0; attempt < 3 && !clicked; attempt++) {
+        const againBtn = Array.from(document.querySelectorAll(".exam-preview .header .right .submit")).find(
+          isElementVisible
+        ) || findVisibleClickableByText(/^重新答题$/);
+        if (!againBtn)
+          break;
+        $console.log(`[新智慧掌握度] 点击「重新答题」第 ${attempt + 1} 次`);
+        await safeClick(againBtn);
+        for (let i = 0; i < 5; i++) {
+          await lib.$.sleep(500);
+          if (isWisdomExamLocation()) {
+            clicked = true;
+            break;
+          }
+        }
+        if (!clicked)
+          await lib.$.sleep(1500);
+      }
+      if (clicked || isWisdomExamLocation())
+        return;
+      lib.$message.warn({
+        content: "未自动进入重做，请手动点右上角「重新答题」（30 秒后返回学习页）",
+        duration: 0
+      });
+      for (let i = 0; i < 30; i++) {
+        await lib.$.sleep(1e3);
+        if (isWisdomExamLocation())
+          return;
+      }
+      await setTabVerified(ZHS_MASTERY_RETRY_KEY, { count: nextCount, active: true });
+      await setTabVerified(ZHS_MASTERY_RETURN_KEY, { ...back, at: Date.now(), skipReplay: true });
+      await lib.$.sleep(1500);
+      if (back.url)
+        location.replace(back.url);
+    } finally {
+      wisdomAnalysisFlowRunning = false;
+    }
+  }
+  async function collectWisdomAnalysis(cfg, script2) {
+    if (wisdomMasteryFlowRunning)
+      return;
+    const back = await getWisdomMasteryReturn();
+    if (!back)
+      return;
+    if (script2)
+      CommonProject.scripts.render.methods.pin(script2);
+    await wisdomCollectAndRedo(back);
+  }
+  async function afterWisdomPointExam(cfg, script2) {
+    var _a;
+    if (wisdomMasteryFlowRunning)
+      return;
+    const back = await getWisdomMasteryReturn();
+    if (!back)
+      return;
+    wisdomMasteryFlowRunning = true;
+    try {
+      if (script2)
+        CommonProject.scripts.render.methods.pin(script2);
+      const nodeName = (() => {
+        try {
+          return new URL(location.href).searchParams.get("nodeName") || back.nodeName || "";
+        } catch (e) {
+          return back.nodeName || "";
+        }
+      })();
+      lib.$message.info({ content: `正在查看熟练度练习结果${nodeName ? "：" + nodeName : ""}` });
+      let total = null;
+      let correct = null;
+      for (let i = 0; i < 15; i++) {
+        total = readStatNumber("总题数");
+        correct = readStatNumber("已答对");
+        if (total !== null && total > 0 && correct !== null)
+          break;
+        await lib.$.sleep(1e3);
+      }
+      const full = total !== null && correct !== null && total > 0 && correct >= total;
+      $console.log(
+        `[新智慧掌握度] 本次结果：${correct != null ? correct : "?"}/${total != null ? total : "?"}${full ? "（已满分）" : ""}`
+      );
+      await markResultAnswerTip();
+      if (total === null || correct === null) {
+        lib.$message.warn({ content: "未能读取本次成绩，即将返回学习页", duration: 5 });
+      } else if (!full && cfg.retryWhenNotFull) {
+        const retry = await lib.$store.getTab(ZHS_MASTERY_RETRY_KEY) || { count: 0 };
+        const done = retry.count || 0;
+        const limit = (_a = cfg.retryMaxTimes) != null ? _a : 3;
+        if (done + 1 < limit) {
+          const link = Array.from(document.querySelectorAll(".line1-count-link")).find(isElementVisible) || findVisibleClickableByText(/^查看作答记录与解析$/);
+          if (link) {
+            lib.$message.info({
+              content: `未满分（${correct}/${total}），正在查看解析后重做（第 ${done + 2}/${limit} 遍）`
+            });
+            await safeClick(link);
+            for (let i = 0; i < 10; i++) {
+              await lib.$.sleep(1e3);
+              if (location.pathname.includes(ZHS_WISDOM_EXAM_ANALYSIS_PATH)) {
+                await wisdomCollectAndRedo(back, cfg);
+                return;
+              }
+            }
+          }
+          lib.$message.warn({ content: "未能打开解析页，即将返回学习页", duration: 5 });
+        } else {
+          lib.$message.warn({
+            content: `已答 ${done + 1} 遍仍未满分（上限 ${limit} 遍），即将返回学习页`,
+            duration: 5
+          });
+        }
+      }
+      await setTabVerified(ZHS_MASTERY_RETRY_KEY, { count: 0, active: false });
+      await setTabVerified(ZHS_MASTERY_RETURN_KEY, { ...back, at: Date.now(), skipReplay: true });
+      lib.$message.success({
+        content: full ? "熟练度已提升（已满分），即将返回课程继续学习" : "本次练习已完成，即将返回课程继续学习",
+        duration: 5
+      });
+      await lib.$.sleep(2e3);
+      location.replace(back.url);
+    } finally {
+      wisdomMasteryFlowRunning = false;
     }
   }
   function findClickableAncestor(el) {
@@ -13621,6 +13905,7 @@ ${options.note}`;
           ["新形态课程-新AI助教掌握度", "studywisdomh5.zhihuishu.com/exam"],
           ["新形态课程-新AI学伴掌握度", "wisdom-mooc.zhihuishu.com/exam"]
         ],
+        excludes: ["wisdom-mooc\\.zhihuishu\\.com/examAnalysis"],
         namespace: "zhs.smart.work",
         configs: {
           notes: {
@@ -13641,7 +13926,7 @@ ${options.note}`;
             label: "掌握度练习自动提交",
             attrs: {
               type: "checkbox",
-              title: "仅在新形态课程掌握度练习页（studentexamcomh5）生效：答完自动点「提交」，提交后自动返回课程继续学习。提交不可逆，如担心正确率可关闭此项手动提交"
+              title: "在新形态课程掌握度练习页（studentexamcomh5）和新智慧课测试题目页（wisdom-mooc/exam）生效：答完自动点「提交」，提交后自动返回课程继续学习。提交不可逆，如担心正确率可关闭此项手动提交"
             },
             defaultValue: true
           }
@@ -13654,6 +13939,7 @@ ${options.note}`;
               let remotePage;
               const remote_not_required = remote_not_required_pages.some((domain) => location.href.includes(domain));
               const is_point_exam = location.href.includes(ZHS_POINT_EXAM_PAGE);
+              const is_wisdom_point_exam = isWisdomExamLocation();
               if (is_point_exam) {
                 const ready = await waitPointExamReady(60);
                 if (!ready) {
@@ -13685,11 +13971,15 @@ ${options.note}`;
                 },
                 start_delay_seconds: (_a = this.cfg.workDelay) != null ? _a : 3,
                 onWorkerCreated: (worker) => {
-                  if (!is_point_exam)
-                    return;
-                  worker.once("done", () => {
-                    finishPointExamPractice(this.cfg.autoSubmitPointExam !== false);
-                  });
+                  if (is_point_exam) {
+                    worker.once("done", () => {
+                      finishPointExamPractice(this.cfg.autoSubmitPointExam !== false);
+                    });
+                  } else if (is_wisdom_point_exam) {
+                    worker.once("done", () => {
+                      finishWisdomPointExamPractice(this.cfg.autoSubmitPointExam !== false);
+                    });
+                  }
                 }
               });
             }
@@ -13699,7 +13989,7 @@ ${options.note}`;
           this.methods.start();
         },
         onhistorychanged(type, ...args) {
-          if (type === "pushed") {
+          if (type === "pushed" || type === "replaced") {
             this.methods.start();
           }
         }
@@ -13843,13 +14133,17 @@ ${options.note}`;
         name: "新智慧学习-学习脚本",
         matches: [
           ["2025-12月新智慧学习页面", "wisdom-mooc.zhihuishu.com/study/index"],
-          ["学习提示", "wisdom-mooc.zhihuishu.com/study/analysis"]
+          ["学习提示", "wisdom-mooc.zhihuishu.com/study/analysis"],
+          ["新智慧-知识点练习结果页", "wisdom-mooc.zhihuishu.com/pointOfMastery/"],
+          ["新智慧-作答记录与解析页", "wisdom-mooc.zhihuishu.com/examAnalysis"]
         ],
         namespace: "zhs.wisdom.study",
         configs: {
           notes: {
             defaultValue: lib.$ui.notes([
-              "掌握度和作业请视频看完后自行手动进入",
+              "视频看完后右侧 AI 学伴会推送知识点「去提升」，开启「自动提升熟练度」后会自动进入练习、提交并返回继续学习。",
+              "练习答完未满分时会自动查看解析并重做，可在设置里关闭或限制次数。",
+              "作业、考试等其他内容请手动进入。",
               "不要最小化浏览器/关闭电脑屏幕，可能导致脚本暂停。",
               "请使用时关闭卡巴斯基软件，否则会被检测出异常脚本。",
               "运行中请将浏览器缩放调整至适合的大小，避免元素遮挡，无法点击",
@@ -13894,9 +14188,49 @@ ${options.note}`;
             attrs: {
               title: "视频播放过程中弹出的测验题。选择 AI题库答题 后会自动连接题库选择答案（需先在 通用-全局设置 中配置题库或 AI 答题），题库搜不到时回退为随机作答。"
             }
+          },
+          autoImproveMastery: {
+            label: "自动提升熟练度（掌握度）",
+            attrs: {
+              type: "checkbox",
+              title: "视频看完后，右侧 AI 学伴消息里出现知识点「去提升」时，自动点击进入熟练度（掌握度）练习；答完自动提交并返回继续学习。关闭后视频看完直接跳下一节"
+            },
+            defaultValue: true
+          },
+          masteryImproveTimes: {
+            label: "每个知识点练习次数",
+            defaultValue: 1,
+            attrs: {
+              type: "number",
+              min: 0,
+              step: 1,
+              max: 5,
+              title: "同一节视频里每个知识点自动进入「去提升」的最大次数，0 表示不自动进入。视频看完后 AI 学伴会一次推送多个知识点，每次进入其中一个，练完回来接着练下一个"
+            }
+          },
+          retryWhenNotFull: {
+            label: "未满分自动重做",
+            attrs: {
+              type: "checkbox",
+              title: "提交后若没有全对：自动点「查看作答记录与解析」，把答对的题记进答案库，再点「重新答题」重做（重新答题会重新抽一套题，重复题会直接用记下的答案）。开启后练习次数上限改由下面一项控制"
+            },
+            defaultValue: true
+          },
+          retryMaxTimes: {
+            label: "未满分重做上限",
+            defaultValue: 3,
+            attrs: {
+              type: "number",
+              min: 1,
+              step: 1,
+              max: 10,
+              title: "同一个知识点为了刷满掌握度最多自动答几遍（含第一遍）。答完仍不满分就会返回学习页，不再无限重刷"
+            }
           }
         },
         async oncomplete() {
+          if (await this.methods.handleMasteryPage())
+            return;
           if (location.href.includes("https://wisdom-mooc.zhihuishu.com/study/analysis")) {
             return lib.$message.info({ content: "请手动进入掌握度进行自动答题。", duration: 10 });
           }
@@ -14125,6 +14459,67 @@ ${options.note}`;
               next2();
             }
           };
+          const tryEnterWisdomMasteryImprove = async () => {
+            var _a, _b;
+            if (wisdomEnteringMastery)
+              return false;
+            wisdomEnteringMastery = true;
+            try {
+              if (!this.cfg.autoImproveMastery)
+                return false;
+              const baseLimit = (_a = this.cfg.masteryImproveTimes) != null ? _a : 1;
+              if (baseLimit <= 0)
+                return false;
+              const items2 = await waitWisdomMasteryItems(15);
+              if (!items2.length) {
+                $console.log("未发现「去提升」知识点，继续下一节");
+                return false;
+              }
+              const retryState = await lib.$store.getTab(ZHS_MASTERY_RETRY_KEY) || {};
+              const limit = retryState.active && this.cfg.retryWhenNotFull ? (_b = this.cfg.retryMaxTimes) != null ? _b : 3 : baseLimit;
+              const chapter = currentJobKey() || location.pathname;
+              const times = await lib.$store.getTab(ZHS_MASTERY_TIMES_KEY) || {};
+              const keyOf = (name) => chapter + "|" + wisdomMasteryKey(name);
+              const candidate = items2.find((item) => {
+                if (isWisdomMasteryFull(item.status))
+                  return false;
+                return (times[keyOf(item.name)] || 0) < limit;
+              });
+              if (!candidate) {
+                $console.log(`本节知识点练习已达上限（${limit} 次）或已掌握，继续下一节`);
+                return false;
+              }
+              const key = keyOf(candidate.name);
+              const used = times[key] || 0;
+              lib.$message.info({ content: `检测到「去提升」，正在进入熟练度练习：${candidate.name}` });
+              $console.log("检测到「去提升」，正在进入熟练度练习：" + candidate.name);
+              await setTabVerified(ZHS_MASTERY_RETURN_KEY, {
+                url: location.href,
+                at: Date.now(),
+                skipReplay: true,
+                wisdom: true,
+                nodeName: candidate.name
+              });
+              await setTabVerified(ZHS_MASTERY_TIMES_KEY, { ...times, [key]: used + 1 });
+              if (!retryState.active) {
+                await setTabVerified(ZHS_MASTERY_RETRY_KEY, { count: 0, active: false });
+              }
+              await lib.$.sleep(500);
+              await safeClick(candidate.btn);
+              for (let i = 0; i < 12; i++) {
+                await lib.$.sleep(500);
+                if (isWisdomExamLocation())
+                  return true;
+              }
+              await lib.$store.setTab(ZHS_MASTERY_RETURN_KEY, null);
+              await setTabVerified(ZHS_MASTERY_TIMES_KEY, { ...times, [key]: used });
+              lib.$message.warn({ content: "未能进入熟练度练习页面，继续学习", duration: 5 });
+              $console.log("未能进入熟练度练习页面，继续学习");
+              return false;
+            } finally {
+              wisdomEnteringMastery = false;
+            }
+          };
           const doWork = async () => {
             await waitForCaptcha();
             const set = async () => {
@@ -14138,7 +14533,18 @@ ${options.note}`;
                 await lib.$.sleep(1e3);
                 state$8.study.currentMedia = media;
                 if (media) {
-                  media.currentTime = 1;
+                  const pending = await lib.$store.getTab(ZHS_MASTERY_RETURN_KEY);
+                  const justReturned = !!(pending == null ? void 0 : pending.skipReplay) && pending.wisdom === true && Date.now() - (pending.at || 0) < 3 * 60 * 1e3;
+                  if (justReturned) {
+                    await lib.$store.setTab(ZHS_MASTERY_RETURN_KEY, null);
+                    for (let i = 0; i < 10 && !Number.isFinite(media.duration); i++) {
+                      await lib.$.sleep(300);
+                    }
+                    const duration = Number.isFinite(media.duration) ? media.duration : 0;
+                    media.currentTime = duration > 2 ? duration - 1 : 1;
+                  } else {
+                    media.currentTime = 1;
+                  }
                   media.volume = this.cfg.volume;
                 }
                 return state$8.study.currentMedia;
@@ -14189,14 +14595,41 @@ ${options.note}`;
             video.onended = async () => {
               if (!(video == null ? void 0 : video.isConnected))
                 return;
+              clearInterval(videoCheckInterval);
+              try {
+                if (await tryEnterWisdomMasteryImprove())
+                  return;
+              } catch (e) {
+                $console.warn("进入熟练度练习失败：" + e);
+              }
               lib.$message.info("即将自动跳转下一节");
               $console.info("即将自动跳转下一节");
-              clearInterval(videoCheckInterval);
               await lib.$.sleep(3e3);
               await next2();
             };
           };
           doWork();
+        },
+        methods() {
+          return {
+            handleMasteryPage: async () => {
+              if (location.pathname.includes(ZHS_WISDOM_POINT_RESULT_PATH)) {
+                await afterWisdomPointExam(this.cfg, this);
+                return true;
+              }
+              if (location.pathname.includes(ZHS_WISDOM_EXAM_ANALYSIS_PATH)) {
+                await collectWisdomAnalysis(this.cfg, this);
+                return true;
+              }
+              return false;
+            }
+          };
+        },
+        onhistorychanged(type, ...args) {
+          var _a, _b;
+          if (type === "pushed" || type === "replaced") {
+            (_b = (_a = this.methods).handleMasteryPage) == null ? void 0 : _b.call(_a);
+          }
         }
       }),
       hike: new lib.Script({
@@ -15681,10 +16114,20 @@ ${options.note}`;
       },
       thread: thread != null ? thread : 1,
       answerSeparators: answerSeparators.split(",").map((s) => s.trim()),
-      answerer: (elements2, ctx) => {
+      answerer: async (elements2, ctx) => {
         const titleExtracted = titleTransformWithImages(elements2.title);
         const title = titleExtracted.text;
         if (title) {
+          const collected = await lookupMasteryAnswer(title);
+          if (collected) {
+            return [
+              {
+                name: MASTERY_ANSWER_SOURCE,
+                homepage: "",
+                results: [{ question: title, answer: collected, extra_data: { cache: true } }]
+              }
+            ];
+          }
           return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
             await lib.$.sleep((period != null ? period : 3) * 1e3);
             return defaultAnswerWrapperHandler(

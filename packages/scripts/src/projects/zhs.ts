@@ -119,6 +119,42 @@ const ZHS_POINT_RESULT_PATH = '/point/';
 const ZHS_EXAM_PREVIEW_PATH = '/examPreview/';
 
 /**
+ * 新智慧课（wisdom-mooc）的熟练度 / 掌握度提升练习（「去提升」→ 测试题目）
+ *
+ * 和上面的新形态课程是两套完全不同的页面：
+ * - 入口在学习页右侧 AI 学伴「恭喜完成本节视频学习」消息里的 `.node-item-btn`（去提升）；
+ * - 点击后是 SPA 路由 `/exam?...`（试卷页仍是 `.exam-item` 结构，由 `smart-work` 的 fusioncourseWork 作答）；
+ * - 提交后整页跳到 `/pointOfMastery/...` 结果页（掌握度百分比 / 总题数 / 已答对）；
+ * - 结果页点「查看作答记录与解析」是 SPA 路由 `/examAnalysis?...`，解析页右上角「重新答题」再回 `/exam`。
+ */
+const ZHS_WISDOM_HOST = 'wisdom-mooc.zhihuishu.com';
+/** 新智慧课试卷页（测试题目页） */
+const ZHS_WISDOM_EXAM_PAGE = ZHS_WISDOM_HOST + '/exam';
+/** 新智慧课知识点练习结果页（提交后平台自己整页跳过来） */
+const ZHS_WISDOM_POINT_RESULT_PATH = '/pointOfMastery/';
+/** 新智慧课作答记录与解析页 */
+const ZHS_WISDOM_EXAM_ANALYSIS_PATH = '/examAnalysis';
+
+/**
+ * 新智慧课掌握度结果页 / 解析页流程的防重入锁
+ *
+ * 结果页是整页加载（oncomplete 触发），解析页是 SPA push（onhistorychanged 触发），
+ * 两条路径可能同时进来；结果页点击「查看作答记录与解析」后自己还会接着跑解析页逻辑。
+ */
+let wisdomMasteryFlowRunning = false;
+let wisdomAnalysisFlowRunning = false;
+/** 学习页「去提升」入口的防重入锁 */
+let wisdomEnteringMastery = false;
+
+/** 判断当前页是不是新智慧课的试卷页（不能用 includes：/examAnalysis 也包含 /exam） */
+function isWisdomExamLocation() {
+	return (
+		location.hostname === ZHS_WISDOM_HOST &&
+		(location.pathname === '/exam' || location.pathname.startsWith('/exam/'))
+	);
+}
+
+/**
  * 从解析页抄下来的正确答案
  *
  * 提交后平台会立刻整页跳到结果页，本页脚本当场销毁，
@@ -356,6 +392,42 @@ interface MasteryAnswerItem {
 	at: number;
 }
 
+/** 键序无关的 JSON 序列化：chrome.storage 落盘后对象的键会被按字母重排，直接 stringify 比较会误判 */
+function stableJson(value: any): string {
+	const normalize = (v: any): any => {
+		if (Array.isArray(v)) return v.map(normalize);
+		if (v && typeof v === 'object') {
+			const out: Record<string, any> = {};
+			for (const k of Object.keys(v).sort()) out[k] = normalize(v[k]);
+			return out;
+		}
+		return v;
+	};
+	return JSON.stringify(normalize(value));
+}
+
+/**
+ * 写 tab 级存储并确认真的落盘
+ *
+ * easy-us 的 `$store.setTab` 是「GM_getTab 取快照 → 改字段 → GM_saveTab」，
+ * 而且不等保存回执就 resolve：连续写两个 key 时，后一次拿到的可能还是前一次没落盘前的旧快照，
+ * 落盘时会把前一次刚写的值原样覆盖回去。
+ * 实测未满分重做时 `zhs-mastery-retry` 的 count 永远被覆盖回旧值，重做上限形同虚设、无限循环。
+ * 这里写完读回来核对，不一致就重写，保证上一笔落地后再写下一条。
+ */
+async function setTabVerified(key: string, value: any): Promise<void> {
+	const expect = stableJson(value);
+	for (let attempt = 0; attempt < 3; attempt++) {
+		await $store.setTab(key, value);
+		for (let i = 0; i < 12; i++) {
+			await $.sleep(100);
+			const current = await $store.getTab(key);
+			if (stableJson(current) === expect) return;
+		}
+	}
+	$console.warn(`[掌握度] 写入 tab 存储未确认落地：${key}`);
+}
+
 /**
  * 写入从解析页抄到的答案。
  *
@@ -384,7 +456,7 @@ async function saveMasteryAnswers(items: { title: string; answer: string }[]) {
 	};
 
 	const tabStore = (((await $store.getTab(ZHS_MASTERY_ANSWERS_KEY)) || []) as MasteryAnswerItem[]) || [];
-	await $store.setTab(ZHS_MASTERY_ANSWERS_KEY, apply(tabStore));
+	await setTabVerified(ZHS_MASTERY_ANSWERS_KEY, apply(tabStore));
 
 	const globalStore = (($store.get(ZHS_MASTERY_ANSWERS_KEY) as MasteryAnswerItem[]) || []) as MasteryAnswerItem[];
 	$store.set(ZHS_MASTERY_ANSWERS_KEY, apply(globalStore));
@@ -631,6 +703,331 @@ async function collectPreviewAnswersCore(back: { url?: string; at?: number } | n
 		if (back?.url) location.replace(back.url);
 	} finally {
 		previewCollectRunning = false;
+	}
+}
+
+/** ===================== 新智慧课（wisdom-mooc）熟练度 / 掌握度提升练习 ===================== */
+
+interface WisdomMasteryItem {
+	/** 知识点名称（与 AI 学伴消息里「去提升」旁边显示的标题一致） */
+	name: string;
+	/** 练习状态文案：未练习 / 掌握度60% / 已掌握 … */
+	status: string;
+	root: HTMLElement;
+	/** 真正绑定点击事件的节点（`.node-item-btn .btn-title`） */
+	btn: HTMLElement;
+}
+
+/** 读 AI 学伴消息里所有可见的「去提升」知识点项 */
+function getWisdomMasteryItems(): WisdomMasteryItem[] {
+	const items: WisdomMasteryItem[] = [];
+	for (const root of Array.from(document.querySelectorAll<HTMLElement>('.node-item'))) {
+		const name = (root.querySelector('.node-item-top')?.textContent || '').replace(/\s+/g, ' ').trim();
+		const statusEl = root.querySelector<HTMLElement>('.node-item-bottom > div:first-child');
+		const status = (statusEl?.textContent || '').replace(/\s+/g, ' ').trim();
+		const btn =
+			root.querySelector<HTMLElement>('.node-item-btn .btn-title') ||
+			root.querySelector<HTMLElement>('.node-item-btn');
+		if (!name || !btn) continue;
+		if (!isElementVisible(root) || !isElementVisible(btn)) continue;
+		items.push({ name, status, root, btn });
+	}
+	return items;
+}
+
+/** AI 学伴的「恭喜完成本节视频学习」消息是视频结束后异步推送、逐字渲染的，轮询等它出现 */
+async function waitWisdomMasteryItems(timeoutSeconds = 15): Promise<WisdomMasteryItem[]> {
+	const startedAt = Date.now();
+	while (Date.now() - startedAt < timeoutSeconds * 1000) {
+		const items = getWisdomMasteryItems();
+		if (items.length > 0) return items;
+		await $.sleep(500);
+	}
+	return [];
+}
+
+/** 计次用的 key：按知识点名称（同一个视频可能推荐多个知识点，不能按页面路径计） */
+const wisdomMasteryKey = (name: string) => 'wisdom:' + name;
+
+/** 知识点状态是不是已经练满（掌握度 100%）——满了就不必再「去提升」 */
+function isWisdomMasteryFull(status: string) {
+	return /100\s*%|已掌握|已精通|已达标/.test(status || '');
+}
+
+/** 返回标记里是否记录了新智慧课的掌握度流程（与 smart-study 共用同一个 tab 存储 key，用字段区分） */
+interface WisdomMasteryReturn {
+	url?: string;
+	at?: number;
+	skipReplay?: boolean;
+	wisdom?: boolean;
+	nodeName?: string;
+}
+
+async function getWisdomMasteryReturn(maxAgeMs = 2 * 60 * 60 * 1000): Promise<WisdomMasteryReturn | null> {
+	const saved = ((await $store.getTab(ZHS_MASTERY_RETURN_KEY)) || null) as WisdomMasteryReturn | null;
+	if (!saved?.url || saved.wisdom !== true) return null;
+	if (Date.now() - (saved.at || 0) > maxAgeMs) return null;
+	return saved;
+}
+
+/**
+ * 提交新智慧课试卷（「提交」按钮在页头 `.exam .header .right .submit`）
+ *
+ * 提交成功后平台会自己整页跳到 `/pointOfMastery/...` 结果页，
+ * 本函数所在页面会当场卸载，后续收尾由结果页的 `afterWisdomPointExam` 接管。
+ */
+async function submitWisdomPointExamPaper(): Promise<boolean> {
+	const submit =
+		Array.from(document.querySelectorAll<HTMLElement>('.exam .header .right .submit')).find(isElementVisible) ||
+		findVisibleClickableByText(/^提\s*交$/);
+	if (!submit) {
+		$message.warn({ content: '未找到「提交」按钮，请手动提交。', duration: 0 });
+		return false;
+	}
+
+	$message.info({ content: '正在提交试卷' });
+	await safeClick(submit);
+	await $.sleep(1500);
+
+	// 有些状态会弹确认框（确定 / 确认提交）
+	const dialog = Array.from(
+		document.querySelectorAll<HTMLElement>('.el-message-box, .el-dialog, .confirm-dialog-component')
+	).find(isElementVisible);
+	if (dialog) {
+		const confirm = findVisibleClickableByText(/^(确定|确认|提交|继续提交)$/, dialog);
+		if (confirm) {
+			await safeClick(confirm);
+			await $.sleep(1500);
+		}
+	}
+
+	for (let i = 0; i < 15; i++) {
+		await $.sleep(1000);
+		if (location.pathname.includes(ZHS_WISDOM_POINT_RESULT_PATH)) {
+			$message.success({ content: '熟练度练习已提交', duration: 5 });
+			return true;
+		}
+		if (!document.querySelector('.exam .header .right .submit')) {
+			$message.success({ content: '熟练度练习已提交', duration: 5 });
+			return true;
+		}
+	}
+
+	$message.warn({ content: '未能确认提交结果，请手动检查后返回学习页', duration: 0 });
+	return false;
+}
+
+/**
+ * 新智慧课试卷页答完收尾：提交试卷 → 平台跳到结果页。
+ *
+ * 只有从学习页「去提升」进来（tab 存储里有判定为 wisdom 的返回标记）的才自动提交；
+ * 用户手动打开的试卷页保持原样，不替用户交卷。
+ */
+async function finishWisdomPointExamPractice(autoSubmit: boolean) {
+	const back = await getWisdomMasteryReturn();
+	if (!back) {
+		$message.info({ content: '练习已完成，请手动检查后提交。', duration: 0 });
+		return;
+	}
+	if (!autoSubmit) {
+		$message.warn({ content: '已关闭自动提交，请手动提交试卷后返回学习页', duration: 0 });
+		return;
+	}
+	await submitWisdomPointExamPaper();
+}
+
+/**
+ * 新智慧课解析页核心：抄答案 → 点「重新答题」重做。
+ *
+ * 和新形态课程不同，新智慧课每次「重新答题」都会重新抽一套题（examId 会变），
+ * 只有「回答正确」的题能确认选项是对的（`question-result` 不带 error 类，选中项即正确答案）；
+ * 错题的解析页不公布正确选项（选项全是 disabled，接口里 isCorrect 也是 null），只抄答对的题。
+ */
+async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTimes?: number }) {
+	if (wisdomAnalysisFlowRunning) return;
+	wisdomAnalysisFlowRunning = true;
+	try {
+		// 题目异步渲染，等数量稳定
+		let lastCount = -1;
+		for (let i = 0; i < 15; i++) {
+			const count = document.querySelectorAll('.exam-item').length;
+			if (count > 0 && count === lastCount) break;
+			lastCount = count;
+			await $.sleep(1000);
+		}
+
+		const collected: { title: string; answer: string }[] = [];
+		for (const item of Array.from(document.querySelectorAll<HTMLElement>('.exam-item'))) {
+			const resultEl = item.querySelector<HTMLElement>('.question-result');
+			// 没有判分结果、或者回答错误：拿不到正确选项，跳过
+			if (!resultEl || /\berror\b/.test(resultEl.className)) continue;
+			const title = (item.querySelector('.quest-title .option-name')?.textContent || '')
+				.replace(/\s+/g, ' ')
+				.trim();
+			if (!title) continue;
+			const labels = Array.from(item.querySelectorAll<HTMLElement>('label'));
+			const letters = labels
+				.map((label, index) => (label.classList.contains('is-checked') ? String.fromCharCode(65 + index) : ''))
+				.join('');
+			if (letters) collected.push({ title, answer: letters });
+		}
+
+		if (collected.length > 0) {
+			await saveMasteryAnswers(collected);
+			$message.success({
+				content: `已记录 ${collected.length} 道答对题目的答案，正在重做练习`,
+				duration: 5
+			});
+			$console.log(`[新智慧掌握度] 已记录 ${collected.length} 道答对题目的答案`);
+		} else {
+			$message.info({ content: '解析页没有可抄的答对题目，直接重新答题', duration: 5 });
+		}
+
+		const retry = ((await $store.getTab(ZHS_MASTERY_RETRY_KEY)) || { count: 0 }) as { count?: number };
+		const nextCount = (retry.count || 0) + 1;
+		await setTabVerified(ZHS_MASTERY_RETRY_KEY, { count: nextCount, active: true });
+		// 刷新 at：重做轮不经过学习页，返回标记别过期
+		await setTabVerified(ZHS_MASTERY_RETURN_KEY, { ...back, at: Date.now(), skipReplay: true });
+
+		// 「重新答题」要等解析页数据就绪才点得动，稍等再点，点不动就重试
+		await $.sleep(2000);
+		let clicked = false;
+		for (let attempt = 0; attempt < 3 && !clicked; attempt++) {
+			const againBtn =
+				Array.from(document.querySelectorAll<HTMLElement>('.exam-preview .header .right .submit')).find(
+					isElementVisible
+				) || findVisibleClickableByText(/^重新答题$/);
+			if (!againBtn) break;
+			$console.log(`[新智慧掌握度] 点击「重新答题」第 ${attempt + 1} 次`);
+			await safeClick(againBtn);
+			for (let i = 0; i < 5; i++) {
+				await $.sleep(500);
+				if (isWisdomExamLocation()) {
+					clicked = true;
+					break;
+				}
+			}
+			if (!clicked) await $.sleep(1500);
+		}
+
+		if (clicked || isWisdomExamLocation()) return;
+
+		// 自动重做没成功：答案已记好，退回学习页，学习页会按重做上限放行再次「去提升」
+		$message.warn({
+			content: '未自动进入重做，请手动点右上角「重新答题」（30 秒后返回学习页）',
+			duration: 0
+		});
+		for (let i = 0; i < 30; i++) {
+			await $.sleep(1000);
+			if (isWisdomExamLocation()) return;
+		}
+		await setTabVerified(ZHS_MASTERY_RETRY_KEY, { count: nextCount, active: true });
+		await setTabVerified(ZHS_MASTERY_RETURN_KEY, { ...back, at: Date.now(), skipReplay: true });
+		await $.sleep(1500);
+		if (back.url) location.replace(back.url);
+	} finally {
+		wisdomAnalysisFlowRunning = false;
+	}
+}
+
+/** 新智慧课解析页单独加载 / 刷新时的接管入口 */
+async function collectWisdomAnalysis(cfg: { retryMaxTimes?: number }, script?: any) {
+	// 结果页流程正在接管时由它直接接着抄，这里不重复插手
+	if (wisdomMasteryFlowRunning) return;
+	const back = await getWisdomMasteryReturn();
+	if (!back) return;
+	if (script) CommonProject.scripts.render.methods.pin(script);
+	await wisdomCollectAndRedo(back, cfg);
+}
+
+/**
+ * 新智慧课知识点练习结果页收尾（提交后整页跳到 `/pointOfMastery/...`）
+ *
+ * - 满分（已答对 == 总题数）→ 回学习页继续刷课；
+ * - 未满分且开启「未满分自动重做」且未超上限 → 点「查看作答记录与解析」→ 解析页抄答案 → 重做；
+ * - 其它情况 → 回学习页，避免无限重刷。
+ */
+async function afterWisdomPointExam(cfg: { retryWhenNotFull?: boolean; retryMaxTimes?: number }, script?: any) {
+	if (wisdomMasteryFlowRunning) return;
+	const back = await getWisdomMasteryReturn();
+	// 不是从学习页「去提升」进来的（用户自己点开的），不接管
+	if (!back) return;
+
+	wisdomMasteryFlowRunning = true;
+	try {
+		if (script) CommonProject.scripts.render.methods.pin(script);
+		const nodeName = (() => {
+			try {
+				return new URL(location.href).searchParams.get('nodeName') || back.nodeName || '';
+			} catch (e) {
+				return back.nodeName || '';
+			}
+		})();
+		$message.info({ content: `正在查看熟练度练习结果${nodeName ? '：' + nodeName : ''}` });
+
+		// 掌握度是接口回包的，等「总题数 / 已答对」渲染出来
+		let total: number | null = null;
+		let correct: number | null = null;
+		for (let i = 0; i < 15; i++) {
+			total = readStatNumber('总题数');
+			correct = readStatNumber('已答对');
+			if (total !== null && total > 0 && correct !== null) break;
+			await $.sleep(1000);
+		}
+
+		const full = total !== null && correct !== null && total > 0 && correct >= total;
+		$console.log(
+			`[新智慧掌握度] 本次结果：${correct ?? '?'}/${total ?? '?'}${full ? '（已满分）' : ''}`
+		);
+		await markResultAnswerTip();
+
+		if (total === null || correct === null) {
+			$message.warn({ content: '未能读取本次成绩，即将返回学习页', duration: 5 });
+		} else if (!full && cfg.retryWhenNotFull) {
+			const retry = ((await $store.getTab(ZHS_MASTERY_RETRY_KEY)) || { count: 0 }) as { count?: number };
+			const done = retry.count || 0;
+			// 含首次：retryMaxTimes=3 表示最多答 3 遍（首答 + 2 次重做）
+			const limit = cfg.retryMaxTimes ?? 3;
+			if (done + 1 < limit) {
+				const link =
+					Array.from(document.querySelectorAll<HTMLElement>('.line1-count-link')).find(isElementVisible) ||
+					findVisibleClickableByText(/^查看作答记录与解析$/);
+				if (link) {
+					$message.info({
+						content: `未满分（${correct}/${total}），正在查看解析后重做（第 ${done + 2}/${limit} 遍）`
+					});
+					await safeClick(link);
+					// SPA 路由，等页面切到解析页
+					for (let i = 0; i < 10; i++) {
+						await $.sleep(1000);
+						if (location.pathname.includes(ZHS_WISDOM_EXAM_ANALYSIS_PATH)) {
+							// pushState 触发的 onhistorychanged 接管会被运行锁挡住，这里必须自己接着做
+							await wisdomCollectAndRedo(back, cfg);
+							return;
+						}
+					}
+				}
+				$message.warn({ content: '未能打开解析页，即将返回学习页', duration: 5 });
+			} else {
+				$message.warn({
+					content: `已答 ${done + 1} 遍仍未满分（上限 ${limit} 遍），即将返回学习页`,
+					duration: 5
+				});
+			}
+		}
+
+		// 满分 / 不再重做 → 回学习页继续刷课
+		await setTabVerified(ZHS_MASTERY_RETRY_KEY, { count: 0, active: false });
+		// 刷新 at 并保留 skipReplay：学习页读到后把视频进度顶到末尾而不是重播
+		await setTabVerified(ZHS_MASTERY_RETURN_KEY, { ...back, at: Date.now(), skipReplay: true });
+		$message.success({
+			content: full ? '熟练度已提升（已满分），即将返回课程继续学习' : '本次练习已完成，即将返回课程继续学习',
+			duration: 5
+		});
+		await $.sleep(2000);
+		location.replace(back.url!);
+	} finally {
+		wisdomMasteryFlowRunning = false;
 	}
 }
 
@@ -3229,6 +3626,8 @@ export const ZHSProject = Project.create({
 				['新形态课程-新AI助教掌握度', 'studywisdomh5.zhihuishu.com/exam'],
 				['新形态课程-新AI学伴掌握度', 'wisdom-mooc.zhihuishu.com/exam']
 			],
+			// 新智慧课的「作答记录与解析」页（/examAnalysis）不是试卷页，不能被这里的答题流程接管
+			excludes: ['wisdom-mooc\\.zhihuishu\\.com/examAnalysis'],
 			namespace: 'zhs.smart.work',
 			configs: {
 				notes: {
@@ -3249,7 +3648,7 @@ export const ZHSProject = Project.create({
 					label: '掌握度练习自动提交',
 					attrs: {
 						type: 'checkbox',
-						title: '仅在新形态课程掌握度练习页（studentexamcomh5）生效：答完自动点「提交」，提交后自动返回课程继续学习。提交不可逆，如担心正确率可关闭此项手动提交'
+						title: '在新形态课程掌握度练习页（studentexamcomh5）和新智慧课测试题目页（wisdom-mooc/exam）生效：答完自动点「提交」，提交后自动返回课程继续学习。提交不可逆，如担心正确率可关闭此项手动提交'
 					},
 					defaultValue: true
 				}
@@ -3265,6 +3664,8 @@ export const ZHSProject = Project.create({
 						const remote_not_required = remote_not_required_pages.some((domain) => location.href.includes(domain));
 						// 掌握度练习页（学习页「去提升」跳过来的试卷页），没有桌面端也能靠 DOM 事件点
 						const is_point_exam = location.href.includes(ZHS_POINT_EXAM_PAGE);
+						// 新智慧课（wisdom-mooc）的测试题目页：由学习页 AI 学伴「去提升」SPA 跳过来
+						const is_wisdom_point_exam = isWisdomExamLocation();
 
 						if (is_point_exam) {
 							// 从学习页「去提升」过来时可能先落在 AI 复习过渡页，需要点一下主按钮才进试卷
@@ -3302,11 +3703,18 @@ export const ZHSProject = Project.create({
 							},
 							start_delay_seconds: this.cfg.workDelay ?? 3,
 							onWorkerCreated: (worker) => {
-								if (!is_point_exam) return;
-								// 答完先提交、再跳回学习页，整个「视频 → 去提升 → 练习 → 返回」闭环在这里收口
-								worker.once('done', () => {
-									finishPointExamPractice(this.cfg.autoSubmitPointExam !== false);
-								});
+								if (is_point_exam) {
+									// 答完先提交、再跳回学习页，整个「视频 → 去提升 → 练习 → 返回」闭环在这里收口
+									worker.once('done', () => {
+										finishPointExamPractice(this.cfg.autoSubmitPointExam !== false);
+									});
+								} else if (is_wisdom_point_exam) {
+									// 新智慧课掌握度练习：答完提交 → 平台整页跳到 /pointOfMastery 结果页
+									// （未满分重做 / 返回学习页由结果页的 afterWisdomPointExam 接管）
+									worker.once('done', () => {
+										finishWisdomPointExamPractice(this.cfg.autoSubmitPointExam !== false);
+									});
+								}
 							}
 						});
 					}
@@ -3316,7 +3724,7 @@ export const ZHSProject = Project.create({
 				this.methods.start();
 			},
 			onhistorychanged(type, ...args) {
-				if (type === 'pushed') {
+				if (type === 'pushed' || type === 'replaced') {
 					this.methods.start();
 				}
 			}
@@ -3476,13 +3884,19 @@ export const ZHSProject = Project.create({
 			name: '新智慧学习-学习脚本',
 			matches: [
 				['2025-12月新智慧学习页面', 'wisdom-mooc.zhihuishu.com/study/index'],
-				['学习提示', 'wisdom-mooc.zhihuishu.com/study/analysis']
+				['学习提示', 'wisdom-mooc.zhihuishu.com/study/analysis'],
+				// 掌握度练习提交后平台整页跳到结果页，旧页面脚本被销毁，靠这里接管收尾
+				['新智慧-知识点练习结果页', 'wisdom-mooc.zhihuishu.com/pointOfMastery/'],
+				// 结果页点「查看作答记录与解析」是 SPA 路由进来，抄答案、点「重新答题」
+				['新智慧-作答记录与解析页', 'wisdom-mooc.zhihuishu.com/examAnalysis']
 			],
 			namespace: 'zhs.wisdom.study',
 			configs: {
 				notes: {
 					defaultValue: $ui.notes([
-						'掌握度和作业请视频看完后自行手动进入',
+						'视频看完后右侧 AI 学伴会推送知识点「去提升」，开启「自动提升熟练度」后会自动进入练习、提交并返回继续学习。',
+						'练习答完未满分时会自动查看解析并重做，可在设置里关闭或限制次数。',
+						'作业、考试等其他内容请手动进入。',
 						'不要最小化浏览器/关闭电脑屏幕，可能导致脚本暂停。',
 						'请使用时关闭卡巴斯基软件，否则会被检测出异常脚本。',
 						'运行中请将浏览器缩放调整至适合的大小，避免元素遮挡，无法点击',
@@ -3528,9 +3942,50 @@ export const ZHSProject = Project.create({
 						title:
 							'视频播放过程中弹出的测验题。选择 AI题库答题 后会自动连接题库选择答案（需先在 通用-全局设置 中配置题库或 AI 答题），题库搜不到时回退为随机作答。'
 					}
+				},
+				autoImproveMastery: {
+					label: '自动提升熟练度（掌握度）',
+					attrs: {
+						type: 'checkbox',
+						title: '视频看完后，右侧 AI 学伴消息里出现知识点「去提升」时，自动点击进入熟练度（掌握度）练习；答完自动提交并返回继续学习。关闭后视频看完直接跳下一节'
+					},
+					defaultValue: true
+				},
+				masteryImproveTimes: {
+					label: '每个知识点练习次数',
+					defaultValue: 1,
+					attrs: {
+						type: 'number',
+						min: 0,
+						step: 1,
+						max: 5,
+						title: '同一节视频里每个知识点自动进入「去提升」的最大次数，0 表示不自动进入。视频看完后 AI 学伴会一次推送多个知识点，每次进入其中一个，练完回来接着练下一个'
+					}
+				},
+				retryWhenNotFull: {
+					label: '未满分自动重做',
+					attrs: {
+						type: 'checkbox',
+						title: '提交后若没有全对：自动点「查看作答记录与解析」，把答对的题记进答案库，再点「重新答题」重做（重新答题会重新抽一套题，重复题会直接用记下的答案）。开启后练习次数上限改由下面一项控制'
+					},
+					defaultValue: true
+				},
+				retryMaxTimes: {
+					label: '未满分重做上限',
+					defaultValue: 3,
+					attrs: {
+						type: 'number',
+						min: 1,
+						step: 1,
+						max: 10,
+						title: '同一个知识点为了刷满掌握度最多自动答几遍（含第一遍）。答完仍不满分就会返回学习页，不再无限重刷'
+					}
 				}
 			},
 			async oncomplete() {
+				// 提交后整页跳到结果页 / 解析页：不属于视频学习，单独接管收尾
+				if (await this.methods.handleMasteryPage()) return;
+
 				if (location.href.includes('https://wisdom-mooc.zhihuishu.com/study/analysis')) {
 					return $message.info({ content: '请手动进入掌握度进行自动答题。', duration: 10 });
 				}
@@ -3853,6 +4308,103 @@ export const ZHSProject = Project.create({
 					}
 				};
 
+				/**
+				 * 视频看完后进入熟练度（掌握度）练习
+				 *
+				 * 入口在右侧 AI 学伴「恭喜完成本节视频学习」消息里：每个知识点一个 `.node-item`
+				 * （未练习 / 掌握度60% / 免考，可练的才有「去提升」按钮）。
+				 * 点击是 SPA 路由到 `/exam`，本页不会销毁，但提交后平台会整页跳到结果页，
+				 * 所以跳转前必须先把返回地址、跳过重播、计次等标记写进 tab 级存储。
+				 */
+				const tryEnterWisdomMasteryImprove = async (): Promise<boolean> => {
+					if (wisdomEnteringMastery) return false;
+					wisdomEnteringMastery = true;
+					try {
+						if (!this.cfg.autoImproveMastery) return false;
+						const baseLimit = this.cfg.masteryImproveTimes ?? 1;
+						if (baseLimit <= 0) return false;
+
+						// AI 学伴消息是视频结束后异步推送、逐字渲染的，等它出现
+						const items = await waitWisdomMasteryItems(15);
+						if (!items.length) {
+							$console.log('未发现「去提升」知识点，继续下一节');
+							return false;
+						}
+
+						/**
+						 * 「未满分重做」在解析页点不动「重新答题」时会退回学习页，
+						 * 并把这个标记置为 active —— 这时按重做上限放行，
+						 * 否则单知识点练习次数（默认 1）已经用完，就再也进不去了。
+						 */
+						const retryState = ((await $store.getTab(ZHS_MASTERY_RETRY_KEY)) || {}) as {
+							count?: number;
+							active?: boolean;
+						};
+						const limit =
+							retryState.active && this.cfg.retryWhenNotFull
+								? (this.cfg.retryMaxTimes ?? 3)
+								: baseLimit;
+
+						// 同一个视频会推送多个知识点：按「章节 + 知识点名」分别计次
+						const chapter = currentJobKey() || location.pathname;
+						const times = ((await $store.getTab(ZHS_MASTERY_TIMES_KEY)) || {}) as Record<
+							string,
+							number
+						>;
+						const keyOf = (name: string) => chapter + '|' + wisdomMasteryKey(name);
+						const candidate = items.find((item) => {
+							if (isWisdomMasteryFull(item.status)) return false;
+							return (times[keyOf(item.name)] || 0) < limit;
+						});
+						if (!candidate) {
+							$console.log(`本节知识点练习已达上限（${limit} 次）或已掌握，继续下一节`);
+							return false;
+						}
+
+						const key = keyOf(candidate.name);
+						const used = times[key] || 0;
+						$message.info({ content: `检测到「去提升」，正在进入熟练度练习：${candidate.name}` });
+						$console.log('检测到「去提升」，正在进入熟练度练习：' + candidate.name);
+
+						// 先落盘再点击：后面可能是整页跳转，点完就没有机会写了
+						// 三个 key 必须逐个确认落地，否则后写的会把先写的覆盖回旧快照
+						await setTabVerified(ZHS_MASTERY_RETURN_KEY, {
+							url: location.href,
+							at: Date.now(),
+							skipReplay: true,
+							wisdom: true,
+							nodeName: candidate.name
+						});
+						await setTabVerified(ZHS_MASTERY_TIMES_KEY, { ...times, [key]: used + 1 });
+						/**
+						 * 只有真正的新一轮才把重做轮次清零。
+						 * 重做路径（active）必须保留轮次，否则结果页的「还能重做几次」
+						 * 永远从 0 算起，会无限重刷。
+						 */
+						if (!retryState.active) {
+							await setTabVerified(ZHS_MASTERY_RETRY_KEY, { count: 0, active: false });
+						}
+
+						await $.sleep(500);
+						await safeClick(candidate.btn);
+
+						// 等 SPA 路由切到 /exam
+						for (let i = 0; i < 12; i++) {
+							await $.sleep(500);
+							if (isWisdomExamLocation()) return true;
+						}
+
+						// 没跳过去：回滚存储与次数，别把状态卡死
+						await $store.setTab(ZHS_MASTERY_RETURN_KEY, null);
+						await setTabVerified(ZHS_MASTERY_TIMES_KEY, { ...times, [key]: used });
+						$message.warn({ content: '未能进入熟练度练习页面，继续学习', duration: 5 });
+						$console.log('未能进入熟练度练习页面，继续学习');
+						return false;
+					} finally {
+						wisdomEnteringMastery = false;
+					}
+				};
+
 				const doWork = async () => {
 					await waitForCaptcha();
 
@@ -3870,8 +4422,34 @@ export const ZHSProject = Project.create({
 							await $.sleep(1000);
 							state.study.currentMedia = media;
 							if (media) {
-								// 如果已经播放完了，则重置视频进度
-								media.currentTime = 1;
+								/**
+								 * 刚练完熟练度跳回来：本节视频本来就已经看完，
+								 * 再从 1 秒重播一遍纯属浪费（长视频要再等十几分钟），
+								 * 直接把进度顶到末尾触发 ended，好接着练下一个知识点 / 下一节。
+								 * 标记带 3 分钟有效期，避免历史残留导致正常页面被跳过。
+								 */
+								const pending = (await $store.getTab(ZHS_MASTERY_RETURN_KEY)) as {
+									url?: string;
+									at?: number;
+									skipReplay?: boolean;
+									wisdom?: boolean;
+								} | null;
+								const justReturned =
+									!!pending?.skipReplay &&
+									pending.wisdom === true &&
+									Date.now() - (pending.at || 0) < 3 * 60 * 1000;
+								if (justReturned) {
+									await $store.setTab(ZHS_MASTERY_RETURN_KEY, null);
+									// duration 要等元数据加载才有值，拿不到就退回 1 秒（最多把这节重播一遍）
+									for (let i = 0; i < 10 && !Number.isFinite(media.duration); i++) {
+										await $.sleep(300);
+									}
+									const duration = Number.isFinite(media.duration) ? media.duration : 0;
+									media.currentTime = duration > 2 ? duration - 1 : 1;
+								} else {
+									// 如果已经播放完了，则重置视频进度
+									media.currentTime = 1;
+								}
 								// 音量
 								media.volume = this.cfg.volume;
 							}
@@ -3934,19 +4512,54 @@ export const ZHSProject = Project.create({
 
 					video.onended = async () => {
 						if (!video?.isConnected) return;
+						clearInterval(videoCheckInterval);
+						// 视频看完先尝试提升熟练度：进入练习是 SPA 跳到 /exam，本节流程到此为止
+						try {
+							if (await tryEnterWisdomMasteryImprove()) return;
+						} catch (e) {
+							// 找按钮/写存储出错不能把整条学习流程带死，继续下一节
+							$console.warn('进入熟练度练习失败：' + e);
+						}
 						$message.info('即将自动跳转下一节');
 						$console.info('即将自动跳转下一节');
-						clearInterval(videoCheckInterval);
 						await $.sleep(3000);
 						await next();
 					};
 				};
 
 				doWork();
-			}
-		}),
-		hike: new Script({
-			name: '教学空间-AI智慧课程-学习脚本',
+				},
+				methods() {
+					return {
+						/**
+						 * 新智慧课熟练度（掌握度）结果页 / 解析页接管
+						 *
+						 * 提交后平台整页跳到 `/pointOfMastery/...` 结果页（本脚本重新加载，走 oncomplete）；
+						 * 结果页点「查看作答记录与解析」是 SPA 路由 `/examAnalysis`（走 onhistorychanged）。
+						 * 两处都不是视频学习页，统一在这里收口，返回 true 表示已接管。
+						 */
+						handleMasteryPage: async () => {
+							if (location.pathname.includes(ZHS_WISDOM_POINT_RESULT_PATH)) {
+								await afterWisdomPointExam(this.cfg, this);
+								return true;
+							}
+							if (location.pathname.includes(ZHS_WISDOM_EXAM_ANALYSIS_PATH)) {
+								await collectWisdomAnalysis(this.cfg, this);
+								return true;
+							}
+							return false;
+						}
+					};
+				},
+				onhistorychanged(type, ...args) {
+					if (type === 'pushed' || type === 'replaced') {
+						// 结果页点「查看作答记录与解析」是 SPA 路由，这里接管解析页的抄答案与重做
+						this.methods.handleMasteryPage?.();
+					}
+				}
+			}),
+			hike: new Script({
+				name: '教学空间-AI智慧课程-学习脚本',
 			matches: [
 				['学习首页', 'hike-teaching-center.polymas.com/stu-hike/agent-course-hike/ai-course-center'],
 				['学习页面', 'tools-hike/studentStudyResource']
@@ -5854,10 +6467,24 @@ function fusioncourseWork(
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
-		answerer: (elements, ctx) => {
+		answerer: async (elements, ctx) => {
 			const titleExtracted = titleTransformWithImages(elements.title);
 			const title = titleExtracted.text;
 			if (title) {
+				/**
+				 * 优先用解析页抄下来的答案：新智慧课重做轮（重新答题会重新抽题）
+				 * 抽到重复题时直接命中，比重新搜题又快又准。
+				 */
+				const collected = await lookupMasteryAnswer(title);
+				if (collected) {
+					return [
+						{
+							name: MASTERY_ANSWER_SOURCE,
+							homepage: '',
+							results: [{ question: title, answer: collected, extra_data: { cache: true } }]
+						}
+					];
+				}
 				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
 					await $.sleep((period ?? 3) * 1000);
 					return defaultAnswerWrapperHandler(
