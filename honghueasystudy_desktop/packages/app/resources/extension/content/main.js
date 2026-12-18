@@ -13257,15 +13257,16 @@ ${options.note}`;
           }
           if (!submitted)
             await safeClick(submit_btn);
+          await this.waitWisdomQuizDialogClosed();
         }
-        const close_btn = lib.$el(".ai-class-exercise-dialog .header-icon");
+        const dialog = lib.$el(".ai-class-exercise-dialog");
+        const close_btn = dialog && isElementVisible(dialog) ? lib.$el(".ai-class-exercise-dialog .header-icon", dialog) : void 0;
         if (close_btn) {
           let closed = false;
           if (remotePage) {
             try {
-              await remotePage.hover(".ai-class-exercise-dialog .header-icon");
-              await remotePage.click(".ai-class-exercise-dialog .header-icon");
-              closed = true;
+              const result = await withTimeout(remotePage.click(close_btn), 5e3, "关闭弹窗测验远程点击");
+              closed = result !== ACTION_TIMEOUT;
             } catch (error) {
               $console.warn("远程关闭弹窗测验失败，改用本地点击：" + (error && error.message || String(error)));
             }
@@ -13275,6 +13276,19 @@ ${options.note}`;
         }
         lib.$message.info("弹窗测验已关闭");
       }
+    }
+    async waitWisdomQuizDialogClosed(timeoutMs = 4e3) {
+      const closed = () => {
+        const dialog = lib.$el(".ai-class-exercise-dialog");
+        return !dialog || !isElementVisible(dialog);
+      };
+      const start2 = Date.now();
+      while (Date.now() - start2 < timeoutMs) {
+        if (closed())
+          return true;
+        await lib.$.sleep(200);
+      }
+      return closed();
     }
   }
   class Hike extends StudyVideoH5 {

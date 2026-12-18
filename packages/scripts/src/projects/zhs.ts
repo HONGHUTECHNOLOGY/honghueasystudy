@@ -2111,16 +2111,31 @@ class WishdomH5 extends StudyVideoH5 implements ZHSProcessor {
 					}
 				}
 				if (!submitted) await safeClick(submit_btn);
+				/**
+				 * 提交成功后站点自己会关掉弹窗：onClose → 父组件 showAiClassExercise=false → v-if 直接把弹窗移出 DOM。
+				 * 以前紧接着就去点右上角关闭图标：Playwright 等它出现时弹窗早没了，会卡满默认 30 秒超时，
+				 * 日志里留下一行「脚本软件辅助失败」。这里先等站点自己关，没关（比如提交没通过校验）再补点关闭。
+				 */
+				await this.waitWisdomQuizDialogClosed();
 			}
 
-			const close_btn = $el('.ai-class-exercise-dialog .header-icon');
+			/**
+			 * 只有弹窗还在且可见才需要点关闭
+			 *
+			 * 隐藏 / 已被移除的弹窗不再按选择器交给 Playwright 空等；还开着时用元素坐标点（remotePage.click(el)
+			 * 走 mouse.click，不需要 Playwright 再解析选择器），失败再退回本地点击。
+			 */
+			const dialog = $el('.ai-class-exercise-dialog') as HTMLElement | undefined;
+			const close_btn =
+				dialog && isElementVisible(dialog)
+					? ($el('.ai-class-exercise-dialog .header-icon', dialog) as HTMLElement | undefined)
+					: undefined;
 			if (close_btn) {
 				let closed = false;
 				if (remotePage) {
 					try {
-						await remotePage.hover('.ai-class-exercise-dialog .header-icon');
-						await remotePage.click('.ai-class-exercise-dialog .header-icon');
-						closed = true;
+						const result = await withTimeout(remotePage.click(close_btn), 5000, '关闭弹窗测验远程点击');
+						closed = result !== ACTION_TIMEOUT;
 					} catch (error: any) {
 						$console.warn('远程关闭弹窗测验失败，改用本地点击：' + ((error && error.message) || String(error)));
 					}
@@ -2134,6 +2149,20 @@ class WishdomH5 extends StudyVideoH5 implements ZHSProcessor {
 			// document.querySelector('.transparent-mask')?.remove();
 			$message.info('弹窗测验已关闭');
 		}
+	}
+
+	/** 等弹窗测验自己消失（提交成功后站点会把“.ai-class-exercise-dialog”从 DOM 移除）；返回是否已消失/不可见 */
+	private async waitWisdomQuizDialogClosed(timeoutMs = 4000): Promise<boolean> {
+		const closed = () => {
+			const dialog = $el('.ai-class-exercise-dialog') as HTMLElement | undefined;
+			return !dialog || !isElementVisible(dialog);
+		};
+		const start = Date.now();
+		while (Date.now() - start < timeoutMs) {
+			if (closed()) return true;
+			await $.sleep(200);
+		}
+		return closed();
 	}
 }
 
