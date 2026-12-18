@@ -7252,7 +7252,8 @@ ${options.note}`;
       options: optionTexts.join("\n"),
       images,
       imagesLimit: limit,
-      ...questionCard ? { questionCard } : {}
+      ...questionCard ? { questionCard } : {},
+      ...params.reanswerHint ? { reanswerHint: params.reanswerHint } : {}
     };
   }
   function simplifyWorkResultItem(wr, titleTransform, index = 0) {
@@ -9438,7 +9439,7 @@ ${options.note}`;
     );
   }
   const AI_SYSTEM_PROMPT = "你是一个答题助手。请严格依据给出的「题目」和「选项」作答，只能从给定选项里选，禁止编造选项，也不允许给出选项之外的内容。\n题目或选项里出现「［图片N］」时，表示该处是一张随消息附上的题目图片，［图片1］即第一张题目图片（参考资料里的图片不计入编号）；必须结合图片里的公式、图表、符号作答。\n输出要求（必须严格遵守；只输出答案本身，不要解释、不要理由、不要标点、不要引号、不要重复题干）：\n1. 单选题(single)：只输出所选项的字母，例如 A；不要输出选项文字。\n2. 多选题(multiple)：只输出所有正确选项的字母，用 # 分隔，例如 A#B#C。\n3. 判断题(judgement)：只输出所选项的文字，不要输出字母。选项写作「A.对」「B.错」时就输出「对」或「错」；写作「A.正确」「B.错误」时就输出「正确」或「错误」；必须与所选项的文字完全一致。\n4. 填空题(completion)：直接输出要填的内容，多个空用 # 分隔。\n禁止输出「正确答案是」「答案是」「因为」等任何前缀或解析，禁止输出多个选项。\n必须给出答案：无论题目是否完整、公式是否看得清、你是否确定，都必须输出一个最可能的答案。绝对禁止留空，禁止只输出「无法确定」「不知道」「看不清」「略」「无」这类说明，禁止输出空行。";
-  const AI_USER_PROMPT = "题目：${title}\n选项：\n${options}\n题型：${type}\n请只输出答案（必须作答，禁止留空）：";
+  const AI_USER_PROMPT = "题目：${title}\n选项：\n${options}\n题型：${type}\n${reanswerHint}请只输出答案（必须作答，禁止留空）：";
   const AI_FORCE_WEB_SEARCH_PROMPT = "【强制联网搜索】每题都必须进行联网搜索查证：在给出答案之前，必须先调用联网搜索工具检索并核对题目涉及的知识点与事实，确认后再作答；不得跳过联网搜索，不得只凭记忆或推测直接作答。";
   function aiWebSearchForcePrompt() {
     return aiWebSearchForceEnabled() ? "\n" + AI_FORCE_WEB_SEARCH_PROMPT : "";
@@ -11405,7 +11406,8 @@ ${options.note}`;
       title: params.title.text,
       titleImages: params.title.images || [],
       optionTexts: optionResults.map((r) => r.text),
-      optionImages: optionResults.flatMap((r) => r.images)
+      optionImages: optionResults.flatMap((r) => r.images),
+      reanswerHint: params.reanswerHint
     });
   }
   const state$8 = {
@@ -11600,18 +11602,12 @@ ${options.note}`;
     const globalStore = lib.$store.get(ZHS_MASTERY_ANSWERS_KEY) || [];
     lib.$store.set(ZHS_MASTERY_ANSWERS_KEY, apply(globalStore));
   }
-  async function lookupMasteryAnswer(title) {
-    const key = compactQuestion(title);
-    if (!key)
-      return void 0;
-    const tabStore = await lib.$store.getTab(ZHS_MASTERY_ANSWERS_KEY) || [];
-    const globalStore = lib.$store.get(ZHS_MASTERY_ANSWERS_KEY) || [];
-    const store2 = [...tabStore, ...globalStore];
-    if (store2.length === 0)
+  function matchMasteryRecord(store2, key) {
+    if (!key || store2.length === 0)
       return void 0;
     const exact = store2.find((s) => compactQuestion(s.title) === key);
     if (exact)
-      return exact.answer;
+      return exact;
     for (const s of store2) {
       const other = compactQuestion(s.title);
       if (!other)
@@ -11621,17 +11617,77 @@ ${options.note}`;
       if (shorter < 8 || shorter / longer < 0.75)
         continue;
       if (other.includes(key) || key.includes(other))
-        return s.answer;
+        return s;
     }
     if (key.length >= 15) {
       const head = key.slice(0, 15);
       for (const s of store2) {
         const other = compactQuestion(s.title);
         if (other.length >= 15 && other.slice(0, 15) === head)
-          return s.answer;
+          return s;
       }
     }
     return void 0;
+  }
+  async function lookupMasteryAnswer(title) {
+    const key = compactQuestion(title);
+    if (!key)
+      return void 0;
+    const tabStore = await lib.$store.getTab(ZHS_MASTERY_ANSWERS_KEY) || [];
+    const globalStore = lib.$store.get(ZHS_MASTERY_ANSWERS_KEY) || [];
+    const found = matchMasteryRecord([...tabStore, ...globalStore], key);
+    return found == null ? void 0 : found.answer;
+  }
+  const ZHS_MASTERY_WRONG_KEY = "zhs-mastery-wrong-answers";
+  async function saveMasteryWrongAnswers(items2) {
+    if (items2.length === 0)
+      return;
+    const now2 = Date.now();
+    const apply = (store2) => {
+      const list = store2.slice();
+      for (const item of items2) {
+        const key = compactQuestion(item.title);
+        if (!key || !item.wrong)
+          continue;
+        const idx = list.findIndex((s) => compactQuestion(s.title) === key);
+        if (idx === -1) {
+          list.unshift({ title: item.title, wrongs: [item.wrong], at: now2 });
+        } else {
+          const prev = list[idx];
+          const wrongs = Array.isArray(prev.wrongs) ? prev.wrongs.slice() : [];
+          if (!wrongs.includes(item.wrong))
+            wrongs.push(item.wrong);
+          list[idx] = { ...prev, title: item.title, wrongs: wrongs.slice(-8), at: now2 };
+        }
+      }
+      return list.slice(0, 500);
+    };
+    const tabStore = await lib.$store.getTab(ZHS_MASTERY_WRONG_KEY) || [];
+    await setTabVerified(ZHS_MASTERY_WRONG_KEY, apply(tabStore));
+    const globalStore = lib.$store.get(ZHS_MASTERY_WRONG_KEY) || [];
+    lib.$store.set(ZHS_MASTERY_WRONG_KEY, apply(globalStore));
+  }
+  async function lookupMasteryWrongAnswer(title) {
+    const key = compactQuestion(title);
+    if (!key)
+      return void 0;
+    const tabStore = await lib.$store.getTab(ZHS_MASTERY_WRONG_KEY) || [];
+    const globalStore = lib.$store.get(ZHS_MASTERY_WRONG_KEY) || [];
+    const found = matchMasteryRecord([...tabStore, ...globalStore], key);
+    if (!found || !Array.isArray(found.wrongs) || found.wrongs.length === 0)
+      return void 0;
+    return found;
+  }
+  function buildMasteryReanswerHint(wrongItem, optionEls) {
+    const describe = (letters) => letters.split("").map((ch) => {
+      const el = optionEls[ch.charCodeAt(0) - 65];
+      const rawText = el ? extractTextWithImages(el).text.replace(/\s+/g, " ").trim() : "";
+      const text = rawText.replace(/^[A-F][.．、\s]+/i, "").slice(0, 60);
+      return text ? `${ch}. ${text}` : ch;
+    }).join("；");
+    const attempts = wrongItem.wrongs.map((w) => describe(w)).join(" / ");
+    return `【订正提示】这道题之前已经做过且被判为错误，原来选过的答案是：${attempts}。本次是重新作答，请重新独立思考、认真审题后给出正确答案；不得再次给出上面列出的错误答案，必须换一个不同的答案。
+`;
   }
   async function countMasteryAnswers() {
     const tabStore = await lib.$store.getTab(ZHS_MASTERY_ANSWERS_KEY) || [];
@@ -11959,6 +12015,7 @@ ${options.note}`;
         await lib.$.sleep(1e3);
       }
       const collected = [];
+      const wrongCollected = [];
       let inferredCount = 0;
       for (const item of Array.from(document.querySelectorAll(".exam-item"))) {
         const resultEl = item.querySelector(".question-result");
@@ -11968,12 +12025,14 @@ ${options.note}`;
         if (!title)
           continue;
         const labels = Array.from(item.querySelectorAll("label"));
+        const checkedLetters = labels.map((label, index) => label.classList.contains("is-checked") ? String.fromCharCode(65 + index) : "").join("");
         if (!/\berror\b/.test(resultEl.className)) {
-          const letters = labels.map((label, index) => label.classList.contains("is-checked") ? String.fromCharCode(65 + index) : "").join("");
-          if (letters)
-            collected.push({ title, answer: letters });
+          if (checkedLetters)
+            collected.push({ title, answer: checkedLetters });
           continue;
         }
+        if (checkedLetters)
+          wrongCollected.push({ title, wrong: checkedLetters });
         const analysis = ((_b = item.querySelector(".html-v-analysis")) == null ? void 0 : _b.textContent) || "";
         const isJudge = !!item.querySelector(".quest-type.judge");
         const inferred = extractWisdomAnswerFromAnalysis(analysis, labels.length, isJudge);
@@ -11981,6 +12040,12 @@ ${options.note}`;
           collected.push({ title, answer: inferred });
           inferredCount++;
         }
+      }
+      if (wrongCollected.length > 0) {
+        await saveMasteryWrongAnswers(wrongCollected);
+        $console.log(
+          `[新智慧掌握度] 已记录 ${wrongCollected.length} 道错题的原作答（${wrongCollected.map((w) => w.wrong).join("、")}），重做时会告诉 AI 这些是错的`
+        );
       }
       if (collected.length > 0) {
         await saveMasteryAnswers(collected);
@@ -16297,13 +16362,27 @@ ${options.note}`;
               }
             ];
           }
-          return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
+          const wrongItem = await lookupMasteryWrongAnswer(title);
+          const search = async () => {
+            var _a;
             await lib.$.sleep((period != null ? period : 3) * 1e3);
             return defaultAnswerWrapperHandler(
               answererWrappers,
-              await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+              await buildZhsAnswerEnv({
+                answererWrappers,
+                ctx,
+                title: titleExtracted,
+                reanswerHint: wrongItem ? buildMasteryReanswerHint(wrongItem, ((_a = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _a.options) || []) : void 0
+              })
             );
-          });
+          };
+          if (wrongItem) {
+            $console.log(
+              `[新智慧掌握度] 这题之前答错过（原选 ${wrongItem.wrongs.join(" / ")}），已跳过题库缓存并把订正提示交给 AI：${title.slice(0, 30)}`
+            );
+            return search();
+          }
+          return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, search);
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }

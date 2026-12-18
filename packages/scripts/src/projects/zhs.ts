@@ -44,6 +44,8 @@ async function buildZhsAnswerEnv(params: {
 	ctx: any;
 	title: { text: string; images?: string[] };
 	optionExtract?: (option: HTMLElement) => { text: string; images: string[] };
+	/** 追加到 AI 提示词里的订正提示（如：这题上次选 X 是错的，要重做） */
+	reanswerHint?: string;
 }) {
 	const extract = params.optionExtract || ((option: HTMLElement) => extractTextWithImages(option));
 	const optionResults: { text: string; images: string[] }[] = (params.ctx?.elements?.options || [])
@@ -55,7 +57,8 @@ async function buildZhsAnswerEnv(params: {
 		title: params.title.text,
 		titleImages: params.title.images || [],
 		optionTexts: optionResults.map((r) => r.text),
-		optionImages: optionResults.flatMap((r) => r.images)
+		optionImages: optionResults.flatMap((r) => r.images),
+		reanswerHint: params.reanswerHint
 	});
 }
 
@@ -463,24 +466,18 @@ async function saveMasteryAnswers(items: { title: string; answer: string }[]) {
 }
 
 /**
- * 从抄下来的答案里找这道题。
+ * 在掌握度记录里按题干找一道题。
  *
  * 分三级：精确 → 包含 → 前缀。级别越往下越容易误命中，
  * 所以包含要求长度比 ≥ 0.75，前缀要求前 15 个字完全一致（中文 15 字基本能锁定一道题）。
- * tab 级排在前面 —— 它是最新写入的那份。
+ * 调用方把 tab 级排在前面 —— 它是最新写入的那份。
  */
-async function lookupMasteryAnswer(title: string): Promise<string | undefined> {
-	const key = compactQuestion(title);
-	if (!key) return undefined;
-
-	const tabStore = (((await $store.getTab(ZHS_MASTERY_ANSWERS_KEY)) || []) as MasteryAnswerItem[]) || [];
-	const globalStore = (($store.get(ZHS_MASTERY_ANSWERS_KEY) as MasteryAnswerItem[]) || []) as MasteryAnswerItem[];
-	const store = [...tabStore, ...globalStore];
-	if (store.length === 0) return undefined;
+function matchMasteryRecord<T extends { title: string }>(store: T[], key: string): T | undefined {
+	if (!key || store.length === 0) return undefined;
 
 	// 1) 归一化后完全一致
 	const exact = store.find((s) => compactQuestion(s.title) === key);
-	if (exact) return exact.answer;
+	if (exact) return exact;
 
 	// 2) 一边包含另一边（应对题号、括号注释、尾部多一句话）
 	for (const s of store) {
@@ -489,7 +486,7 @@ async function lookupMasteryAnswer(title: string): Promise<string | undefined> {
 		const shorter = Math.min(other.length, key.length);
 		const longer = Math.max(other.length, key.length);
 		if (shorter < 8 || shorter / longer < 0.75) continue;
-		if (other.includes(key) || key.includes(other)) return s.answer;
+		if (other.includes(key) || key.includes(other)) return s;
 	}
 
 	// 3) 前 15 个字一致（应对题干尾部标点/注释差异导致长度比不达标）
@@ -497,11 +494,102 @@ async function lookupMasteryAnswer(title: string): Promise<string | undefined> {
 		const head = key.slice(0, 15);
 		for (const s of store) {
 			const other = compactQuestion(s.title);
-			if (other.length >= 15 && other.slice(0, 15) === head) return s.answer;
+			if (other.length >= 15 && other.slice(0, 15) === head) return s;
 		}
 	}
 
 	return undefined;
+}
+
+/** 从抄下来的答案里找这道题（tab 级排在前面 —— 它是最新写入的那份） */
+async function lookupMasteryAnswer(title: string): Promise<string | undefined> {
+	const key = compactQuestion(title);
+	if (!key) return undefined;
+
+	const tabStore = (((await $store.getTab(ZHS_MASTERY_ANSWERS_KEY)) || []) as MasteryAnswerItem[]) || [];
+	const globalStore = (($store.get(ZHS_MASTERY_ANSWERS_KEY) as MasteryAnswerItem[]) || []) as MasteryAnswerItem[];
+	const found = matchMasteryRecord([...tabStore, ...globalStore], key);
+	return found?.answer;
+}
+
+/**
+ * 新智慧课解析页上答错的题：历次答错时选的选项字母。
+ *
+ * 解析页对错题不公布正确选项（解析文字也不一定写出字母），但「上次选的是什么、是错的」
+ * 是确定已知的 —— 记下来，重做时原样告诉 AI，让它别重复原来的错误答案。
+ */
+const ZHS_MASTERY_WRONG_KEY = 'zhs-mastery-wrong-answers';
+
+interface MasteryWrongItem {
+	title: string;
+	/** 历次答错时选中的选项字母（如 ["ABD", "B"]），一次重做一条 */
+	wrongs: string[];
+	at: number;
+}
+
+async function saveMasteryWrongAnswers(items: { title: string; wrong: string }[]) {
+	if (items.length === 0) return;
+	const now = Date.now();
+	const apply = (store: MasteryWrongItem[]) => {
+		const list = store.slice();
+		for (const item of items) {
+			const key = compactQuestion(item.title);
+			if (!key || !item.wrong) continue;
+			const idx = list.findIndex((s) => compactQuestion(s.title) === key);
+			if (idx === -1) {
+				list.unshift({ title: item.title, wrongs: [item.wrong], at: now });
+			} else {
+				const prev = list[idx];
+				const wrongs = Array.isArray(prev.wrongs) ? prev.wrongs.slice() : [];
+				if (!wrongs.includes(item.wrong)) wrongs.push(item.wrong);
+				list[idx] = { ...prev, title: item.title, wrongs: wrongs.slice(-8), at: now };
+			}
+		}
+		return list.slice(0, 500);
+	};
+
+	const tabStore = (((await $store.getTab(ZHS_MASTERY_WRONG_KEY)) || []) as MasteryWrongItem[]) || [];
+	await setTabVerified(ZHS_MASTERY_WRONG_KEY, apply(tabStore));
+
+	const globalStore = (($store.get(ZHS_MASTERY_WRONG_KEY) as MasteryWrongItem[]) || []) as MasteryWrongItem[];
+	$store.set(ZHS_MASTERY_WRONG_KEY, apply(globalStore));
+}
+
+/** 查这道题以前答错时选过什么；没有记录返回 undefined */
+async function lookupMasteryWrongAnswer(title: string): Promise<MasteryWrongItem | undefined> {
+	const key = compactQuestion(title);
+	if (!key) return undefined;
+
+	const tabStore = (((await $store.getTab(ZHS_MASTERY_WRONG_KEY)) || []) as MasteryWrongItem[]) || [];
+	const globalStore = (($store.get(ZHS_MASTERY_WRONG_KEY) as MasteryWrongItem[]) || []) as MasteryWrongItem[];
+	const found = matchMasteryRecord([...tabStore, ...globalStore], key);
+	if (!found || !Array.isArray(found.wrongs) || found.wrongs.length === 0) return undefined;
+	return found;
+}
+
+/**
+ * 给 AI 的「订正提示」：这道题之前答错了，原来选的是什么、是错的、必须换答案
+ *
+ * 通过 AI 用户提示词模板里的 `${reanswerHint}` 占位符注入（没传时替换成空串）；
+ * 解析页没写出正确选项的错题就是靠这条提示让 AI 重新思考，而不是沿用原来的错误答案。
+ */
+function buildMasteryReanswerHint(wrongItem: MasteryWrongItem, optionEls: HTMLElement[]): string {
+	const describe = (letters: string) =>
+		letters
+			.split('')
+			.map((ch) => {
+				const el = optionEls[ch.charCodeAt(0) - 65];
+				const rawText = el ? extractTextWithImages(el).text.replace(/\s+/g, ' ').trim() : '';
+				const text = rawText.replace(/^[A-F][.．、\s]+/i, '').slice(0, 60);
+				return text ? `${ch}. ${text}` : ch;
+			})
+			.join('；');
+	const attempts = wrongItem.wrongs.map((w) => describe(w)).join(' / ');
+	return (
+		`【订正提示】这道题之前已经做过且被判为错误，原来选过的答案是：${attempts}。` +
+		`本次是重新作答，请重新独立思考、认真审题后给出正确答案；` +
+		`不得再次给出上面列出的错误答案，必须换一个不同的答案。\n`
+	);
 }
 
 /** 本地答案表里一共有多少题（tab 与全局取较大者） */
@@ -942,8 +1030,9 @@ function extractWisdomAnswerFromAnalysis(analysis: string, optionCount: number, 
  * 和新形态课程不同，新智慧课每次「重新答题」都会重新抽一套题（examId 会变）：
  * - 答对的题（`question-result` 不带 error 类）选中的选项就是正确答案，直接抄选项字母；
  * - 答错的题解析页不公布正确选项（接口里 isCorrect 是 null、选项全置灰），
- *   只能尝试从解析文字里识别明确写出的字母（如「A、B 和 D 是……，C 是错误的」），
- *   识别不出来就不记，重做时继续走题库缓存 / AI 搜题。
+ *   只能尝试从解析文字里识别明确写出的字母（如「A、B 和 D 是……，C 是错误的」）；
+ *   同时把「原来选了什么、是错的」记下来（`zhs-mastery-wrong-answers`），
+ *   识别不出正确答案时重做会跳过题库缓存、把这条订正提示交给 AI 重新作答。
  */
 async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTimes?: number }) {
 	if (wisdomAnalysisFlowRunning) return;
@@ -959,6 +1048,7 @@ async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTi
 		}
 
 		const collected: { title: string; answer: string }[] = [];
+		const wrongCollected: { title: string; wrong: string }[] = [];
 		let inferredCount = 0;
 		for (const item of Array.from(document.querySelectorAll<HTMLElement>('.exam-item'))) {
 			const resultEl = item.querySelector<HTMLElement>('.question-result');
@@ -969,15 +1059,18 @@ async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTi
 				.trim();
 			if (!title) continue;
 			const labels = Array.from(item.querySelectorAll<HTMLElement>('label'));
+			const checkedLetters = labels
+				.map((label, index) => (label.classList.contains('is-checked') ? String.fromCharCode(65 + index) : ''))
+				.join('');
 
 			if (!/\berror\b/.test(resultEl.className)) {
 				// 答对了：选中的选项就是正确答案
-				const letters = labels
-					.map((label, index) => (label.classList.contains('is-checked') ? String.fromCharCode(65 + index) : ''))
-					.join('');
-				if (letters) collected.push({ title, answer: letters });
+				if (checkedLetters) collected.push({ title, answer: checkedLetters });
 				continue;
 			}
+
+			// 答错了：不管能不能从解析里认出正确答案，先把「原来选了什么是错的」记下来
+			if (checkedLetters) wrongCollected.push({ title, wrong: checkedLetters });
 
 			// 答错了：解析页不公布正确选项，尝试从解析文字里识别明确写出的选项字母
 			const analysis = item.querySelector<HTMLElement>('.html-v-analysis')?.textContent || '';
@@ -987,6 +1080,16 @@ async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTi
 				collected.push({ title, answer: inferred });
 				inferredCount++;
 			}
+		}
+
+		// 先把错题「上次选了什么」落盘（重做时告诉 AI），再记答案
+		if (wrongCollected.length > 0) {
+			await saveMasteryWrongAnswers(wrongCollected);
+			$console.log(
+				`[新智慧掌握度] 已记录 ${wrongCollected.length} 道错题的原作答（${wrongCollected
+					.map((w) => w.wrong)
+					.join('、')}），重做时会告诉 AI 这些是错的`
+			);
 		}
 
 		if (collected.length > 0) {
@@ -6638,13 +6741,33 @@ function fusioncourseWork(
 						}
 					];
 				}
-				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
+
+				/**
+				 * 这道题之前答错过：解析页就算没写出正确答案，也要把「原来选的是什么、是错的」
+				 * 交给 AI 让它重做；同时不能用题库缓存（里面存的多半就是上次那条错答案）。
+				 */
+				const wrongItem = await lookupMasteryWrongAnswer(title);
+				const search = async () => {
 					await $.sleep((period ?? 3) * 1000);
 					return defaultAnswerWrapperHandler(
 						answererWrappers,
-						await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+						await buildZhsAnswerEnv({
+							answererWrappers,
+							ctx,
+							title: titleExtracted,
+							reanswerHint: wrongItem
+								? buildMasteryReanswerHint(wrongItem, (ctx?.elements?.options as HTMLElement[]) || [])
+								: undefined
+						})
 					);
-				});
+				};
+				if (wrongItem) {
+					$console.log(
+						`[新智慧掌握度] 这题之前答错过（原选 ${wrongItem.wrongs.join(' / ')}），已跳过题库缓存并把订正提示交给 AI：${title.slice(0, 30)}`
+					);
+					return search();
+				}
+				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, search);
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}

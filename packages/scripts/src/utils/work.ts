@@ -525,6 +525,8 @@ export async function buildAnswererEnv(params: {
 	optionImages?: string[];
 	imagesLimit?: number;
 	typeLabel?: string;
+	/** 追加到 AI 提示词里的订正提示（如：这题上次选 X 是错的，要重做） */
+	reanswerHint?: string;
 }): Promise<{
 	type: string;
 	title: string;
@@ -532,6 +534,7 @@ export async function buildAnswererEnv(params: {
 	images: string[];
 	imagesLimit: number;
 	questionCard?: string;
+	reanswerHint?: string;
 }> {
 	const limit =
 		typeof params.imagesLimit === 'number' && params.imagesLimit >= 1
@@ -560,7 +563,8 @@ export async function buildAnswererEnv(params: {
 		options: optionTexts.join('\n'),
 		images,
 		imagesLimit: limit,
-		...(questionCard ? { questionCard } : {})
+		...(questionCard ? { questionCard } : {}),
+		...(params.reanswerHint ? { reanswerHint: params.reanswerHint } : {})
 	};
 }
 
