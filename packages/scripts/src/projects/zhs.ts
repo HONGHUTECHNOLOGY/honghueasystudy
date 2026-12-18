@@ -837,11 +837,113 @@ async function finishWisdomPointExamPractice(autoSubmit: boolean) {
 }
 
 /**
+ * 从解析文字里尽量识别错题的正确答案（选项字母）。
+ *
+ * 新智慧课解析页对答错的题不公布正确选项：接口里 optionVos[].isCorrect 全是 null，
+ * 页面上选项也全部置灰，只显示你的作答和一段解析文字。好在解析文字经常直接点出选项：
+ *   「A、B 和 D 是总体国家安全观中的"十个坚持"，C 是错误的」
+ *   「……故答案选 B」「A项错误，B项正确，故选B」
+ * 这里只认这些明确写法；识别不出来就返回 undefined，宁可不记也不乱记。
+ */
+function extractWisdomAnswerFromAnalysis(analysis: string, optionCount: number, isJudge: boolean): string | undefined {
+	const raw = (analysis || '').replace(/\u00a0/g, ' ').trim();
+	if (!raw || optionCount < 2) return undefined;
+
+	// 判断题：选项只有「对 / 错」（A / B），解析结尾一般会写「题干陈述正确 / 错误」
+	if (isJudge) {
+		const sentences = raw
+			.split(/[。！？!?\n]+/)
+			.map((s) => s.trim())
+			.filter(Boolean);
+		const last = sentences.slice(-2).join(' ');
+		if (/(?:不正确|错误|不对|不成立)/.test(last)) return 'B';
+		if (/(?:正确|成立|说法对|陈述对)/.test(last)) return 'A';
+		return undefined;
+	}
+
+	// 全角字母转半角，避免解析里混用全角
+	const text = raw.replace(/[Ａ-Ｆａ-ｆ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+	const valid = new Set<string>();
+	for (let i = 0; i < optionCount && i < 6; i++) valid.add(String.fromCharCode(65 + i));
+	const pick = (source?: string) => {
+		if (!source) return undefined;
+		const letters = Array.from(new Set((source.toUpperCase().match(/[A-F]/g) || []).filter((l) => valid.has(l))));
+		if (letters.length === 0) return undefined;
+		letters.sort();
+		return letters.join('');
+	};
+
+	// 1) 明确规定：「正确答案：…」「答案选 …」「故选 …」
+	const list = '([A-F](?:[\\s、,，和及与/]*[A-F])*)';
+	const directRes = [
+		new RegExp(`(?:正确|参考)?答案(?:选项)?\\s*(?:是|为|应|选|该|[:：])*\\s*[:：]?\\s*${list}`),
+		new RegExp(`(?:故选|应选|本题选|故本题选)\\s*[:：]?\\s*${list}`)
+	];
+	for (const re of directRes) {
+		const m = text.match(re);
+		if (!m) continue;
+		// 「答案 C 不正确」这类是在说某个选项错，不是答案本身
+		const tail = text.slice((m.index || 0) + m[0].length, (m.index || 0) + m[0].length + 6);
+		if (/^\s*(?:项|选项)?\s*(?:是)?\s*(?:错误|不对|不正确|不符合|不选|不对的)/.test(tail)) continue;
+		const ans = pick(m[1]);
+		if (ans) return ans;
+	}
+
+	// 2) 逐项判断：「A 项正确 / B 错误 / 选项 C 不正确 / D 符合题意」以及「A、B 错误，C、D 正确」
+	const right = new Set<string>();
+	const wrong = new Set<string>();
+	const verdictRe =
+		/(?:选项\s*)?([A-F])\s*(?:项|选项)?\s*(?:的)?(?:说法|表述|描述|内容|理解)?\s*(?:是|为)?\s*(不符合题意|符合题意|不正确|正确|不对|错误|错|对)/g;
+	let vm: RegExpExecArray | null;
+	while ((vm = verdictRe.exec(text))) {
+		const letter = vm[1].toUpperCase();
+		if (!valid.has(letter)) continue;
+		const v = vm[2];
+		if (v === '正确' || v === '对' || v === '符合题意') right.add(letter);
+		else wrong.add(letter);
+	}
+	const listVerdictRe =
+		/([A-F](?:[\s、,，和及与/]*[A-F])+)\s*(?:两|三|四|五|几)?(?:项|个)?\s*(?:的)?(?:说法|表述|描述|内容|理解)?\s*(?:均|都|皆)?\s*(?:是|为)?\s*(不符合题意|符合题意|不正确|正确|不对|错误|错|对)/g;
+	let lm: RegExpExecArray | null;
+	while ((lm = listVerdictRe.exec(text))) {
+		const ls = pick(lm[1]);
+		if (!ls) continue;
+		const v = lm[2];
+		if (v === '正确' || v === '对' || v === '符合题意') for (const l of ls) right.add(l);
+		else for (const l of ls) wrong.add(l);
+	}
+	for (const l of wrong) right.delete(l);
+	if (right.size > 0) return Array.from(right).sort().join('');
+	// 只说了哪些是错的：如果只剩唯一选项，就是它
+	if (wrong.size > 0 && wrong.size === optionCount - 1) {
+		const rest = Array.from(valid).filter((l) => !wrong.has(l));
+		if (rest.length === 1) return rest[0];
+	}
+
+	// 3) 分句开头列举：「A、B 和 D 是……」「A、B、C 均不正确」
+	const enumRe =
+		/(?:^|[。；;！!\n])\s*([A-F](?:[\s、,，和及与/]*[A-F])+)\s*(?:均|都|皆)?\s*(是|为|属于|符合|正确|对|错误|不对|不正确|不符合|不属于)/;
+	const em = text.match(enumRe);
+	if (em) {
+		const letters = pick(em[1]);
+		if (letters) {
+			if (!/错误|不对|不正确|不符合|不属于/.test(em[2])) return letters;
+			const rest = Array.from(valid).filter((l) => !letters.includes(l));
+			if (rest.length === 1) return rest[0];
+		}
+	}
+
+	return undefined;
+}
+
+/**
  * 新智慧课解析页核心：抄答案 → 点「重新答题」重做。
  *
- * 和新形态课程不同，新智慧课每次「重新答题」都会重新抽一套题（examId 会变），
- * 只有「回答正确」的题能确认选项是对的（`question-result` 不带 error 类，选中项即正确答案）；
- * 错题的解析页不公布正确选项（选项全是 disabled，接口里 isCorrect 也是 null），只抄答对的题。
+ * 和新形态课程不同，新智慧课每次「重新答题」都会重新抽一套题（examId 会变）：
+ * - 答对的题（`question-result` 不带 error 类）选中的选项就是正确答案，直接抄选项字母；
+ * - 答错的题解析页不公布正确选项（接口里 isCorrect 是 null、选项全置灰），
+ *   只能尝试从解析文字里识别明确写出的字母（如「A、B 和 D 是……，C 是错误的」），
+ *   识别不出来就不记，重做时继续走题库缓存 / AI 搜题。
  */
 async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTimes?: number }) {
 	if (wisdomAnalysisFlowRunning) return;
@@ -857,30 +959,52 @@ async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTi
 		}
 
 		const collected: { title: string; answer: string }[] = [];
+		let inferredCount = 0;
 		for (const item of Array.from(document.querySelectorAll<HTMLElement>('.exam-item'))) {
 			const resultEl = item.querySelector<HTMLElement>('.question-result');
-			// 没有判分结果、或者回答错误：拿不到正确选项，跳过
-			if (!resultEl || /\berror\b/.test(resultEl.className)) continue;
+			// 没有判分结果的不抄（不是完整的作答记录）
+			if (!resultEl) continue;
 			const title = (item.querySelector('.quest-title .option-name')?.textContent || '')
 				.replace(/\s+/g, ' ')
 				.trim();
 			if (!title) continue;
 			const labels = Array.from(item.querySelectorAll<HTMLElement>('label'));
-			const letters = labels
-				.map((label, index) => (label.classList.contains('is-checked') ? String.fromCharCode(65 + index) : ''))
-				.join('');
-			if (letters) collected.push({ title, answer: letters });
+
+			if (!/\berror\b/.test(resultEl.className)) {
+				// 答对了：选中的选项就是正确答案
+				const letters = labels
+					.map((label, index) => (label.classList.contains('is-checked') ? String.fromCharCode(65 + index) : ''))
+					.join('');
+				if (letters) collected.push({ title, answer: letters });
+				continue;
+			}
+
+			// 答错了：解析页不公布正确选项，尝试从解析文字里识别明确写出的选项字母
+			const analysis = item.querySelector<HTMLElement>('.html-v-analysis')?.textContent || '';
+			const isJudge = !!item.querySelector('.quest-type.judge');
+			const inferred = extractWisdomAnswerFromAnalysis(analysis, labels.length, isJudge);
+			if (inferred) {
+				collected.push({ title, answer: inferred });
+				inferredCount++;
+			}
 		}
 
 		if (collected.length > 0) {
 			await saveMasteryAnswers(collected);
+			const correctCount = collected.length - inferredCount;
+			const parts = [
+				correctCount > 0 ? `${correctCount} 道答对题` : '',
+				inferredCount > 0 ? `${inferredCount} 道错题（从解析文字识别）` : ''
+			].filter(Boolean);
 			$message.success({
-				content: `已记录 ${collected.length} 道答对题目的答案，正在重做练习`,
+				content: `已记录 ${parts.join(' + ')}的答案，正在重做练习`,
 				duration: 5
 			});
-			$console.log(`[新智慧掌握度] 已记录 ${collected.length} 道答对题目的答案`);
+			$console.log(
+				`[新智慧掌握度] 已记录 ${collected.length} 道题的答案（答对 ${correctCount} 道，解析文字识别错题 ${inferredCount} 道）`
+			);
 		} else {
-			$message.info({ content: '解析页没有可抄的答对题目，直接重新答题', duration: 5 });
+			$message.info({ content: '解析页没有可抄的答案，直接重新答题', duration: 5 });
 		}
 
 		const retry = ((await $store.getTab(ZHS_MASTERY_RETRY_KEY)) || { count: 0 }) as { count?: number };

@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="fc451e77-cd15-4208-8c3f-af71120562b6";
+var __HH_BRIDGE_KEY__="d7fa147b-d93d-4717-b6e9-79bc6b44d194";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -12561,8 +12561,101 @@ ${options.note}`;
     }
     await submitWisdomPointExamPaper();
   }
+  function extractWisdomAnswerFromAnalysis(analysis, optionCount, isJudge) {
+    const raw = (analysis || "").replace(/\u00a0/g, " ").trim();
+    if (!raw || optionCount < 2)
+      return void 0;
+    if (isJudge) {
+      const sentences = raw.split(/[。！？!?\n]+/).map((s) => s.trim()).filter(Boolean);
+      const last = sentences.slice(-2).join(" ");
+      if (/(?:不正确|错误|不对|不成立)/.test(last))
+        return "B";
+      if (/(?:正确|成立|说法对|陈述对)/.test(last))
+        return "A";
+      return void 0;
+    }
+    const text = raw.replace(/[Ａ-Ｆａ-ｆ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248));
+    const valid = /* @__PURE__ */ new Set();
+    for (let i = 0; i < optionCount && i < 6; i++)
+      valid.add(String.fromCharCode(65 + i));
+    const pick = (source) => {
+      if (!source)
+        return void 0;
+      const letters = Array.from(new Set((source.toUpperCase().match(/[A-F]/g) || []).filter((l) => valid.has(l))));
+      if (letters.length === 0)
+        return void 0;
+      letters.sort();
+      return letters.join("");
+    };
+    const list = "([A-F](?:[\\s、,，和及与/]*[A-F])*)";
+    const directRes = [
+      new RegExp(`(?:正确|参考)?答案(?:选项)?\\s*(?:是|为|应|选|该|[:：])*\\s*[:：]?\\s*${list}`),
+      new RegExp(`(?:故选|应选|本题选|故本题选)\\s*[:：]?\\s*${list}`)
+    ];
+    for (const re of directRes) {
+      const m = text.match(re);
+      if (!m)
+        continue;
+      const tail = text.slice((m.index || 0) + m[0].length, (m.index || 0) + m[0].length + 6);
+      if (/^\s*(?:项|选项)?\s*(?:是)?\s*(?:错误|不对|不正确|不符合|不选|不对的)/.test(tail))
+        continue;
+      const ans = pick(m[1]);
+      if (ans)
+        return ans;
+    }
+    const right = /* @__PURE__ */ new Set();
+    const wrong = /* @__PURE__ */ new Set();
+    const verdictRe = /(?:选项\s*)?([A-F])\s*(?:项|选项)?\s*(?:的)?(?:说法|表述|描述|内容|理解)?\s*(?:是|为)?\s*(不符合题意|符合题意|不正确|正确|不对|错误|错|对)/g;
+    let vm;
+    while (vm = verdictRe.exec(text)) {
+      const letter = vm[1].toUpperCase();
+      if (!valid.has(letter))
+        continue;
+      const v = vm[2];
+      if (v === "正确" || v === "对" || v === "符合题意")
+        right.add(letter);
+      else
+        wrong.add(letter);
+    }
+    const listVerdictRe = /([A-F](?:[\s、,，和及与/]*[A-F])+)\s*(?:两|三|四|五|几)?(?:项|个)?\s*(?:的)?(?:说法|表述|描述|内容|理解)?\s*(?:均|都|皆)?\s*(?:是|为)?\s*(不符合题意|符合题意|不正确|正确|不对|错误|错|对)/g;
+    let lm;
+    while (lm = listVerdictRe.exec(text)) {
+      const ls = pick(lm[1]);
+      if (!ls)
+        continue;
+      const v = lm[2];
+      if (v === "正确" || v === "对" || v === "符合题意")
+        for (const l of ls)
+          right.add(l);
+      else
+        for (const l of ls)
+          wrong.add(l);
+    }
+    for (const l of wrong)
+      right.delete(l);
+    if (right.size > 0)
+      return Array.from(right).sort().join("");
+    if (wrong.size > 0 && wrong.size === optionCount - 1) {
+      const rest = Array.from(valid).filter((l) => !wrong.has(l));
+      if (rest.length === 1)
+        return rest[0];
+    }
+    const enumRe = /(?:^|[。；;！!\n])\s*([A-F](?:[\s、,，和及与/]*[A-F])+)\s*(?:均|都|皆)?\s*(是|为|属于|符合|正确|对|错误|不对|不正确|不符合|不属于)/;
+    const em = text.match(enumRe);
+    if (em) {
+      const letters = pick(em[1]);
+      if (letters) {
+        if (!/错误|不对|不正确|不符合|不属于/.test(em[2]))
+          return letters;
+        const rest = Array.from(valid).filter((l) => !letters.includes(l));
+        if (rest.length === 1)
+          return rest[0];
+      }
+    }
+    return void 0;
+  }
   async function wisdomCollectAndRedo(back, cfg) {
-    var _a;
+    var _a, _b;
     if (wisdomAnalysisFlowRunning)
       return;
     wisdomAnalysisFlowRunning = true;
@@ -12576,27 +12669,45 @@ ${options.note}`;
         await lib.$.sleep(1e3);
       }
       const collected = [];
+      let inferredCount = 0;
       for (const item of Array.from(document.querySelectorAll(".exam-item"))) {
         const resultEl = item.querySelector(".question-result");
-        if (!resultEl || /\berror\b/.test(resultEl.className))
+        if (!resultEl)
           continue;
         const title = (((_a = item.querySelector(".quest-title .option-name")) == null ? void 0 : _a.textContent) || "").replace(/\s+/g, " ").trim();
         if (!title)
           continue;
         const labels = Array.from(item.querySelectorAll("label"));
-        const letters = labels.map((label, index) => label.classList.contains("is-checked") ? String.fromCharCode(65 + index) : "").join("");
-        if (letters)
-          collected.push({ title, answer: letters });
+        if (!/\berror\b/.test(resultEl.className)) {
+          const letters = labels.map((label, index) => label.classList.contains("is-checked") ? String.fromCharCode(65 + index) : "").join("");
+          if (letters)
+            collected.push({ title, answer: letters });
+          continue;
+        }
+        const analysis = ((_b = item.querySelector(".html-v-analysis")) == null ? void 0 : _b.textContent) || "";
+        const isJudge = !!item.querySelector(".quest-type.judge");
+        const inferred = extractWisdomAnswerFromAnalysis(analysis, labels.length, isJudge);
+        if (inferred) {
+          collected.push({ title, answer: inferred });
+          inferredCount++;
+        }
       }
       if (collected.length > 0) {
         await saveMasteryAnswers(collected);
+        const correctCount = collected.length - inferredCount;
+        const parts = [
+          correctCount > 0 ? `${correctCount} 道答对题` : "",
+          inferredCount > 0 ? `${inferredCount} 道错题（从解析文字识别）` : ""
+        ].filter(Boolean);
         lib.$message.success({
-          content: `已记录 ${collected.length} 道答对题目的答案，正在重做练习`,
+          content: `已记录 ${parts.join(" + ")}的答案，正在重做练习`,
           duration: 5
         });
-        $console.log(`[新智慧掌握度] 已记录 ${collected.length} 道答对题目的答案`);
+        $console.log(
+          `[新智慧掌握度] 已记录 ${collected.length} 道题的答案（答对 ${correctCount} 道，解析文字识别错题 ${inferredCount} 道）`
+        );
       } else {
-        lib.$message.info({ content: "解析页没有可抄的答对题目，直接重新答题", duration: 5 });
+        lib.$message.info({ content: "解析页没有可抄的答案，直接重新答题", duration: 5 });
       }
       const retry = await lib.$store.getTab(ZHS_MASTERY_RETRY_KEY) || { count: 0 };
       const nextCount = (retry.count || 0) + 1;
