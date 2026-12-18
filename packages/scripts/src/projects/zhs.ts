@@ -466,6 +466,36 @@ async function saveMasteryAnswers(items: { title: string; answer: string }[]) {
 }
 
 /**
+ * 删掉答案表里的某几道题。
+ *
+ * 解析页对答错的题不公布正确答案，之前记的答案既然没答对就是错的 ——
+ * 留着只会在下一轮继续命中同一条错答案，必须删掉，让重做时走 AI 重新作答。
+ */
+async function removeMasteryAnswers(titles: string[]) {
+	if (titles.length === 0) return;
+	const keys = titles.map((t) => compactQuestion(t)).filter(Boolean);
+	if (keys.length === 0) return;
+
+	const shouldRemove = (s: MasteryAnswerItem) => {
+		const key = compactQuestion(s.title);
+		if (!key) return false;
+		return keys.some((k) => k === key || matchMasteryRecord([s], k) !== undefined);
+	};
+
+	const tabStore = (((await $store.getTab(ZHS_MASTERY_ANSWERS_KEY)) || []) as MasteryAnswerItem[]) || [];
+	const nextTab = tabStore.filter((s) => !shouldRemove(s));
+	if (nextTab.length !== tabStore.length) {
+		await setTabVerified(ZHS_MASTERY_ANSWERS_KEY, nextTab);
+	}
+
+	const globalStore = (($store.get(ZHS_MASTERY_ANSWERS_KEY) as MasteryAnswerItem[]) || []) as MasteryAnswerItem[];
+	const nextGlobal = globalStore.filter((s) => !shouldRemove(s));
+	if (nextGlobal.length !== globalStore.length) {
+		$store.set(ZHS_MASTERY_ANSWERS_KEY, nextGlobal);
+	}
+}
+
+/**
  * 在掌握度记录里按题干找一道题。
  *
  * 分三级：精确 → 包含 → 前缀。级别越往下越容易误命中，
@@ -638,9 +668,10 @@ async function markPreviewAnswerBadges() {
 		if (item.querySelector('.hh-answer-badge')) continue;
 
 		const recorded = !!(await lookupMasteryAnswer(title));
+		const wrong = recorded ? undefined : await lookupMasteryWrongAnswer(title);
 		const badge = document.createElement('span');
 		badge.className = 'hh-answer-badge';
-		badge.textContent = recorded ? '✓ 已记录答案' : '未记录';
+		badge.textContent = recorded ? '✓ 已记录答案' : wrong ? '错题·AI 重做' : '未记录';
 		badge.style.cssText = [
 			'display:inline-block',
 			'margin-left:8px',
@@ -652,7 +683,9 @@ async function markPreviewAnswerBadges() {
 			'white-space:nowrap',
 			recorded
 				? 'background:#e8f7ee;color:#1a9e4b;border:1px solid #b6e6c9'
-				: 'background:#f5f5f5;color:#8c8c8f;border:1px solid #e0e0e0'
+				: wrong
+					? 'background:#fff4e6;color:#d97706;border:1px solid #fbd38d'
+					: 'background:#f5f5f5;color:#8c8c8f;border:1px solid #e0e0e0'
 		].join(';');
 		titleEl.appendChild(badge);
 	}
@@ -949,114 +982,14 @@ async function finishWisdomPointExamPractice(autoSubmit: boolean) {
 }
 
 /**
- * 从解析文字里尽量识别错题的正确答案（选项字母）。
- *
- * 新智慧课解析页对答错的题不公布正确选项：接口里 optionVos[].isCorrect 全是 null，
- * 页面上选项也全部置灰，只显示你的作答和一段解析文字。好在解析文字经常直接点出选项：
- *   「A、B 和 D 是总体国家安全观中的"十个坚持"，C 是错误的」
- *   「……故答案选 B」「A项错误，B项正确，故选B」
- * 这里只认这些明确写法；识别不出来就返回 undefined，宁可不记也不乱记。
- */
-function extractWisdomAnswerFromAnalysis(analysis: string, optionCount: number, isJudge: boolean): string | undefined {
-	const raw = (analysis || '').replace(/\u00a0/g, ' ').trim();
-	if (!raw || optionCount < 2) return undefined;
-
-	// 判断题：选项只有「对 / 错」（A / B），解析结尾一般会写「题干陈述正确 / 错误」
-	if (isJudge) {
-		const sentences = raw
-			.split(/[。！？!?\n]+/)
-			.map((s) => s.trim())
-			.filter(Boolean);
-		const last = sentences.slice(-2).join(' ');
-		if (/(?:不正确|错误|不对|不成立)/.test(last)) return 'B';
-		if (/(?:正确|成立|说法对|陈述对)/.test(last)) return 'A';
-		return undefined;
-	}
-
-	// 全角字母转半角，避免解析里混用全角
-	const text = raw.replace(/[Ａ-Ｆａ-ｆ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
-	const valid = new Set<string>();
-	for (let i = 0; i < optionCount && i < 6; i++) valid.add(String.fromCharCode(65 + i));
-	const pick = (source?: string) => {
-		if (!source) return undefined;
-		const letters = Array.from(new Set((source.toUpperCase().match(/[A-F]/g) || []).filter((l) => valid.has(l))));
-		if (letters.length === 0) return undefined;
-		letters.sort();
-		return letters.join('');
-	};
-
-	// 1) 明确规定：「正确答案：…」「答案选 …」「故选 …」
-	const list = '([A-F](?:[\\s、,，和及与/]*[A-F])*)';
-	const directRes = [
-		new RegExp(`(?:正确|参考)?答案(?:选项)?\\s*(?:是|为|应|选|该|[:：])*\\s*[:：]?\\s*${list}`),
-		new RegExp(`(?:故选|应选|本题选|故本题选)\\s*[:：]?\\s*${list}`)
-	];
-	for (const re of directRes) {
-		const m = text.match(re);
-		if (!m) continue;
-		// 「答案 C 不正确」这类是在说某个选项错，不是答案本身
-		const tail = text.slice((m.index || 0) + m[0].length, (m.index || 0) + m[0].length + 6);
-		if (/^\s*(?:项|选项)?\s*(?:是)?\s*(?:错误|不对|不正确|不符合|不选|不对的)/.test(tail)) continue;
-		const ans = pick(m[1]);
-		if (ans) return ans;
-	}
-
-	// 2) 逐项判断：「A 项正确 / B 错误 / 选项 C 不正确 / D 符合题意」以及「A、B 错误，C、D 正确」
-	const right = new Set<string>();
-	const wrong = new Set<string>();
-	const verdictRe =
-		/(?:选项\s*)?([A-F])\s*(?:项|选项)?\s*(?:的)?(?:说法|表述|描述|内容|理解)?\s*(?:是|为)?\s*(不符合题意|符合题意|不正确|正确|不对|错误|错|对)/g;
-	let vm: RegExpExecArray | null;
-	while ((vm = verdictRe.exec(text))) {
-		const letter = vm[1].toUpperCase();
-		if (!valid.has(letter)) continue;
-		const v = vm[2];
-		if (v === '正确' || v === '对' || v === '符合题意') right.add(letter);
-		else wrong.add(letter);
-	}
-	const listVerdictRe =
-		/([A-F](?:[\s、,，和及与/]*[A-F])+)\s*(?:两|三|四|五|几)?(?:项|个)?\s*(?:的)?(?:说法|表述|描述|内容|理解)?\s*(?:均|都|皆)?\s*(?:是|为)?\s*(不符合题意|符合题意|不正确|正确|不对|错误|错|对)/g;
-	let lm: RegExpExecArray | null;
-	while ((lm = listVerdictRe.exec(text))) {
-		const ls = pick(lm[1]);
-		if (!ls) continue;
-		const v = lm[2];
-		if (v === '正确' || v === '对' || v === '符合题意') for (const l of ls) right.add(l);
-		else for (const l of ls) wrong.add(l);
-	}
-	for (const l of wrong) right.delete(l);
-	if (right.size > 0) return Array.from(right).sort().join('');
-	// 只说了哪些是错的：如果只剩唯一选项，就是它
-	if (wrong.size > 0 && wrong.size === optionCount - 1) {
-		const rest = Array.from(valid).filter((l) => !wrong.has(l));
-		if (rest.length === 1) return rest[0];
-	}
-
-	// 3) 分句开头列举：「A、B 和 D 是……」「A、B、C 均不正确」
-	const enumRe =
-		/(?:^|[。；;！!\n])\s*([A-F](?:[\s、,，和及与/]*[A-F])+)\s*(?:均|都|皆)?\s*(是|为|属于|符合|正确|对|错误|不对|不正确|不符合|不属于)/;
-	const em = text.match(enumRe);
-	if (em) {
-		const letters = pick(em[1]);
-		if (letters) {
-			if (!/错误|不对|不正确|不符合|不属于/.test(em[2])) return letters;
-			const rest = Array.from(valid).filter((l) => !letters.includes(l));
-			if (rest.length === 1) return rest[0];
-		}
-	}
-
-	return undefined;
-}
-
-/**
  * 新智慧课解析页核心：抄答案 → 点「重新答题」重做。
  *
  * 和新形态课程不同，新智慧课每次「重新答题」都会重新抽一套题（examId 会变）：
  * - 答对的题（`question-result` 不带 error 类）选中的选项就是正确答案，直接抄选项字母；
- * - 答错的题解析页不公布正确选项（接口里 isCorrect 是 null、选项全置灰），
- *   只能尝试从解析文字里识别明确写出的字母（如「A、B 和 D 是……，C 是错误的」）；
- *   同时把「原来选了什么、是错的」记下来（`zhs-mastery-wrong-answers`），
- *   识别不出正确答案时重做会跳过题库缓存、把这条订正提示交给 AI 重新作答。
+ * - 答错的题解析页根本不公布正确选项（接口里 isCorrect 是 null、选项全置灰），解析文字只是讲解，
+ *   从里面猜字母容易猜错、猜错就一路错下去，所以**不猜**：
+ *   只把「原来选了什么、是错的」记下来（`zhs-mastery-wrong-answers`），
+ *   并从答案表里删掉这道题（之前记的答案既然没答对就是错的），重做时交给 AI 带着订正提示重答。
  */
 async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTimes?: number }) {
 	if (wisdomAnalysisFlowRunning) return;
@@ -1073,7 +1006,7 @@ async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTi
 
 		const collected: { title: string; answer: string }[] = [];
 		const wrongCollected: { title: string; wrong: string }[] = [];
-		let inferredCount = 0;
+		const wrongTitles: string[] = [];
 		for (const item of Array.from(document.querySelectorAll<HTMLElement>('.exam-item'))) {
 			const resultEl = item.querySelector<HTMLElement>('.question-result');
 			// 没有判分结果的不抄（不是完整的作答记录）
@@ -1093,43 +1026,33 @@ async function wisdomCollectAndRedo(back: WisdomMasteryReturn, cfg: { retryMaxTi
 				continue;
 			}
 
-			// 答错了：不管能不能从解析里认出正确答案，先把「原来选了什么是错的」记下来
+			// 答错了：记下「原来选了什么、是错的」，重做时交给 AI 重答
+			wrongTitles.push(title);
 			if (checkedLetters) wrongCollected.push({ title, wrong: checkedLetters });
-
-			// 答错了：解析页不公布正确选项，尝试从解析文字里识别明确写出的选项字母
-			const analysis = item.querySelector<HTMLElement>('.html-v-analysis')?.textContent || '';
-			const isJudge = !!item.querySelector('.quest-type.judge');
-			const inferred = extractWisdomAnswerFromAnalysis(analysis, labels.length, isJudge);
-			if (inferred) {
-				collected.push({ title, answer: inferred });
-				inferredCount++;
-			}
 		}
 
-		// 先把错题「上次选了什么」落盘（重做时告诉 AI），再记答案
 		if (wrongCollected.length > 0) {
 			await saveMasteryWrongAnswers(wrongCollected);
 			$console.log(
 				`[新智慧掌握度] 已记录 ${wrongCollected.length} 道错题的原作答（${wrongCollected
 					.map((w) => w.wrong)
-					.join('、')}），重做时会告诉 AI 这些是错的`
+					.join('、')}），重做时跳过题库缓存、交给 AI 订正`
 			);
+		}
+		// 解析页不公布错题的正确答案：之前记的答案既然没答对就是错的，删掉让 AI 重做
+		if (wrongTitles.length > 0) {
+			await removeMasteryAnswers(wrongTitles);
 		}
 
 		if (collected.length > 0) {
 			await saveMasteryAnswers(collected);
-			const correctCount = collected.length - inferredCount;
-			const parts = [
-				correctCount > 0 ? `${correctCount} 道答对题` : '',
-				inferredCount > 0 ? `${inferredCount} 道错题（从解析文字识别）` : ''
-			].filter(Boolean);
 			$message.success({
-				content: `已记录 ${parts.join(' + ')}的答案，正在重做练习`,
+				content: `已记录 ${collected.length} 道答对题的答案${wrongTitles.length > 0 ? `，${wrongTitles.length} 道错题交给 AI 重做` : ''}，正在重做练习`,
 				duration: 5
 			});
-			$console.log(
-				`[新智慧掌握度] 已记录 ${collected.length} 道题的答案（答对 ${correctCount} 道，解析文字识别错题 ${inferredCount} 道）`
-			);
+			$console.log(`[新智慧掌握度] 已记录 ${collected.length} 道答对题的答案，${wrongTitles.length} 道错题待 AI 重做`);
+		} else if (wrongTitles.length > 0) {
+			$message.info({ content: `本轮 ${wrongTitles.length} 道错题交给 AI 重做，正在重新答题`, duration: 5 });
 		} else {
 			$message.info({ content: '解析页没有可抄的答案，直接重新答题', duration: 5 });
 		}
@@ -6230,11 +6153,14 @@ function smartWork(
 			const title = titleExtracted.text;
 			if (title) {
 				/**
-				 * 优先用解析页抄下来的答案：
+				 * 优先用解析页抄下来的答案（只有答对过的题才会记）：
 				 * 掌握度重做轮用的就是这套题，比重新搜题又快又准。
 				 */
+				const wrongItem = await lookupMasteryWrongAnswer(title);
 				const collected = await lookupMasteryAnswer(title);
-				if (collected) {
+				// 记的答案正好是上次答错的那个 —— 这条记录不可信，交给 AI 重做
+				const staleAnswer = !!collected && !!wrongItem && wrongItem.wrongs.includes(collected);
+				if (collected && !staleAnswer) {
 					return [
 						{
 							// 结果面板会显示这个来源，标明该题用的是「解析页抄下来的答案」
@@ -6255,13 +6181,31 @@ function smartWork(
 						$console.log(`[掌握度] 未命中本地答案（表内 ${total} 条）：${title.slice(0, 40)}`);
 					}
 				}
-				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
+				/**
+				 * 这题之前答错过：把「原来选的是什么、是错的」交给 AI 重做，
+				 * 并且不走题库缓存（缓存里存的多半就是上次那条错答案）。
+				 */
+				const search = async () => {
 					await $.sleep((period ?? 3) * 1000);
 					return defaultAnswerWrapperHandler(
 						answererWrappers,
-						await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+						await buildZhsAnswerEnv({
+							answererWrappers,
+							ctx,
+							title: titleExtracted,
+							reanswerHint: wrongItem
+								? buildMasteryReanswerHint(wrongItem, (ctx?.elements?.options as HTMLElement[]) || [])
+								: undefined
+						})
 					);
-				});
+				};
+				if (wrongItem) {
+					$console.log(
+						`[掌握度] 这题之前答错过（原选 ${wrongItem.wrongs.join(' / ')}），跳过题库缓存、交给 AI 订正：${title.slice(0, 30)}`
+					);
+					return search();
+				}
+				return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, search);
 			} else {
 				throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 			}
@@ -6752,11 +6696,14 @@ function fusioncourseWork(
 			const title = titleExtracted.text;
 			if (title) {
 				/**
-				 * 优先用解析页抄下来的答案：新智慧课重做轮（重新答题会重新抽题）
-				 * 抽到重复题时直接命中，比重新搜题又快又准。
+				 * 优先用解析页抄下来的答案（只有答对过的题才会记）：新智慧课重做轮
+				 * （重新答题会重新抽题）抽到重复题时直接命中，比重新搜题又快又准。
 				 */
+				const wrongItem = await lookupMasteryWrongAnswer(title);
 				const collected = await lookupMasteryAnswer(title);
-				if (collected) {
+				// 记的答案正好是上次答错的那个 —— 说明这条记录不可信，交给 AI 重做
+				const staleAnswer = !!collected && !!wrongItem && wrongItem.wrongs.includes(collected);
+				if (collected && !staleAnswer) {
 					return [
 						{
 							name: MASTERY_ANSWER_SOURCE,
@@ -6767,10 +6714,9 @@ function fusioncourseWork(
 				}
 
 				/**
-				 * 这道题之前答错过：解析页就算没写出正确答案，也要把「原来选的是什么、是错的」
+				 * 这道题之前答错过：解析页不公布正确答案，把「原来选的是什么、是错的」
 				 * 交给 AI 让它重做；同时不能用题库缓存（里面存的多半就是上次那条错答案）。
 				 */
-				const wrongItem = await lookupMasteryWrongAnswer(title);
 				const search = async () => {
 					await $.sleep((period ?? 3) * 1000);
 					return defaultAnswerWrapperHandler(

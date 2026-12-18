@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="a1d65cf8-190e-484e-bcd0-fc6c4512ca53";
+var __HH_BRIDGE_KEY__="66ff5f39-b1ce-4da6-a725-482f6afdb660";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -12312,6 +12312,29 @@ ${options.note}`;
     const globalStore = lib.$store.get(ZHS_MASTERY_ANSWERS_KEY) || [];
     lib.$store.set(ZHS_MASTERY_ANSWERS_KEY, apply(globalStore));
   }
+  async function removeMasteryAnswers(titles) {
+    if (titles.length === 0)
+      return;
+    const keys = titles.map((t) => compactQuestion(t)).filter(Boolean);
+    if (keys.length === 0)
+      return;
+    const shouldRemove = (s) => {
+      const key = compactQuestion(s.title);
+      if (!key)
+        return false;
+      return keys.some((k) => k === key || matchMasteryRecord([s], k) !== void 0);
+    };
+    const tabStore = await lib.$store.getTab(ZHS_MASTERY_ANSWERS_KEY) || [];
+    const nextTab = tabStore.filter((s) => !shouldRemove(s));
+    if (nextTab.length !== tabStore.length) {
+      await setTabVerified(ZHS_MASTERY_ANSWERS_KEY, nextTab);
+    }
+    const globalStore = lib.$store.get(ZHS_MASTERY_ANSWERS_KEY) || [];
+    const nextGlobal = globalStore.filter((s) => !shouldRemove(s));
+    if (nextGlobal.length !== globalStore.length) {
+      lib.$store.set(ZHS_MASTERY_ANSWERS_KEY, nextGlobal);
+    }
+  }
   function matchMasteryRecord(store2, key) {
     if (!key || store2.length === 0)
       return void 0;
@@ -12443,9 +12466,10 @@ ${options.note}`;
       if (item.querySelector(".hh-answer-badge"))
         continue;
       const recorded = !!await lookupMasteryAnswer(title);
+      const wrong = recorded ? void 0 : await lookupMasteryWrongAnswer(title);
       const badge = document.createElement("span");
       badge.className = "hh-answer-badge";
-      badge.textContent = recorded ? "✓ 已记录答案" : "未记录";
+      badge.textContent = recorded ? "✓ 已记录答案" : wrong ? "错题·AI 重做" : "未记录";
       badge.style.cssText = [
         "display:inline-block",
         "margin-left:8px",
@@ -12455,7 +12479,7 @@ ${options.note}`;
         "line-height:18px",
         "vertical-align:middle",
         "white-space:nowrap",
-        recorded ? "background:#e8f7ee;color:#1a9e4b;border:1px solid #b6e6c9" : "background:#f5f5f5;color:#8c8c8f;border:1px solid #e0e0e0"
+        recorded ? "background:#e8f7ee;color:#1a9e4b;border:1px solid #b6e6c9" : wrong ? "background:#fff4e6;color:#d97706;border:1px solid #fbd38d" : "background:#f5f5f5;color:#8c8c8f;border:1px solid #e0e0e0"
       ].join(";");
       titleEl.appendChild(badge);
     }
@@ -12646,101 +12670,8 @@ ${options.note}`;
     }
     await submitWisdomPointExamPaper();
   }
-  function extractWisdomAnswerFromAnalysis(analysis, optionCount, isJudge) {
-    const raw = (analysis || "").replace(/\u00a0/g, " ").trim();
-    if (!raw || optionCount < 2)
-      return void 0;
-    if (isJudge) {
-      const sentences = raw.split(/[。！？!?\n]+/).map((s) => s.trim()).filter(Boolean);
-      const last = sentences.slice(-2).join(" ");
-      if (/(?:不正确|错误|不对|不成立)/.test(last))
-        return "B";
-      if (/(?:正确|成立|说法对|陈述对)/.test(last))
-        return "A";
-      return void 0;
-    }
-    const text = raw.replace(/[Ａ-Ｆａ-ｆ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248));
-    const valid = /* @__PURE__ */ new Set();
-    for (let i = 0; i < optionCount && i < 6; i++)
-      valid.add(String.fromCharCode(65 + i));
-    const pick = (source) => {
-      if (!source)
-        return void 0;
-      const letters = Array.from(new Set((source.toUpperCase().match(/[A-F]/g) || []).filter((l) => valid.has(l))));
-      if (letters.length === 0)
-        return void 0;
-      letters.sort();
-      return letters.join("");
-    };
-    const list = "([A-F](?:[\\s、,，和及与/]*[A-F])*)";
-    const directRes = [
-      new RegExp(`(?:正确|参考)?答案(?:选项)?\\s*(?:是|为|应|选|该|[:：])*\\s*[:：]?\\s*${list}`),
-      new RegExp(`(?:故选|应选|本题选|故本题选)\\s*[:：]?\\s*${list}`)
-    ];
-    for (const re of directRes) {
-      const m = text.match(re);
-      if (!m)
-        continue;
-      const tail = text.slice((m.index || 0) + m[0].length, (m.index || 0) + m[0].length + 6);
-      if (/^\s*(?:项|选项)?\s*(?:是)?\s*(?:错误|不对|不正确|不符合|不选|不对的)/.test(tail))
-        continue;
-      const ans = pick(m[1]);
-      if (ans)
-        return ans;
-    }
-    const right = /* @__PURE__ */ new Set();
-    const wrong = /* @__PURE__ */ new Set();
-    const verdictRe = /(?:选项\s*)?([A-F])\s*(?:项|选项)?\s*(?:的)?(?:说法|表述|描述|内容|理解)?\s*(?:是|为)?\s*(不符合题意|符合题意|不正确|正确|不对|错误|错|对)/g;
-    let vm;
-    while (vm = verdictRe.exec(text)) {
-      const letter = vm[1].toUpperCase();
-      if (!valid.has(letter))
-        continue;
-      const v = vm[2];
-      if (v === "正确" || v === "对" || v === "符合题意")
-        right.add(letter);
-      else
-        wrong.add(letter);
-    }
-    const listVerdictRe = /([A-F](?:[\s、,，和及与/]*[A-F])+)\s*(?:两|三|四|五|几)?(?:项|个)?\s*(?:的)?(?:说法|表述|描述|内容|理解)?\s*(?:均|都|皆)?\s*(?:是|为)?\s*(不符合题意|符合题意|不正确|正确|不对|错误|错|对)/g;
-    let lm;
-    while (lm = listVerdictRe.exec(text)) {
-      const ls = pick(lm[1]);
-      if (!ls)
-        continue;
-      const v = lm[2];
-      if (v === "正确" || v === "对" || v === "符合题意")
-        for (const l of ls)
-          right.add(l);
-      else
-        for (const l of ls)
-          wrong.add(l);
-    }
-    for (const l of wrong)
-      right.delete(l);
-    if (right.size > 0)
-      return Array.from(right).sort().join("");
-    if (wrong.size > 0 && wrong.size === optionCount - 1) {
-      const rest = Array.from(valid).filter((l) => !wrong.has(l));
-      if (rest.length === 1)
-        return rest[0];
-    }
-    const enumRe = /(?:^|[。；;！!\n])\s*([A-F](?:[\s、,，和及与/]*[A-F])+)\s*(?:均|都|皆)?\s*(是|为|属于|符合|正确|对|错误|不对|不正确|不符合|不属于)/;
-    const em = text.match(enumRe);
-    if (em) {
-      const letters = pick(em[1]);
-      if (letters) {
-        if (!/错误|不对|不正确|不符合|不属于/.test(em[2]))
-          return letters;
-        const rest = Array.from(valid).filter((l) => !letters.includes(l));
-        if (rest.length === 1)
-          return rest[0];
-      }
-    }
-    return void 0;
-  }
   async function wisdomCollectAndRedo(back, cfg) {
-    var _a, _b;
+    var _a;
     if (wisdomAnalysisFlowRunning)
       return;
     wisdomAnalysisFlowRunning = true;
@@ -12755,7 +12686,7 @@ ${options.note}`;
       }
       const collected = [];
       const wrongCollected = [];
-      let inferredCount = 0;
+      const wrongTitles = [];
       for (const item of Array.from(document.querySelectorAll(".exam-item"))) {
         const resultEl = item.querySelector(".question-result");
         if (!resultEl)
@@ -12770,36 +12701,28 @@ ${options.note}`;
             collected.push({ title, answer: checkedLetters });
           continue;
         }
+        wrongTitles.push(title);
         if (checkedLetters)
           wrongCollected.push({ title, wrong: checkedLetters });
-        const analysis = ((_b = item.querySelector(".html-v-analysis")) == null ? void 0 : _b.textContent) || "";
-        const isJudge = !!item.querySelector(".quest-type.judge");
-        const inferred = extractWisdomAnswerFromAnalysis(analysis, labels.length, isJudge);
-        if (inferred) {
-          collected.push({ title, answer: inferred });
-          inferredCount++;
-        }
       }
       if (wrongCollected.length > 0) {
         await saveMasteryWrongAnswers(wrongCollected);
         $console.log(
-          `[新智慧掌握度] 已记录 ${wrongCollected.length} 道错题的原作答（${wrongCollected.map((w) => w.wrong).join("、")}），重做时会告诉 AI 这些是错的`
+          `[新智慧掌握度] 已记录 ${wrongCollected.length} 道错题的原作答（${wrongCollected.map((w) => w.wrong).join("、")}），重做时跳过题库缓存、交给 AI 订正`
         );
+      }
+      if (wrongTitles.length > 0) {
+        await removeMasteryAnswers(wrongTitles);
       }
       if (collected.length > 0) {
         await saveMasteryAnswers(collected);
-        const correctCount = collected.length - inferredCount;
-        const parts = [
-          correctCount > 0 ? `${correctCount} 道答对题` : "",
-          inferredCount > 0 ? `${inferredCount} 道错题（从解析文字识别）` : ""
-        ].filter(Boolean);
         lib.$message.success({
-          content: `已记录 ${parts.join(" + ")}的答案，正在重做练习`,
+          content: `已记录 ${collected.length} 道答对题的答案${wrongTitles.length > 0 ? `，${wrongTitles.length} 道错题交给 AI 重做` : ""}，正在重做练习`,
           duration: 5
         });
-        $console.log(
-          `[新智慧掌握度] 已记录 ${collected.length} 道题的答案（答对 ${correctCount} 道，解析文字识别错题 ${inferredCount} 道）`
-        );
+        $console.log(`[新智慧掌握度] 已记录 ${collected.length} 道答对题的答案，${wrongTitles.length} 道错题待 AI 重做`);
+      } else if (wrongTitles.length > 0) {
+        lib.$message.info({ content: `本轮 ${wrongTitles.length} 道错题交给 AI 重做，正在重新答题`, duration: 5 });
       } else {
         lib.$message.info({ content: "解析页没有可抄的答案，直接重新答题", duration: 5 });
       }
@@ -16695,8 +16618,10 @@ ${options.note}`;
         const titleExtracted = titleTransformWithImages(elements2.title);
         const title = titleExtracted.text;
         if (title) {
+          const wrongItem = await lookupMasteryWrongAnswer(title);
           const collected = await lookupMasteryAnswer(title);
-          if (collected) {
+          const staleAnswer = !!collected && !!wrongItem && wrongItem.wrongs.includes(collected);
+          if (collected && !staleAnswer) {
             return [
               {
                 name: MASTERY_ANSWER_SOURCE,
@@ -16711,13 +16636,26 @@ ${options.note}`;
               $console.log(`[掌握度] 未命中本地答案（表内 ${total} 条）：${title.slice(0, 40)}`);
             }
           }
-          return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, async () => {
+          const search = async () => {
+            var _a;
             await lib.$.sleep((period != null ? period : 3) * 1e3);
             return defaultAnswerWrapperHandler(
               answererWrappers,
-              await buildZhsAnswerEnv({ answererWrappers, ctx, title: titleExtracted })
+              await buildZhsAnswerEnv({
+                answererWrappers,
+                ctx,
+                title: titleExtracted,
+                reanswerHint: wrongItem ? buildMasteryReanswerHint(wrongItem, ((_a = ctx == null ? void 0 : ctx.elements) == null ? void 0 : _a.options) || []) : void 0
+              })
             );
-          });
+          };
+          if (wrongItem) {
+            $console.log(
+              `[掌握度] 这题之前答错过（原选 ${wrongItem.wrongs.join(" / ")}），跳过题库缓存、交给 AI 订正：${title.slice(0, 30)}`
+            );
+            return search();
+          }
+          return CommonProject.scripts.apps.methods.searchAnswerInCaches(title, search);
         } else {
           throw new Error("题目为空，请查看题目是否为空，或者忽略此题");
         }
@@ -17091,8 +17029,10 @@ ${options.note}`;
         const titleExtracted = titleTransformWithImages(elements2.title);
         const title = titleExtracted.text;
         if (title) {
+          const wrongItem = await lookupMasteryWrongAnswer(title);
           const collected = await lookupMasteryAnswer(title);
-          if (collected) {
+          const staleAnswer = !!collected && !!wrongItem && wrongItem.wrongs.includes(collected);
+          if (collected && !staleAnswer) {
             return [
               {
                 name: MASTERY_ANSWER_SOURCE,
@@ -17101,7 +17041,6 @@ ${options.note}`;
               }
             ];
           }
-          const wrongItem = await lookupMasteryWrongAnswer(title);
           const search = async () => {
             var _a;
             await lib.$.sleep((period != null ? period : 3) * 1e3);
