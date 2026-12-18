@@ -73,11 +73,31 @@
 				</a-form-item>
 
 				<a-form-item>
-					<a-checkbox v-model="form.webSearch">允许 AI 联网搜索</a-checkbox>
+					<a-checkbox
+						v-model="form.webSearch"
+						@change="onWebSearchChange"
+					>
+						允许 AI 联网搜索
+					</a-checkbox>
 					<template #extra>
 						<span class="ac-extra">
 							符合 DeepSeek 联网搜索 API 规范（支持 deepseek_web_search 服务端工具）的接口均可使用：
 							模型判断题目需要查证时先联网检索再作答，搜索由服务端完成、不计费，但每题会多等几秒；接口不支持时会自动去掉工具重试。
+						</span>
+					</template>
+				</a-form-item>
+
+				<a-form-item>
+					<a-checkbox
+						v-model="form.webSearchForce"
+						@change="onWebSearchForceChange"
+					>
+						强制联网搜索
+					</a-checkbox>
+					<template #extra>
+						<span class="ac-extra">
+							打开后在提示词里明确要求「必须进行联网搜索查证」再作答，不再由模型自行决定要不要搜；
+							依赖「允许 AI 联网搜索」，接口不支持联网搜索工具时仍会回退为不联网作答。
 						</span>
 					</template>
 				</a-form-item>
@@ -115,7 +135,9 @@ const KEYS = {
 	model: 'common.ai-settings.aiModel',
 	apiKey: 'common.ai-settings.aiApiKey',
 	/** 联网搜索：符合 DeepSeek 联网搜索 API 规范的接口生效，扩展侧默认也是开 */
-	webSearch: 'common.ai-settings.aiWebSearch'
+	webSearch: 'common.ai-settings.aiWebSearch',
+	/** 强制联网搜索：打开后提示词里明确要求「必须进行联网搜索查证」，依赖 webSearch */
+	webSearchForce: 'common.ai-settings.aiWebSearchForce'
 } as const;
 
 /** 拿到 hh.answerStore，没有就建一个空对象 */
@@ -131,8 +153,20 @@ const form = reactive({
 	apiKey: '',
 	/** 默认开：与扩展侧 aiWebSearch 的 defaultValue 保持一致 */
 	webSearch: true,
+	/** 默认关：与扩展侧 aiWebSearchForce 的 defaultValue 保持一致 */
+	webSearchForce: false,
 	wrappersText: ''
 });
+
+/** 勾选「强制联网搜索」时自动打开「允许 AI 联网搜索」（强制搜索以联网搜索为前提） */
+function onWebSearchForceChange(val: boolean) {
+	if (val) form.webSearch = true;
+}
+
+/** 取消「允许 AI 联网搜索」时一并取消「强制联网搜索」，避免出现要强制搜却没给搜索工具的错位 */
+function onWebSearchChange(val: boolean) {
+	if (!val) form.webSearchForce = false;
+}
 
 /** AI 答题对应的 wrapper 名称（不是题库，是 AI 的调用配置） */
 const AI_WRAPPER_NAME = 'AI答题';
@@ -151,6 +185,8 @@ onMounted(() => {
 	form.apiKey = data[KEYS.apiKey] ?? '';
 	/** 老配置里没有这个键：按扩展侧默认值（开）显示，避免「看着没勾但实际在搜」 */
 	form.webSearch = data[KEYS.webSearch] !== false;
+	/** 老配置里没有这个键：按扩展侧默认值（关）显示；联网搜索关着时强制也没有意义 */
+	form.webSearchForce = data[KEYS.webSearchForce] === true && form.webSearch;
 
 	/**
 	 * 题库区只展示真正的题库
@@ -207,6 +243,7 @@ function saveAll(from: string) {
 	data[KEYS.model] = form.model.trim();
 	data[KEYS.apiKey] = form.apiKey.trim();
 	data[KEYS.webSearch] = form.webSearch === true;
+	data[KEYS.webSearchForce] = form.webSearch === true && form.webSearchForce === true;
 	/** AI wrapper 原样保留在最前面，题库区只负责真的题库 */
 	const ai = getAiWrapper();
 	data[KEYS.wrappers] = ai ? [ai, ...wrappers] : wrappers;

@@ -16,7 +16,13 @@ import {
 } from '@honghu/core';
 import { $modal, h, $store, MessageElement, Project, Script, $el, $gm, $$el, $ui, cors, $message } from 'easy-us';
 
-import { aiQuestionCardEnabled, aiWebSearchPayload, buildQuestionCardImage, CommonProject } from './common';
+import {
+	aiQuestionCardEnabled,
+	aiWebSearchForcePrompt,
+	aiWebSearchPayload,
+	buildQuestionCardImage,
+	CommonProject
+} from './common';
 import { workNotes, volume, playbackRate, dropdownStyle } from '../utils/configs';
 import {
 	answerWrapperEmptyWarning,
@@ -1558,7 +1564,9 @@ async function requestPaperRedoByAI(
 						'你是答题助手。用户会给你一整份作业的题目、选项和他上次提交的答案，并说明上次没有通过。\n' +
 						'你的任务是把错的答案改对、保留对的答案，并按要求的 JSON 格式整卷输出。\n' +
 						'每一题都必须给出答案：题目信息不全、公式看不清、你也不确定时同样要给最可能的答案，' +
-						'禁止留空、禁止输出「无法确定」「不知道」这类说明，也禁止把某题从结果里省掉。'
+						'禁止留空、禁止输出「无法确定」「不知道」这类说明，也禁止把某题从结果里省掉。' +
+						/** 开了「强制联网搜索」：整卷重做同样明确要求先联网搜索查证 */
+						aiWebSearchForcePrompt()
 				},
 				{ role: 'user', content: safePrompt }
 			]

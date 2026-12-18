@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="1c29038c-d34a-486a-a437-801bacb6cd62";
+var __HH_BRIDGE_KEY__="b4a96335-16ab-411c-a631-6caf3e810801";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -8740,7 +8740,7 @@ ${options.note}`;
                                     messages: [
                                       {
                                         role: "system",
-                                        content: '你是一个考试答题助手。根据题目、选项和题型选出正确答案。规则：单选题(single)只输出一个选项字母如 A；多选题(multiple)输出多个字母用 # 分隔如 A#B#C；判断题(judgement)输出"正确"或"错误"；填空题(completion)直接输出答案。只输出答案，不要解释。'
+                                        content: '你是一个考试答题助手。根据题目、选项和题型选出正确答案。规则：单选题(single)只输出一个选项字母如 A；多选题(multiple)输出多个字母用 # 分隔如 A#B#C；判断题(judgement)输出"正确"或"错误"；填空题(completion)直接输出答案。只输出答案，不要解释。' + aiWebSearchForcePrompt()
                                       },
                                       {
                                         role: "user",
@@ -9272,6 +9272,7 @@ ${options.note}`;
               "API 地址可只填域名（如 https://api.deepseek.com），将自动补全 /v1/chat/completions；若已含完整路径则保持不变。",
               "思考模式默认开启（正确率更高）；关掉能让每题快十几秒，但多选题、判断题更容易出错。",
               "「允许 AI 联网搜索」在符合 DeepSeek 联网搜索 API 规范、支持 deepseek_web_search 服务端工具的接口生效：模型判断需要时先联网检索再作答，搜索本身不计费，但每题会多等几秒；接口不支持时会自动去掉工具重试。",
+              "「强制联网搜索」打开后会在提示词里明确要求「必须进行联网搜索查证」后再作答，不再由模型自行决定要不要搜；它依赖「允许 AI 联网搜索」，接口不支持联网搜索工具时仍会自动回退为不联网作答。",
               "API Key 仅保存在本地，不会上传到任何第三方服务器。"
             ]).outerHTML
           },
@@ -9295,6 +9296,10 @@ ${options.note}`;
             defaultValue: true,
             extra: { appConfigSync: false }
           },
+          aiWebSearchForce: {
+            defaultValue: false,
+            extra: { appConfigSync: false }
+          },
           aiQuestionCard: {
             defaultValue: true,
             extra: { appConfigSync: false }
@@ -9316,6 +9321,7 @@ ${options.note}`;
               cfg.aiModel || "",
               cfg.aiThinking,
               cfg.aiWebSearch,
+              cfg.aiWebSearchForce,
               cfg.aiQuestionCard,
               (cfg.referenceDocs || []).length
             ].join("|");
@@ -9356,6 +9362,7 @@ ${options.note}`;
           this.onConfigChange("aiModel", syncWrapper);
           this.onConfigChange("aiThinking", syncWrapper);
           this.onConfigChange("aiWebSearch", syncWrapper);
+          this.onConfigChange("aiWebSearchForce", syncWrapper);
           this.onConfigChange("referenceDocs", syncWrapper);
         }
       }),
@@ -10142,6 +10149,10 @@ ${options.note}`;
   }
   const AI_SYSTEM_PROMPT = "你是一个答题助手。请严格依据给出的「题目」和「选项」作答，只能从给定选项里选，禁止编造选项，也不允许给出选项之外的内容。\n题目或选项里出现「［图片N］」时，表示该处是一张随消息附上的题目图片，［图片1］即第一张题目图片（参考资料里的图片不计入编号）；必须结合图片里的公式、图表、符号作答。\n输出要求（必须严格遵守；只输出答案本身，不要解释、不要理由、不要标点、不要引号、不要重复题干）：\n1. 单选题(single)：只输出所选项的字母，例如 A；不要输出选项文字。\n2. 多选题(multiple)：只输出所有正确选项的字母，用 # 分隔，例如 A#B#C。\n3. 判断题(judgement)：只输出所选项的文字，不要输出字母。选项写作「A.对」「B.错」时就输出「对」或「错」；写作「A.正确」「B.错误」时就输出「正确」或「错误」；必须与所选项的文字完全一致。\n4. 填空题(completion)：直接输出要填的内容，多个空用 # 分隔。\n禁止输出「正确答案是」「答案是」「因为」等任何前缀或解析，禁止输出多个选项。\n必须给出答案：无论题目是否完整、公式是否看得清、你是否确定，都必须输出一个最可能的答案。绝对禁止留空，禁止只输出「无法确定」「不知道」「看不清」「略」「无」这类说明，禁止输出空行。";
   const AI_USER_PROMPT = "题目：${title}\n选项：\n${options}\n题型：${type}\n请只输出答案（必须作答，禁止留空）：";
+  const AI_FORCE_WEB_SEARCH_PROMPT = "【强制联网搜索】每题都必须进行联网搜索查证：在给出答案之前，必须先调用联网搜索工具检索并核对题目涉及的知识点与事实，确认后再作答；不得跳过联网搜索，不得只凭记忆或推测直接作答。";
+  function aiWebSearchForcePrompt() {
+    return aiWebSearchForceEnabled() ? "\n" + AI_FORCE_WEB_SEARCH_PROMPT : "";
+  }
   function resolveAiConfig() {
     let aiCfg;
     try {
@@ -10223,7 +10234,7 @@ ${options.note}`;
     const textRefs = enabled.filter((r) => r.type === "text");
     const imageRefs = enabled.filter((r) => r.type === "image");
     const promptRefs = enabled.filter((r) => r.type === "prompt");
-    let systemPrompt = AI_SYSTEM_PROMPT;
+    let systemPrompt = AI_SYSTEM_PROMPT + aiWebSearchForcePrompt();
     if (promptRefs.length > 0) {
       systemPrompt += "\n【用户自定义要求】\n" + promptRefs.map((r) => r.content).join("\n\n");
     }
@@ -11099,8 +11110,15 @@ ${options.note}`;
       return true;
     }
   }
+  function aiWebSearchForceEnabled() {
+    try {
+      return CommonProject.scripts.aiSettings.cfg.aiWebSearchForce === true && aiWebSearchEnabled();
+    } catch {
+      return false;
+    }
+  }
   function aiWebSearchActive(_endpoint) {
-    return aiWebSearchEnabled();
+    return aiWebSearchEnabled() || aiWebSearchForceEnabled();
   }
   function aiWebSearchPayload(endpoint) {
     if (!aiWebSearchActive())
@@ -11201,7 +11219,7 @@ ${options.note}`;
           return;
         Array.from(panelConfigRefreshers.keys()).forEach((p) => refreshPanelIfStale(p));
       };
-      ["aiApiKey", "aiEndpoint", "aiModel"].forEach(
+      ["aiApiKey", "aiEndpoint", "aiModel", "aiThinking", "aiWebSearch", "aiWebSearchForce", "aiQuestionCard"].forEach(
         (key) => CommonProject.scripts.aiSettings.onConfigChange(key, onChange)
       );
       ["answererWrappers", "disabledAnswererWrapperNames", "desktopManaged"].forEach(
@@ -11242,7 +11260,7 @@ ${options.note}`;
       const wrappers = CommonProject.scripts.settings.cfg.answererWrappers || [];
       const hasAiWrapper = wrappers.some((w) => w && w.name === "AI答题");
       const aiFilled = !!(aiCfg.aiEndpoint && aiCfg.aiApiKey && aiCfg.aiModel);
-      const webTag = aiWebSearchEnabled() ? "，联网搜索开" : "，联网搜索关";
+      const webTag = aiWebSearchForceEnabled() ? "，联网搜索开（强制）" : aiWebSearchEnabled() ? "，联网搜索开" : "，联网搜索关";
       if (hasAiWrapper) {
         statusText = `当前 AI：已启用（模型 ${aiCfg.aiModel || "?"}${webTag}）`;
       } else if (aiFilled) {
@@ -11347,6 +11365,7 @@ ${options.note}`;
     };
     const thinkingInput = lib.h("input", { type: "checkbox", checked: aiCfg.aiThinking !== false });
     const webSearchInput = lib.h("input", { type: "checkbox", checked: aiCfg.aiWebSearch !== false });
+    const forceWebSearchInput = lib.h("input", { type: "checkbox", checked: aiCfg.aiWebSearchForce === true });
     const questionCardInput = lib.h("input", { type: "checkbox", checked: aiCfg.aiQuestionCard !== false });
     questionCardInput.onchange = () => {
       aiCfg.aiQuestionCard = questionCardInput.checked;
@@ -11357,7 +11376,13 @@ ${options.note}`;
       if (idx === -1)
         return;
       const next2 = [...aws];
-      const wrapper = { ...next2[idx], data: applyAiExtras(next2[idx].data, aiCfg.aiEndpoint) };
+      const wrapper = {
+        ...next2[idx],
+        data: {
+          ...applyAiExtras(next2[idx].data, aiCfg.aiEndpoint),
+          messages: buildAiMessages(aiCfg.referenceDocs || [])
+        }
+      };
       applyAiTimeout(wrapper, aiCfg.aiEndpoint);
       next2[idx] = wrapper;
       CommonProject.scripts.settings.cfg.answererWrappers = next2;
@@ -11368,6 +11393,18 @@ ${options.note}`;
     };
     webSearchInput.onchange = () => {
       aiCfg.aiWebSearch = webSearchInput.checked;
+      if (!webSearchInput.checked && aiCfg.aiWebSearchForce === true) {
+        aiCfg.aiWebSearchForce = false;
+        forceWebSearchInput.checked = false;
+      }
+      syncExtrasToWrapper();
+    };
+    forceWebSearchInput.onchange = () => {
+      aiCfg.aiWebSearchForce = forceWebSearchInput.checked;
+      if (forceWebSearchInput.checked && aiCfg.aiWebSearch === false) {
+        aiCfg.aiWebSearch = true;
+        webSearchInput.checked = true;
+      }
       syncExtrasToWrapper();
     };
     {
@@ -11502,6 +11539,13 @@ ${options.note}`;
         lib.h("span", {
           className: "ai-cfg-check-hint"
         }, "（符合 DeepSeek 联网搜索 API 规范、支持 deepseek_web_search 服务端工具的接口生效；模型判断题目需要查证时才联网，不计费但每题会多等几秒，接口不支持时自动回退）")
+      ]),
+      lib.h("label", { className: "ai-cfg-check" }, [
+        forceWebSearchInput,
+        lib.h("span", {}, "强制联网搜索"),
+        lib.h("span", {
+          className: "ai-cfg-check-hint"
+        }, "（打开后在提示词里明确要求「必须进行联网搜索查证」再作答，不再由模型自行决定要不要搜；依赖「允许 AI 联网搜索」，接口不支持联网搜索工具时仍会回退为不联网作答）")
       ]),
       lib.h("label", { className: "ai-cfg-check" }, [
         questionCardInput,
@@ -19142,7 +19186,7 @@ ${lines}`;
         messages: [
           {
             role: "system",
-            content: "你是答题助手。用户会给你一整份作业的题目、选项和他上次提交的答案，并说明上次没有通过。\n你的任务是把错的答案改对、保留对的答案，并按要求的 JSON 格式整卷输出。\n每一题都必须给出答案：题目信息不全、公式看不清、你也不确定时同样要给最可能的答案，禁止留空、禁止输出「无法确定」「不知道」这类说明，也禁止把某题从结果里省掉。"
+            content: "你是答题助手。用户会给你一整份作业的题目、选项和他上次提交的答案，并说明上次没有通过。\n你的任务是把错的答案改对、保留对的答案，并按要求的 JSON 格式整卷输出。\n每一题都必须给出答案：题目信息不全、公式看不清、你也不确定时同样要给最可能的答案，禁止留空、禁止输出「无法确定」「不知道」这类说明，也禁止把某题从结果里省掉。" + aiWebSearchForcePrompt()
           },
           { role: "user", content: safePrompt }
         ]

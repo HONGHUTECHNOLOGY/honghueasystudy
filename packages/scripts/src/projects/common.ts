@@ -630,7 +630,8 @@ export const CommonProject = Project.create({
 																		{
 																			role: 'system',
 																			content:
-																				'你是一个考试答题助手。根据题目、选项和题型选出正确答案。规则：单选题(single)只输出一个选项字母如 A；多选题(multiple)输出多个字母用 # 分隔如 A#B#C；判断题(judgement)输出"正确"或"错误"；填空题(completion)直接输出答案。只输出答案，不要解释。'
+																				'你是一个考试答题助手。根据题目、选项和题型选出正确答案。规则：单选题(single)只输出一个选项字母如 A；多选题(multiple)输出多个字母用 # 分隔如 A#B#C；判断题(judgement)输出"正确"或"错误"；填空题(completion)直接输出答案。只输出答案，不要解释。' +
+																					aiWebSearchForcePrompt()
 																		},
 																		{
 																			role: 'user',
@@ -1292,6 +1293,7 @@ export const CommonProject = Project.create({
 						'API 地址可只填域名（如 https://api.deepseek.com），将自动补全 /v1/chat/completions；若已含完整路径则保持不变。',
 						'思考模式默认开启（正确率更高）；关掉能让每题快十几秒，但多选题、判断题更容易出错。',
 						'「允许 AI 联网搜索」在符合 DeepSeek 联网搜索 API 规范、支持 deepseek_web_search 服务端工具的接口生效：模型判断需要时先联网检索再作答，搜索本身不计费，但每题会多等几秒；接口不支持时会自动去掉工具重试。',
+						'「强制联网搜索」打开后会在提示词里明确要求「必须进行联网搜索查证」后再作答，不再由模型自行决定要不要搜；它依赖「允许 AI 联网搜索」，接口不支持联网搜索工具时仍会自动回退为不联网作答。',
 						'API Key 仅保存在本地，不会上传到任何第三方服务器。'
 					]).outerHTML
 				},
@@ -1325,6 +1327,17 @@ export const CommonProject = Project.create({
 					extra: { appConfigSync: false }
 				},
 				/**
+				 * 强制联网搜索（默认关）
+				 *
+				 * 打开后在系统提示词里明确要求「必须进行联网搜索查证」，而不是交给模型自行判断
+				 * 要不要搜；仍然走同一个 `deepseek_web_search` 服务端工具，接口不支持工具时
+				 * 照常由载荷重试去掉 tools 回退。依赖「允许 AI 联网搜索」，关掉联网搜索时本项一并失效。
+				 */
+				aiWebSearchForce: {
+					defaultValue: false,
+					extra: { appConfigSync: false }
+				},
+				/**
 				 * 多图题合并成一张题目卡片
 				 *
 				 * 一题带好几张图（公式 + 图表 + 每个选项一张）时，分开发图模型容易把图和选项配错；
@@ -1353,6 +1366,7 @@ export const CommonProject = Project.create({
 						cfg.aiModel || '',
 						cfg.aiThinking,
 						cfg.aiWebSearch,
+						cfg.aiWebSearchForce,
 						cfg.aiQuestionCard,
 						(cfg.referenceDocs || []).length
 					].join('|');
@@ -1413,6 +1427,7 @@ export const CommonProject = Project.create({
 				this.onConfigChange('aiModel', syncWrapper);
 				this.onConfigChange('aiThinking', syncWrapper);
 				this.onConfigChange('aiWebSearch', syncWrapper);
+				this.onConfigChange('aiWebSearchForce', syncWrapper);
 				this.onConfigChange('referenceDocs', syncWrapper);
 			}
 		}),
@@ -2401,6 +2416,21 @@ const AI_SYSTEM_PROMPT =
 const AI_USER_PROMPT = '题目：${title}\n选项：\n${options}\n题型：${type}\n请只输出答案（必须作答，禁止留空）：';
 
 /**
+ * 「强制联网搜索」追加到系统提示词里的要求
+ *
+ * DeepSeek 的联网搜索是服务端工具，不能用 `tool_choice` 强制模型一定去搜；
+ * 打开这个开关就把要求写死在提示词里 —— 必须联网搜索查证之后再作答。
+ */
+const AI_FORCE_WEB_SEARCH_PROMPT =
+	'【强制联网搜索】每题都必须进行联网搜索查证：在给出答案之前，必须先调用联网搜索工具检索并核对题目涉及的知识点与事实，' +
+	'确认后再作答；不得跳过联网搜索，不得只凭记忆或推测直接作答。';
+
+/** 开启「强制联网搜索」时返回要追加到系统提示词末尾的要求（未开启返回空串） */
+export function aiWebSearchForcePrompt(): string {
+	return aiWebSearchForceEnabled() ? '\n' + AI_FORCE_WEB_SEARCH_PROMPT : '';
+}
+
+/**
  * 取出「实际生效」的 AI 配置
  *
  * API Key 是唯一必须项：接口地址、模型留空时回退到默认值。
@@ -2518,7 +2548,7 @@ function buildAiMessages(referenceDocs: ReferenceDoc[]) {
 	const imageRefs = enabled.filter((r) => r.type === 'image');
 	/** 自定义提示词：追加到系统提示词末尾，只加指令、不改题目与输出格式规则 */
 	const promptRefs = enabled.filter((r) => r.type === 'prompt');
-	let systemPrompt = AI_SYSTEM_PROMPT;
+	let systemPrompt = AI_SYSTEM_PROMPT + aiWebSearchForcePrompt();
 	if (promptRefs.length > 0) {
 		systemPrompt += '\n【用户自定义要求】\n' + promptRefs.map((r) => r.content).join('\n\n');
 	}
@@ -3610,9 +3640,23 @@ function aiWebSearchEnabled(): boolean {
 	}
 }
 
-/** 联网搜索是否启用：只看开关，不再限制域名（符合 DeepSeek 联网搜索 API 规范的接口均可使用） */
+/**
+ * 「强制联网搜索」开关（默认关）
+ *
+ * 打开后在提示词里明确要求必须进行联网搜索查证（见 {@link aiWebSearchForcePrompt}）；
+ * 它依赖「允许 AI 联网搜索」，关掉联网搜索时本项一并失效。
+ */
+export function aiWebSearchForceEnabled(): boolean {
+	try {
+		return (CommonProject.scripts.aiSettings.cfg as any).aiWebSearchForce === true && aiWebSearchEnabled();
+	} catch {
+		return false;
+	}
+}
+
+/** 联网搜索是否启用：只看开关（强制联网搜索打开时同样算开），不再限制域名（符合 DeepSeek 联网搜索 API 规范的接口均可使用） */
 function aiWebSearchActive(_endpoint: string): boolean {
-	return aiWebSearchEnabled();
+	return aiWebSearchEnabled() || aiWebSearchForceEnabled();
 }
 
 /**
@@ -3784,8 +3828,8 @@ function registerPanelRefresh(panel: any, render: () => void, signature: () => s
 			if (!remote) return;
 			Array.from(panelConfigRefreshers.keys()).forEach((p) => refreshPanelIfStale(p));
 		};
-		['aiApiKey', 'aiEndpoint', 'aiModel'].forEach((key) =>
-			(CommonProject.scripts.aiSettings as any).onConfigChange(key, onChange)
+		['aiApiKey', 'aiEndpoint', 'aiModel', 'aiThinking', 'aiWebSearch', 'aiWebSearchForce', 'aiQuestionCard'].forEach(
+			(key) => (CommonProject.scripts.aiSettings as any).onConfigChange(key, onChange)
 		);
 		['answererWrappers', 'disabledAnswererWrapperNames', 'desktopManaged'].forEach((key) =>
 			(CommonProject.scripts.settings as any).onConfigChange(key, onChange)
@@ -3853,7 +3897,11 @@ function createDesktopConfigTip() {
 		const hasAiWrapper = wrappers.some((w) => w && w.name === 'AI答题');
 		const aiFilled = !!(aiCfg.aiEndpoint && aiCfg.aiApiKey && aiCfg.aiModel);
 		/** 联网搜索对任意接口都会尝试（接口符合 DeepSeek 联网搜索 API 规范即可），不支持时自动回退 */
-		const webTag = aiWebSearchEnabled() ? '，联网搜索开' : '，联网搜索关';
+		const webTag = aiWebSearchForceEnabled()
+			? '，联网搜索开（强制）'
+			: aiWebSearchEnabled()
+			? '，联网搜索开'
+			: '，联网搜索关';
 		if (hasAiWrapper) {
 			statusText = `当前 AI：已启用（模型 ${aiCfg.aiModel || '?'}${webTag}）`;
 		} else if (aiFilled) {
@@ -3972,6 +4020,8 @@ function createAiConfigCard() {
 	};
 	const thinkingInput = h('input', { type: 'checkbox', checked: aiCfg.aiThinking !== false });
 	const webSearchInput = h('input', { type: 'checkbox', checked: aiCfg.aiWebSearch !== false });
+	/** 强制联网搜索：打开后系统提示词里明确要求先联网搜索查证，依赖「允许 AI 联网搜索」 */
+	const forceWebSearchInput = h('input', { type: 'checkbox', checked: aiCfg.aiWebSearchForce === true });
 	/** 多图题合并开关：只影响「这一题有几张图」的发送方式，单图题仍是原图 */
 	const questionCardInput = h('input', { type: 'checkbox', checked: aiCfg.aiQuestionCard !== false });
 	questionCardInput.onchange = () => {
@@ -3984,13 +4034,20 @@ function createAiConfigCard() {
 	 * 那一份没有任何影响 —— 用户会以为「勾了没反应」，非得重新点一次「启用」。
 	 * 这里立刻同步一份，且用 `applyAiExtras` / `applyAiTimeout` 先删后设
 	 * （关→开、开→关都不能留上一版的残留字段）。
+	 * `messages` 也要重建：强制联网搜索的要求写在系统提示词里，不重建就不生效。
 	 */
 	const syncExtrasToWrapper = () => {
 		const aws: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
 		const idx = aws.findIndex((w: any) => w && w.name === 'AI答题');
 		if (idx === -1) return;
 		const next = [...aws];
-		const wrapper = { ...next[idx], data: applyAiExtras(next[idx].data, aiCfg.aiEndpoint) };
+		const wrapper = {
+			...next[idx],
+			data: {
+				...applyAiExtras(next[idx].data, aiCfg.aiEndpoint),
+				messages: buildAiMessages((aiCfg.referenceDocs as any) || [])
+			}
+		};
 		applyAiTimeout(wrapper, aiCfg.aiEndpoint);
 		next[idx] = wrapper;
 		CommonProject.scripts.settings.cfg.answererWrappers = next;
@@ -4001,6 +4058,20 @@ function createAiConfigCard() {
 	};
 	webSearchInput.onchange = () => {
 		aiCfg.aiWebSearch = webSearchInput.checked;
+		/** 关掉「允许 AI 联网搜索」时「强制联网搜索」一并取消，避免出现「要强制搜却没给搜索工具」的错位 */
+		if (!webSearchInput.checked && aiCfg.aiWebSearchForce === true) {
+			aiCfg.aiWebSearchForce = false;
+			forceWebSearchInput.checked = false;
+		}
+		syncExtrasToWrapper();
+	};
+	forceWebSearchInput.onchange = () => {
+		aiCfg.aiWebSearchForce = forceWebSearchInput.checked;
+		/** 强制联网搜索以联网搜索为前提：勾上它自动打开「允许 AI 联网搜索」 */
+		if (forceWebSearchInput.checked && aiCfg.aiWebSearch === false) {
+			aiCfg.aiWebSearch = true;
+			webSearchInput.checked = true;
+		}
 		syncExtrasToWrapper();
 	};
 	/**
@@ -4152,6 +4223,13 @@ function createAiConfigCard() {
 			h('span', {
 				className: 'ai-cfg-check-hint'
 			}, '（符合 DeepSeek 联网搜索 API 规范、支持 deepseek_web_search 服务端工具的接口生效；模型判断题目需要查证时才联网，不计费但每题会多等几秒，接口不支持时自动回退）')
+		]),
+		h('label', { className: 'ai-cfg-check' }, [
+			forceWebSearchInput,
+			h('span', {}, '强制联网搜索'),
+			h('span', {
+				className: 'ai-cfg-check-hint'
+			}, '（打开后在提示词里明确要求「必须进行联网搜索查证」再作答，不再由模型自行决定要不要搜；依赖「允许 AI 联网搜索」，接口不支持联网搜索工具时仍会回退为不联网作答）')
 		]),
 		h('label', { className: 'ai-cfg-check' }, [
 			questionCardInput,

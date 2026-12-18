@@ -5602,6 +5602,8 @@ const ANSWER_CONFIG_KEYS = [
 	'common.ai-settings.aiModel',
 	/** 联网搜索开关（符合 DeepSeek 联网搜索 API 规范的接口生效） */
 	'common.ai-settings.aiWebSearch',
+	/** 强制联网搜索开关（打开后提示词里明确要求必须先联网搜索查证） */
+	'common.ai-settings.aiWebSearchForce',
 	'common.ai-settings.referenceDocs'
 ];
 
