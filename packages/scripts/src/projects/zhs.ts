@@ -530,41 +530,63 @@ interface MasteryWrongItem {
 async function saveMasteryWrongAnswers(items: { title: string; wrong: string }[]) {
 	if (items.length === 0) return;
 	const now = Date.now();
-	const apply = (store: MasteryWrongItem[]) => {
+	const apply = (store: MasteryWrongItem[], others: MasteryWrongItem[]) => {
 		const list = store.slice();
 		for (const item of items) {
 			const key = compactQuestion(item.title);
 			if (!key || !item.wrong) continue;
 			const idx = list.findIndex((s) => compactQuestion(s.title) === key);
-			if (idx === -1) {
-				list.unshift({ title: item.title, wrongs: [item.wrong], at: now });
-			} else {
-				const prev = list[idx];
-				const wrongs = Array.isArray(prev.wrongs) ? prev.wrongs.slice() : [];
-				if (!wrongs.includes(item.wrong)) wrongs.push(item.wrong);
-				list[idx] = { ...prev, title: item.title, wrongs: wrongs.slice(-8), at: now };
+			// 合并：本地这份记录 + 另一份（tab / 全局）+ 本轮，历次错答一个都不丢
+			const merged: string[] = [];
+			const push = (w: string) => {
+				if (w && !merged.includes(w)) merged.push(w);
+			};
+			if (idx !== -1 && Array.isArray(list[idx].wrongs)) list[idx].wrongs.forEach(push);
+			for (const o of others) {
+				if (!o || !Array.isArray(o.wrongs)) continue;
+				if (compactQuestion(o.title) !== key) continue;
+				o.wrongs.forEach(push);
 			}
+			push(item.wrong);
+			const wrongs = merged.slice(-30);
+			if (idx === -1) list.unshift({ title: item.title, wrongs, at: now });
+			else list[idx] = { ...list[idx], title: item.title, wrongs, at: now };
 		}
 		return list.slice(0, 500);
 	};
 
 	const tabStore = (((await $store.getTab(ZHS_MASTERY_WRONG_KEY)) || []) as MasteryWrongItem[]) || [];
-	await setTabVerified(ZHS_MASTERY_WRONG_KEY, apply(tabStore));
-
 	const globalStore = (($store.get(ZHS_MASTERY_WRONG_KEY) as MasteryWrongItem[]) || []) as MasteryWrongItem[];
-	$store.set(ZHS_MASTERY_WRONG_KEY, apply(globalStore));
+	const nextTab = apply(tabStore, globalStore);
+	await setTabVerified(ZHS_MASTERY_WRONG_KEY, nextTab);
+
+	const nextGlobal = apply(globalStore, nextTab);
+	$store.set(ZHS_MASTERY_WRONG_KEY, nextGlobal);
 }
 
-/** 查这道题以前答错时选过什么；没有记录返回 undefined */
+/** 查这道题以前答错时选过什么（tab、全局、前几轮的记录全部合并）；没有记录返回 undefined */
 async function lookupMasteryWrongAnswer(title: string): Promise<MasteryWrongItem | undefined> {
 	const key = compactQuestion(title);
 	if (!key) return undefined;
 
 	const tabStore = (((await $store.getTab(ZHS_MASTERY_WRONG_KEY)) || []) as MasteryWrongItem[]) || [];
 	const globalStore = (($store.get(ZHS_MASTERY_WRONG_KEY) as MasteryWrongItem[]) || []) as MasteryWrongItem[];
-	const found = matchMasteryRecord([...tabStore, ...globalStore], key);
-	if (!found || !Array.isArray(found.wrongs) || found.wrongs.length === 0) return undefined;
-	return found;
+	const store = [...tabStore, ...globalStore];
+	const found = matchMasteryRecord(store, key);
+	if (!found) return undefined;
+
+	const foundKey = compactQuestion(found.title);
+	const wrongs: string[] = [];
+	for (const s of store) {
+		if (!s || !Array.isArray(s.wrongs)) continue;
+		// 同一道题的各份记录（包括前几轮留下的）都并进来
+		if (!matchMasteryRecord([s], foundKey)) continue;
+		for (const w of s.wrongs) {
+			if (w && !wrongs.includes(w)) wrongs.push(w);
+		}
+	}
+	if (wrongs.length === 0) return undefined;
+	return { ...found, wrongs: wrongs.slice(-30) };
 }
 
 /**
@@ -572,6 +594,7 @@ async function lookupMasteryWrongAnswer(title: string): Promise<MasteryWrongItem
  *
  * 通过 AI 用户提示词模板里的 `${reanswerHint}` 占位符注入（没传时替换成空串）；
  * 解析页没写出正确选项的错题就是靠这条提示让 AI 重新思考，而不是沿用原来的错误答案。
+ * 前面做过几轮时，每一轮选错的答案都会列出来。
  */
 function buildMasteryReanswerHint(wrongItem: MasteryWrongItem, optionEls: HTMLElement[]): string {
 	const describe = (letters: string) =>
@@ -584,11 +607,12 @@ function buildMasteryReanswerHint(wrongItem: MasteryWrongItem, optionEls: HTMLEl
 				return text ? `${ch}. ${text}` : ch;
 			})
 			.join('；');
-	const attempts = wrongItem.wrongs.map((w) => describe(w)).join(' / ');
+	const rounds = wrongItem.wrongs.slice(-20);
+	const attempts = rounds.map((w, i) => `第 ${i + 1} 次选的是 ${describe(w)}`).join('；');
 	return (
-		`【订正提示】这道题之前已经做过且被判为错误，原来选过的答案是：${attempts}。` +
+		`【订正提示】这道题前面已经做过并答错了 ${rounds.length} 次，历次选过的错误答案是：${attempts}。` +
 		`本次是重新作答，请重新独立思考、认真审题后给出正确答案；` +
-		`不得再次给出上面列出的错误答案，必须换一个不同的答案。\n`
+		`以上列出的错误答案都不能再选，必须给出一个与之前所有错误答案都不同的正确答案。\n`
 	);
 }
 

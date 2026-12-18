@@ -11643,29 +11643,42 @@ ${options.note}`;
     if (items2.length === 0)
       return;
     const now2 = Date.now();
-    const apply = (store2) => {
+    const apply = (store2, others) => {
       const list = store2.slice();
       for (const item of items2) {
         const key = compactQuestion(item.title);
         if (!key || !item.wrong)
           continue;
         const idx = list.findIndex((s) => compactQuestion(s.title) === key);
-        if (idx === -1) {
-          list.unshift({ title: item.title, wrongs: [item.wrong], at: now2 });
-        } else {
-          const prev = list[idx];
-          const wrongs = Array.isArray(prev.wrongs) ? prev.wrongs.slice() : [];
-          if (!wrongs.includes(item.wrong))
-            wrongs.push(item.wrong);
-          list[idx] = { ...prev, title: item.title, wrongs: wrongs.slice(-8), at: now2 };
+        const merged = [];
+        const push = (w) => {
+          if (w && !merged.includes(w))
+            merged.push(w);
+        };
+        if (idx !== -1 && Array.isArray(list[idx].wrongs))
+          list[idx].wrongs.forEach(push);
+        for (const o of others) {
+          if (!o || !Array.isArray(o.wrongs))
+            continue;
+          if (compactQuestion(o.title) !== key)
+            continue;
+          o.wrongs.forEach(push);
         }
+        push(item.wrong);
+        const wrongs = merged.slice(-30);
+        if (idx === -1)
+          list.unshift({ title: item.title, wrongs, at: now2 });
+        else
+          list[idx] = { ...list[idx], title: item.title, wrongs, at: now2 };
       }
       return list.slice(0, 500);
     };
     const tabStore = await lib.$store.getTab(ZHS_MASTERY_WRONG_KEY) || [];
-    await setTabVerified(ZHS_MASTERY_WRONG_KEY, apply(tabStore));
     const globalStore = lib.$store.get(ZHS_MASTERY_WRONG_KEY) || [];
-    lib.$store.set(ZHS_MASTERY_WRONG_KEY, apply(globalStore));
+    const nextTab = apply(tabStore, globalStore);
+    await setTabVerified(ZHS_MASTERY_WRONG_KEY, nextTab);
+    const nextGlobal = apply(globalStore, nextTab);
+    lib.$store.set(ZHS_MASTERY_WRONG_KEY, nextGlobal);
   }
   async function lookupMasteryWrongAnswer(title) {
     const key = compactQuestion(title);
@@ -11673,10 +11686,25 @@ ${options.note}`;
       return void 0;
     const tabStore = await lib.$store.getTab(ZHS_MASTERY_WRONG_KEY) || [];
     const globalStore = lib.$store.get(ZHS_MASTERY_WRONG_KEY) || [];
-    const found = matchMasteryRecord([...tabStore, ...globalStore], key);
-    if (!found || !Array.isArray(found.wrongs) || found.wrongs.length === 0)
+    const store2 = [...tabStore, ...globalStore];
+    const found = matchMasteryRecord(store2, key);
+    if (!found)
       return void 0;
-    return found;
+    const foundKey = compactQuestion(found.title);
+    const wrongs = [];
+    for (const s of store2) {
+      if (!s || !Array.isArray(s.wrongs))
+        continue;
+      if (!matchMasteryRecord([s], foundKey))
+        continue;
+      for (const w of s.wrongs) {
+        if (w && !wrongs.includes(w))
+          wrongs.push(w);
+      }
+    }
+    if (wrongs.length === 0)
+      return void 0;
+    return { ...found, wrongs: wrongs.slice(-30) };
   }
   function buildMasteryReanswerHint(wrongItem, optionEls) {
     const describe = (letters) => letters.split("").map((ch) => {
@@ -11685,8 +11713,9 @@ ${options.note}`;
       const text = rawText.replace(/^[A-F][.．、\s]+/i, "").slice(0, 60);
       return text ? `${ch}. ${text}` : ch;
     }).join("；");
-    const attempts = wrongItem.wrongs.map((w) => describe(w)).join(" / ");
-    return `【订正提示】这道题之前已经做过且被判为错误，原来选过的答案是：${attempts}。本次是重新作答，请重新独立思考、认真审题后给出正确答案；不得再次给出上面列出的错误答案，必须换一个不同的答案。
+    const rounds = wrongItem.wrongs.slice(-20);
+    const attempts = rounds.map((w, i) => `第 ${i + 1} 次选的是 ${describe(w)}`).join("；");
+    return `【订正提示】这道题前面已经做过并答错了 ${rounds.length} 次，历次选过的错误答案是：${attempts}。本次是重新作答，请重新独立思考、认真审题后给出正确答案；以上列出的错误答案都不能再选，必须给出一个与之前所有错误答案都不同的正确答案。
 `;
   }
   async function countMasteryAnswers() {
