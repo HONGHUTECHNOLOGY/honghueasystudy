@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="bcc36bb0-855c-41a8-a59d-31e8ce9716f1";
+var __HH_BRIDGE_KEY__="8194928c-7a23-46cb-bc93-b22552d5118e";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -47693,7 +47693,7 @@ ${lines.join("\n")}`);
   }
   function optionLetters(item) {
     const count = (item.options || "").split("|").filter((s) => s !== "").length || 4;
-    return "ABCDEFGH".slice(0, Math.min(count, 8)).split("");
+    return Array.from({ length: Math.min(count, 26) }, (_, i) => String.fromCharCode(65 + i));
   }
   function bruteForceHash(hash, key, item) {
     const target = hash.toLowerCase();
@@ -47791,7 +47791,7 @@ ${lines.join("\n")}`);
   function optionTextOf(input) {
     const label = inputLabelText(input);
     const value = input.value.trim();
-    if (value && label.startsWith(value)) {
+    if (value && label.startsWith(value) && label.length > value.length) {
       return label.slice(value.length).replace(/^[.、．:：\s]+/, "");
     }
     return label.replace(/^[A-Za-z][.、．]?\s*/, "");
@@ -47939,7 +47939,7 @@ ${lines.join("\n")}`);
     }
   }
   async function clickWithDialogs(btn, done, timeoutMs = 15e3) {
-    const w = window;
+    const w = window.unsafeWindow || window;
     const originalConfirm = w.confirm;
     const originalAlert = w.alert;
     w.confirm = () => true;
@@ -47980,7 +47980,7 @@ ${lines.join("\n")}`);
         await lib.$.sleep(300);
       }
     }
-    async waitForPaper(timeoutMs = 3e4) {
+    async waitForPaper(timeoutMs = 6e4) {
       const storageKey = this.options.mode === "exam" ? "exam_userInfo" : "practice_userInfo";
       const start2 = Date.now();
       while (Date.now() - start2 < timeoutMs) {

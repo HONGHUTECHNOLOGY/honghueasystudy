@@ -168,7 +168,7 @@ function normalizeJudgement(raw: string): '正确' | '错误' | undefined {
 
 function optionLetters(item: ShouQuestion) {
 	const count = (item.options || '').split('|').filter((s) => s !== '').length || 4;
-	return 'ABCDEFGH'.slice(0, Math.min(count, 8)).split('');
+	return Array.from({ length: Math.min(count, 26) }, (_, i) => String.fromCharCode(65 + i));
 }
 
 /**
@@ -292,7 +292,8 @@ function findShouBankEntry(key: ShouSectionKey, title: string): ShouBankEntry | 
 function optionTextOf(input: HTMLInputElement) {
 	const label = inputLabelText(input);
 	const value = input.value.trim();
-	if (value && label.startsWith(value)) {
+	// 判断题的 value 与选项文本相同（正确/错误），不能把整段文本当成字母前缀剥掉
+	if (value && label.startsWith(value) && label.length > value.length) {
 		return label.slice(value.length).replace(/^[.、．:：\s]+/, '');
 	}
 	return label.replace(/^[A-Za-z][.、．]?\s*/, '');
@@ -457,7 +458,9 @@ async function applyStandardAnswer(key: ShouSectionKey, item: ShouQuestion, root
 
 /** 自动确认页面上的 confirm / 屏蔽 alert，直到提交完成 */
 async function clickWithDialogs(btn: HTMLElement, done: () => boolean, timeoutMs = 15000) {
-	const w = window as any;
+	// 扩展运行在沙箱 window 中，页面内联事件（提交按钮）调用的是真实 window 的 confirm/alert，
+	// 必须通过 unsafeWindow 替换真实页面上的弹窗，否则自动提交会被 confirm 阻塞
+	const w = ((window as any).unsafeWindow || window) as any;
 	const originalConfirm = w.confirm;
 	const originalAlert = w.alert;
 	w.confirm = () => true;
@@ -509,7 +512,7 @@ class ShouExamWorker extends CommonEventEmitter<WorkerEvents> {
 		}
 	}
 
-	private async waitForPaper(timeoutMs = 30000) {
+	private async waitForPaper(timeoutMs = 60000) {
 		const storageKey = this.options.mode === 'exam' ? 'exam_userInfo' : 'practice_userInfo';
 		const start = Date.now();
 		while (Date.now() - start < timeoutMs) {
