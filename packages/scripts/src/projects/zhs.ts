@@ -2487,6 +2487,10 @@ class HikeV2 extends StudyVideoH5 implements ZHSProcessor {
  * ========================================================================== */
 
 const ZHS_QA_SESSION_KEY = 'zhs.qa.auto.session.v1';
+/** 自动回答节奏：页面切换/列表加载后多等一会儿，避免页面还没渲染完就被脚本操作 */
+const ZHS_QA_PAGE_SETTLE_MS = 1200;
+const ZHS_QA_TAB_SETTLE_MS = 1500;
+const ZHS_QA_ACTION_SETTLE_MS = 700;
 
 type ZhsQaSession = {
 	active: boolean;
@@ -2498,6 +2502,10 @@ type ZhsQaSession = {
 	visited: string[];
 	current: { qid: string; title: string } | null;
 	homeHash: string;
+	/** 当前正在处理的问题列表 tab 下标（0热门 1最新 2精华 3话题讨论，助教可能还有4我的班级） */
+	tabIndex: number;
+	/** 本次会话里已经翻到底的列表 tab 下标 */
+	exhaustedTabs: number[];
 	status: string;
 };
 
@@ -2519,7 +2527,7 @@ function ensureZhsQaWatchdog() {
 			return;
 		}
 		handleZhsQaRoute();
-	}, 800);
+	}, 1200);
 }
 
 function clearZhsQaWatchdog() {
@@ -2548,6 +2556,16 @@ function readZhsQaSession(): ZhsQaSession | null {
 					? { qid: String(data.current.qid), title: String(data.current.title || '') }
 					: null,
 			homeHash: String(data.homeHash || ''),
+			tabIndex: Math.max(0, Math.floor(Number(data.tabIndex) || 0)),
+			exhaustedTabs: Array.isArray(data.exhaustedTabs)
+				? Array.from(
+						new Set(
+							data.exhaustedTabs
+								.map((n: any) => Math.floor(Number(n)))
+								.filter((n: number) => Number.isFinite(n) && n >= 0)
+						)
+					)
+				: [],
 			status: String(data.status || '')
 		};
 	} catch {
@@ -2590,11 +2608,38 @@ function zhsQaHomeHashFromDetail(): string {
 }
 
 function findZhsQaListVm(): any {
-	const el = document.querySelector('.question-list-container');
+	// 空列表时 .question-list-container（el-scrollbar）可能不渲染，用外层 .qa-list-container 兜底
+	const el =
+		document.querySelector('.question-list-container') || document.querySelector('.qa-list-container');
 	if (!el) return undefined;
 	let vm: any = (el as any).__vue__;
-	while (vm && vm.$options.name !== 'QaList') vm = vm.$parent;
-	return vm && vm.$options.name === 'QaList' ? vm : undefined;
+	while (vm && vm.$parent && (!vm.$options || vm.$options.name !== 'QaList')) vm = vm.$parent;
+	return vm && vm.$options && vm.$options.name === 'QaList' ? vm : undefined;
+}
+
+function zhsQaTabList(vm: any): string[] {
+	return vm && Array.isArray(vm.tabList) && vm.tabList.length ? vm.tabList.map((x: any) => String(x)) : [];
+}
+
+function zhsQaTabCount(vm: any): number {
+	return Math.max(4, zhsQaTabList(vm).length || 4);
+}
+
+function zhsQaTabName(vm: any, index: number): string {
+	const list = zhsQaTabList(vm);
+	return list[index] || `列表 ${index + 1}`;
+}
+
+/** 当前页面高亮的列表 tab 下标（拿不到 Vue 状态时退回读 DOM） */
+function zhsQaCurrentTabIndex(vm?: any): number {
+	if (vm && Number.isFinite(Number(vm.selectedIndex))) {
+		return Math.max(0, Math.floor(Number(vm.selectedIndex)));
+	}
+	const tabs = Array.from(document.querySelectorAll<HTMLElement>('.qa-list-container .tab-container .tab-item'));
+	for (let i = 0; i < tabs.length; i++) {
+		if (tabs[i].classList.contains('active')) return i;
+	}
+	return 0;
 }
 
 function findZhsQaDetailVm(): any {
@@ -2804,6 +2849,7 @@ function startZhsQaSession(script: any) {
 	}
 	const maxCount = Math.max(1, Math.floor(Number(script?.cfg?.maxCount) || 1));
 	const likeSelf = script?.cfg?.likeSelf !== false;
+	const currentTab = route.kind === 'home' ? zhsQaCurrentTabIndex(findZhsQaListVm()) : 0;
 	const session: ZhsQaSession = {
 		active: true,
 		maxCount,
@@ -2814,6 +2860,8 @@ function startZhsQaSession(script: any) {
 		visited: [],
 		current: null,
 		homeHash,
+		tabIndex: currentTab,
+		exhaustedTabs: [],
 		status: '准备开始自动回答…'
 	};
 	saveZhsQaSession(session);
@@ -2871,6 +2919,74 @@ async function backZhsQaHome() {
 	}
 }
 
+/** 切换问题列表 tab 并等待该列表加载完成 */
+async function zhsQaSwitchToTab(targetIndex: number): Promise<any> {
+	const before = findZhsQaListVm();
+	if (!before) return undefined;
+	const total = zhsQaTabCount(before);
+	const idx = Math.min(Math.max(0, Math.floor(targetIndex)), total - 1);
+	try {
+		if (zhsQaCurrentTabIndex(before) !== idx) {
+			if (typeof before.handleTab === 'function') before.handleTab(idx);
+			else {
+				const tabs = Array.from(
+					document.querySelectorAll<HTMLElement>('.qa-list-container .tab-container .tab-item')
+				);
+				if (tabs[idx]) trustedClick(tabs[idx]);
+			}
+		} else if (typeof before.reloadDataList === 'function') {
+			before.reloadDataList();
+		}
+	} catch (e) {}
+	await $.sleep(400);
+	const vm = await waitFor(
+		() => {
+			const v = findZhsQaListVm();
+			if (!v) return undefined;
+			if (zhsQaCurrentTabIndex(v) !== idx) return undefined;
+			if (v.loading) return undefined;
+			if (Array.isArray(v.questionList) && v.questionList.length > 0) return v;
+			if (v.isEmpty === true || v.noMore === true) return v;
+			return undefined;
+		},
+		{ timeout_seconds: 25, check_period_ms: 400 }
+	);
+	if (vm) await $.sleep(ZHS_QA_TAB_SETTLE_MS);
+	return vm;
+}
+
+/** 标记当前列表已看完，并切换到下一个还没看完的列表 */
+async function zhsQaMarkTabExhaustedAndSwitch(
+	vm: any,
+	currentTab: number
+): Promise<'switched' | 'none' | 'failed'> {
+	const total = zhsQaTabCount(vm);
+	const cur = Math.max(0, Math.min(total - 1, currentTab));
+	const curName = zhsQaTabName(vm, cur);
+	let nextIdx = -1;
+	updateZhsQaSession((s) => {
+		if (!s.exhaustedTabs.includes(cur)) s.exhaustedTabs.push(cur);
+		for (let off = 1; off <= total; off++) {
+			const idx = (cur + off) % total;
+			if (!s.exhaustedTabs.includes(idx)) {
+				nextIdx = idx;
+				break;
+			}
+		}
+		if (nextIdx >= 0) {
+			s.tabIndex = nextIdx;
+			s.status = `「${curName}」列表已看完，正在切换到「${zhsQaTabName(vm, nextIdx)}」列表…`;
+		} else {
+			s.status = `所有问题列表都已看完（已答 ${s.doneCount} 题，跳过 ${s.skipped} 题）`;
+		}
+	});
+	refreshZhsQaPanel();
+	if (nextIdx < 0) return 'none';
+	$console.info(`[课程问答] 切换问题列表：${curName} → ${zhsQaTabName(vm, nextIdx)}`);
+	const switched = await zhsQaSwitchToTab(nextIdx);
+	return switched ? 'switched' : 'failed';
+}
+
 /** 列表页：挑一道没处理过的问题，切到详情页 */
 async function runZhsQaHomeFlow() {
 	if (zhsQaRoute().kind !== 'home') return;
@@ -2899,17 +3015,38 @@ async function runZhsQaHomeFlow() {
 				() => {
 					const v = findZhsQaListVm();
 					if (!v) return undefined;
+					if (v.loading) return undefined;
 					if (Array.isArray(v.questionList) && v.questionList.length > 0) return v;
 					if (v.isEmpty === true || v.noMore === true) return v;
 					return undefined;
 				},
-				{ timeout_seconds: 25, check_period_ms: 300 }
+				{ timeout_seconds: 30, check_period_ms: 400 }
 			);
 			if (!vm) {
 				finishZhsQaSession('问题列表加载超时，已停止自动回答');
 				return;
 			}
 			if (zhsQaRoute().kind !== 'home') return;
+			const totalTabs = zhsQaTabCount(vm);
+			const currentTab = Math.min(totalTabs - 1, zhsQaCurrentTabIndex(vm));
+			const desiredTab = Math.min(totalTabs - 1, Math.max(0, session.tabIndex));
+			if (currentTab !== desiredTab) {
+				// 从详情返回列表后页面默认回到「热门」，自动切回会话正在处理的列表
+				updateZhsQaSession((s) => {
+					s.status = `正在切换到「${zhsQaTabName(vm, desiredTab)}」列表…`;
+				});
+				refreshZhsQaPanel();
+				const switched = await zhsQaSwitchToTab(desiredTab);
+				if (!switched) {
+					finishZhsQaSession('切换问题列表超时，已停止自动回答');
+					return;
+				}
+				loadMoreAttempts = 0;
+				listReloadAttempts = 0;
+				continue;
+			}
+			// 列表刚渲染出来再缓一下，避免页面还没完成渲染就点进题目
+			await $.sleep(500);
 			const list: any[] = Array.isArray(vm.questionList) ? vm.questionList : [];
 			if (list.length === 0) {
 				// 从详情页返回列表页时，页面自身可能停在「空列表 + 没有更多了」的异常状态，
@@ -2917,7 +3054,7 @@ async function runZhsQaHomeFlow() {
 				if (listReloadAttempts < 2 && typeof vm.reloadDataList === 'function') {
 					listReloadAttempts++;
 					updateZhsQaSession((s) => {
-						s.status = '正在刷新问题列表…';
+						s.status = `「${zhsQaTabName(vm, currentTab)}」列表为空，正在刷新问题列表…`;
 					});
 					refreshZhsQaPanel();
 					try {
@@ -2929,38 +3066,71 @@ async function runZhsQaHomeFlow() {
 							if (!v) return undefined;
 							if (v.loading) return undefined;
 							if (Array.isArray(v.questionList) && v.questionList.length > 0) return v;
-							if (v.noMore === true) return true;
+							if (v.isEmpty === true || v.noMore === true) return true;
 							return undefined;
 						},
-						{ timeout_seconds: 12, check_period_ms: 400 }
+						{ timeout_seconds: 15, check_period_ms: 400 }
 					);
+					await $.sleep(ZHS_QA_PAGE_SETTLE_MS);
 					continue;
 				}
-				finishZhsQaSession(`没有可回答的问题了（已答 ${session.doneCount} 题，跳过 ${session.skipped} 题）`);
+				const switched = await zhsQaMarkTabExhaustedAndSwitch(vm, currentTab);
+				if (switched === 'switched') {
+					loadMoreAttempts = 0;
+					listReloadAttempts = 0;
+					continue;
+				}
+				if (switched === 'failed') {
+					finishZhsQaSession('切换问题列表超时，已停止自动回答');
+					return;
+				}
+				finishZhsQaSession(
+					`所有问题列表都已看完（已答 ${session.doneCount} 题，跳过 ${session.skipped} 题）`
+				);
 				return;
 			}
 			const target = list.find(
 				(q) => q && q.questionId != null && !session.visited.includes(String(q.questionId))
 			);
 			if (!target) {
-				if (vm.noMore) {
+				if (vm.noMore === true) {
+					const switched = await zhsQaMarkTabExhaustedAndSwitch(vm, currentTab);
+					if (switched === 'switched') {
+						loadMoreAttempts = 0;
+						listReloadAttempts = 0;
+						continue;
+					}
+					if (switched === 'failed') {
+						finishZhsQaSession('切换问题列表超时，已停止自动回答');
+						return;
+					}
 					finishZhsQaSession(
-						`没有更多可回答的问题了（已答 ${session.doneCount} 题，跳过 ${session.skipped} 题）`
+						`所有问题列表都已看完（已答 ${session.doneCount} 题，跳过 ${session.skipped} 题）`
 					);
 					return;
 				}
 				if (vm.loading) {
-					await $.sleep(800);
+					await $.sleep(1000);
 					continue;
 				}
 				if (loadMoreAttempts >= 5) {
+					const switched = await zhsQaMarkTabExhaustedAndSwitch(vm, currentTab);
+					if (switched === 'switched') {
+						loadMoreAttempts = 0;
+						listReloadAttempts = 0;
+						continue;
+					}
+					if (switched === 'failed') {
+						finishZhsQaSession('切换问题列表超时，已停止自动回答');
+						return;
+					}
 					finishZhsQaSession('没有找到更多可回答的问题（加载更多失败），已停止');
 					return;
 				}
 				loadMoreAttempts++;
 				const before = list.length;
 				updateZhsQaSession((s) => {
-					s.status = '当前列表已处理完，正在加载更多问题…';
+					s.status = `当前列表已处理完，正在加载更多问题…`;
 				});
 				refreshZhsQaPanel();
 				try {
@@ -2970,12 +3140,14 @@ async function runZhsQaHomeFlow() {
 					() => {
 						const v = findZhsQaListVm();
 						if (!v) return undefined;
+						if (v.loading) return undefined;
 						if (Array.isArray(v.questionList) && v.questionList.length > before) return true;
 						if (v.noMore === true) return true;
 						return undefined;
 					},
-					{ timeout_seconds: 10, check_period_ms: 300 }
+					{ timeout_seconds: 15, check_period_ms: 400 }
 				);
+				await $.sleep(ZHS_QA_PAGE_SETTLE_MS);
 				continue;
 			}
 			const qid = String(target.questionId);
@@ -2993,6 +3165,7 @@ async function runZhsQaHomeFlow() {
 				if (!s.homeHash) s.homeHash = location.hash;
 			});
 			refreshZhsQaPanel();
+			await $.sleep(ZHS_QA_ACTION_SETTLE_MS);
 			// 同标签页内 SPA 跳转，避免 window.open 被弹窗拦截
 			location.hash =
 				'#/web/questionDetail/' +
@@ -3049,11 +3222,22 @@ async function submitZhsQaAnswer(
 			},
 			{ timeout_seconds: 5, check_period_ms: 200 }
 		);
+	// 0. 等页面上的「我来回答」按钮/禁言状态渲染出来，避免页面还没加载完就点
+	await waitFor(
+		() => {
+			if (document.querySelector('.my-answer-btn')) return true;
+			const v = findZhsQaDetailVm();
+			if (v && (v.myAnswerBtnShow === false || v.bannedoVisible)) return true;
+			return undefined;
+		},
+		{ timeout_seconds: 8, check_period_ms: 250 }
+	);
 	// 1. 打开回答对话框（点「我来回答」按钮；被禁言/异常时平台会拦截）
 	const openBtn = document.querySelector<HTMLElement>('.my-answer-btn');
 	if (openBtn) trustedClick(openBtn);
 	else if (vm.answerPopShow) vm.answerPopShow();
 	let ta = await waitDialog();
+	if (ta) await $.sleep(350);
 	if (!ta && vm.bannedoVisible) {
 		return { ok: false, fatal: true, message: '账号当前被限制回答（禁言），已停止自动回答' };
 	}
@@ -3069,7 +3253,7 @@ async function submitZhsQaAnswer(
 	const content = answer.replace(/\r\n/g, '\n');
 	ta.focus();
 	setNativeValue(ta, content);
-	await $.sleep(250);
+	await $.sleep(450);
 	let qd = findZhsQaDialogVm();
 	if (!qd) return { ok: false, message: '未找到回答对话框组件' };
 	if (String(qd.inputContent || '').trim() !== content.trim()) {
@@ -3077,7 +3261,7 @@ async function submitZhsQaAnswer(
 			qd.inputContent = content;
 			qd.applyInpt && qd.applyInpt();
 		} catch (e) {}
-		await $.sleep(300);
+		await $.sleep(500);
 	}
 	if (String(qd.inputContent || '').trim() !== content.trim()) {
 		return { ok: false, message: '回答内容写入失败' };
@@ -3278,13 +3462,17 @@ async function runZhsQaDetailFlow() {
 		const vm = await waitFor(
 			() => {
 				const v = findZhsQaDetailVm();
-				if (!v || !v.questionInfo) return undefined;
+				if (!v || !v.questionInfo || !Object.keys(v.questionInfo).length) return undefined;
 				if (v.qid && String(v.qid) !== String(qid)) return undefined;
+				if (v.loading === true) return undefined;
 				return v;
 			},
-			{ timeout_seconds: 25, check_period_ms: 300 }
+			{ timeout_seconds: 30, check_period_ms: 400 }
 		);
 		if (!vm) throw new Error('问题详情加载超时');
+		if (zhsQaRoute().kind !== 'detail' || zhsQaRoute().qid !== qid) return;
+		// 详情组件出现后再等页面内容渲染稳定
+		await $.sleep(ZHS_QA_PAGE_SETTLE_MS);
 		if (zhsQaRoute().kind !== 'detail' || zhsQaRoute().qid !== qid) return;
 		const qi = vm.questionInfo || {};
 		const title = String(qi.content || session.current.title || '').trim();
@@ -3395,6 +3583,8 @@ async function runZhsQaDetailFlow() {
 
 		// 5. 给自己点赞
 		if (s.likeSelf) {
+			// 发布成功后回答列表是异步刷新的，稍等一下再点赞
+			await $.sleep(1000);
 			updateZhsQaSession((x) => {
 				x.status = `正在给自己的回答点赞：${zhsQaShortTitle(title)}`;
 			});
@@ -3417,7 +3607,7 @@ async function runZhsQaDetailFlow() {
 			});
 		}
 		refreshZhsQaPanel();
-		await $.sleep(600);
+		await $.sleep(1200);
 		await backZhsQaHome();
 	} catch (e: any) {
 		const message = (e && e.message) || String(e);
@@ -6377,6 +6567,7 @@ export const ZHSProject = Project.create({
 					defaultValue: $ui.notes([
 						'脚本不会自动运行：设置好回答上限后，点击下方「开始自动回答」才会开始。',
 						'流程：逐个进入问题 → 若自己已回答过则跳过 → 否则用 AI 生成 400 字以内的简洁回答并发布 → 发布后给自己的回答点赞 → 回到列表继续下一题。',
+						'当前列表（热门/最新/精华/话题讨论等）处理完后会自动切换到其他列表继续找题。',
 						'回答数量达到「回答上限数量」后自动停止，可随时点击按钮手动停止。',
 						'使用前请先在 AI 设置中配置并启用「AI答题」。'
 					]).outerHTML
