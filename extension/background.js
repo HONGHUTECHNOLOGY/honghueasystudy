@@ -122,95 +122,27 @@ async function getMainWorldCode() {
 }
 
 async function doEnsureMainWorldScript(force) {
-	// ① 首选：chrome.scripting 注册 MAIN world（不需要「允许用户脚本」开关）
+	/**
+	 * MAIN world 已改为 manifest.json 里的静态 content_script（world: "MAIN"）。
+	 *
+	 * 之前靠后台 SW 启动后再 chrome.scripting.registerContentScripts 注册：
+	 * 浏览器恢复旧标签页/桌面端启动时，页面可能早于 SW 完成注册就开始加载，
+	 * 动态注册的 MAIN world 脚本会漏注入。isolated 的回退注入又依赖 SW 响应，
+	 * 用户看到的现象就是「面板没出现，手动刷新一下才有」。
+	 *
+	 * 静态声明由浏览器在 document_start 保证注入，不存在启动竞态。
+	 * 这里只负责清掉旧版本持久化下来的动态注册/用户脚本注册，避免同一份代码跑两遍。
+	 */
 	try {
-		await registerViaScripting(force);
-		injectionMode = 'scripting';
-		clearUserScriptsRegistration();
-		console.log('[鸿鹄易学] MAIN world 注入已通过 chrome.scripting 注册');
-		return;
+		if (chrome.scripting && chrome.scripting.unregisterContentScripts) {
+			await chrome.scripting.unregisterContentScripts({ ids: [MAIN_CS_ID] });
+		}
 	} catch (e) {
-		console.warn(
-			'[鸿鹄易学] chrome.scripting 注册 MAIN world 失败，尝试 userScripts:',
-			e && e.message ? e.message : e
-		);
+		/* 本来就没注册 */
 	}
-
-	// ② 退回 chrome.userScripts（仅旧内核 path，且需要用户开启开关）
-	// Chrome 137- 在未开启开发者模式时，读取 chrome.userScripts 本身就会抛错
-	let userScripts;
-	try {
-		userScripts = chrome.userScripts;
-	} catch (e) {
-		injectionMode = 'fallback';
-		return;
-	}
-	if (!userScripts || !userScripts.register) {
-		injectionMode = 'fallback';
-		return;
-	}
-
-	try {
-		if (!force) {
-			try {
-				const existing = await userScripts.getScripts({ ids: [MAIN_SCRIPT_ID] });
-				if (existing && existing.length) {
-					injectionMode = 'userScripts';
-					return;
-				}
-			} catch (e) {
-				/* getScripts 不可用时继续尝试注册 */
-			}
-		}
-
-		const manifest = chrome.runtime.getManifest();
-		const matches = [];
-		(manifest.content_scripts || []).forEach(function (cs) {
-			(cs.matches || []).forEach(function (m) {
-				if (matches.indexOf(m) < 0) matches.push(m);
-			});
-		});
-		if (!matches.length) {
-			injectionMode = 'fallback';
-			return;
-		}
-
-		const code = await getMainWorldCode();
-
-		try {
-			await userScripts.configureWorld({
-				csp: "script-src 'self' 'unsafe-inline' 'unsafe-eval' *",
-				messaging: true
-			});
-		} catch (e) {
-			/* MAIN world 不一定支持 csp 配置，忽略 */
-		}
-
-		try {
-			await userScripts.unregister({ ids: [MAIN_SCRIPT_ID] });
-		} catch (e) {
-			/* 之前未注册 */
-		}
-
-		await userScripts.register([
-			{
-				id: MAIN_SCRIPT_ID,
-				js: [{ code }],
-				matches: matches,
-				runAt: 'document_start',
-				allFrames: true,
-				world: 'MAIN'
-			}
-		]);
-		injectionMode = 'userScripts';
-		console.log('[鸿鹄易学] userScripts MAIN 注入已注册');
-	} catch (e) {
-		injectionMode = 'fallback';
-		console.warn(
-			'[鸿鹄易学] userScripts 不可用，回退到 script 注入:',
-			e && e.message ? e.message : e
-		);
-	}
+	clearUserScriptsRegistration();
+	injectionMode = 'manifest';
+	console.log('[鸿鹄易学] MAIN world 已由 manifest 静态注入');
 }
 
 chrome.runtime.onInstalled.addListener(function () {
