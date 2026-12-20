@@ -898,6 +898,7 @@ export const BackgroundProject = Project.create({
 					ZHSProject.scripts['gxk-work'],
 					ZHSProject.scripts['xnk-work'],
 					ZHSProject.scripts['hike-work'],
+					ZHSProject.scripts['hike-homework'],
 					ZHSProject.scripts['smart-work'],
 					ZHSProject.scripts['smart-exam'],
 					ZHSProject.scripts['xnk-work'],

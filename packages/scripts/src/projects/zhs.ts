@@ -5316,6 +5316,9 @@ export const ZHSProject = Project.create({
 		'hike-homework': new Script({
 			matches: [
 				['AI教学中心-题目作业', '/stu/answer-homework'],
+				// 考试答题页一般是 exam-details 详情页点「开始考试」后 SPA 路由（pushState）进来的，
+				// 提前在详情页匹配并等待 .question-item 出现，避免只依赖路由回调而漏掉启动时机
+				['AI教学中心-考试详情', '/stu-exam/exam-details'],
 				['AI教学中心-考试答题', '/stu-exam/answer-exam']
 			],
 			name: '教学空间-AI智慧课程-作业/考试答题脚本',
@@ -5345,22 +5348,45 @@ export const ZHSProject = Project.create({
 					attrs: { type: 'checkbox', title: '仅在考试答题页生效：全部题目作答完成且没有漏题时自动提交试卷' }
 				}
 			},
-			async oncomplete() {
-				// 检查是否为软件环境
-				CommonProject.scripts.render.methods.pin(this);
+			methods() {
+				return {
+					/**
+					 * 进入答题页并启动答题流程。
+					 *
+					 * 直接打开/刷新答题页时由 oncomplete 触发；
+					 * 从考试详情页点「开始考试」是 SPA 路由（pushState/replaceState）跳到答题页的，
+					 * 加载时脚本还没匹配上，框架只会对「新匹配到的脚本」回调 onhistorychanged，
+					 * 所以这里也要接一下，否则整场考试不会自动答题。
+					 */
+					startWork: async () => {
+						if (hikeHomeworkStarted) return;
+						hikeHomeworkStarted = true;
 
-				await waitForElement('.question-item');
+						// 置顶当前脚本
+						CommonProject.scripts.render.methods.pin(this);
 
-				commonWork(this, {
-					workerProvider: (opts) => {
-						return hikeHomework(undefined, opts, {
-							autoSubmit: !!this.cfg.autoSubmit,
-							retryTimes: Number(this.cfg.retryTimes ?? 2)
+						await waitForElement('.question-item');
+
+						commonWork(this, {
+							workerProvider: (opts) => {
+								return hikeHomework(undefined, opts, {
+									autoSubmit: !!this.cfg.autoSubmit,
+									retryTimes: Number(this.cfg.retryTimes ?? 2)
+								});
+							},
+							enable_control_panel: true,
+							start_delay_seconds: this.cfg.workDelay ?? 3
 						});
-					},
-					enable_control_panel: true,
-					start_delay_seconds: this.cfg.workDelay ?? 3
-				});
+					}
+				};
+			},
+			oncomplete() {
+				this.methods.startWork();
+			},
+			onhistorychanged(type) {
+				if (type === 'pushed' || type === 'replaced') {
+					this.methods.startWork?.();
+				}
 			}
 		})
 	}
@@ -6962,6 +6988,9 @@ function hikeWork(
 
 	return worker;
 }
+
+/** 本页是否已经进入过 hike-homework 答题流程（oncomplete 与 onhistorychanged 可能先后触发，避免重复启动） */
+let hikeHomeworkStarted = false;
 
 function hikeHomework(
 	remotePage: RemotePage | undefined,

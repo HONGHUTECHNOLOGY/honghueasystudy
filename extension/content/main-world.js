@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-var __HH_BRIDGE_KEY__="8194928c-7a23-46cb-bc93-b22552d5118e";
+var __HH_BRIDGE_KEY__="0dc35891-57d9-4d76-97f7-cafc19dfb2b8";
 /* 鸿鹄易学 · MAIN world 运行时（ScriptCat 风格）
  *
  * 本文件由 background.js 通过 chrome.userScripts.register({ world: "MAIN" })
@@ -7419,6 +7419,7 @@ ${options.note}`;
             ZHSProject.scripts["gxk-work"],
             ZHSProject.scripts["xnk-work"],
             ZHSProject.scripts["hike-work"],
+            ZHSProject.scripts["hike-homework"],
             ZHSProject.scripts["smart-work"],
             ZHSProject.scripts["smart-exam"],
             ZHSProject.scripts["xnk-work"],
@@ -16061,6 +16062,7 @@ ${options.note}`;
       "hike-homework": new lib.Script({
         matches: [
           ["AI教学中心-题目作业", "/stu/answer-homework"],
+          ["AI教学中心-考试详情", "/stu-exam/exam-details"],
           ["AI教学中心-考试答题", "/stu-exam/answer-exam"]
         ],
         name: "教学空间-AI智慧课程-作业/考试答题脚本",
@@ -16089,21 +16091,37 @@ ${options.note}`;
             attrs: { type: "checkbox", title: "仅在考试答题页生效：全部题目作答完成且没有漏题时自动提交试卷" }
           }
         },
-        async oncomplete() {
-          var _a;
-          CommonProject.scripts.render.methods.pin(this);
-          await waitForElement(".question-item");
-          commonWork(this, {
-            workerProvider: (opts) => {
-              var _a2;
-              return hikeHomework(void 0, opts, {
-                autoSubmit: !!this.cfg.autoSubmit,
-                retryTimes: Number((_a2 = this.cfg.retryTimes) != null ? _a2 : 2)
+        methods() {
+          return {
+            startWork: async () => {
+              var _a;
+              if (hikeHomeworkStarted)
+                return;
+              hikeHomeworkStarted = true;
+              CommonProject.scripts.render.methods.pin(this);
+              await waitForElement(".question-item");
+              commonWork(this, {
+                workerProvider: (opts) => {
+                  var _a2;
+                  return hikeHomework(void 0, opts, {
+                    autoSubmit: !!this.cfg.autoSubmit,
+                    retryTimes: Number((_a2 = this.cfg.retryTimes) != null ? _a2 : 2)
+                  });
+                },
+                enable_control_panel: true,
+                start_delay_seconds: (_a = this.cfg.workDelay) != null ? _a : 3
               });
-            },
-            enable_control_panel: true,
-            start_delay_seconds: (_a = this.cfg.workDelay) != null ? _a : 3
-          });
+            }
+          };
+        },
+        oncomplete() {
+          this.methods.startWork();
+        },
+        onhistorychanged(type) {
+          var _a, _b;
+          if (type === "pushed" || type === "replaced") {
+            (_b = (_a = this.methods).startWork) == null ? void 0 : _b.call(_a);
+          }
         }
       })
     }
@@ -17289,6 +17307,7 @@ ${options.note}`;
     })();
     return worker;
   }
+  let hikeHomeworkStarted = false;
   function hikeHomework(remotePage, { answererWrappers, period, thread, answerSeparators }, options = {}) {
     const isExam2 = location.pathname.includes("/stu-exam/answer-exam");
     lib.$message.info({ content: isExam2 ? "开始考试答题" : "开始作业" });
