@@ -86,6 +86,58 @@
 			"run_at": "document_start",
 			"all_frames": true,
 			"world": "ISOLATED"
+		},
+		{
+			"matches": [
+				"*://*.zhihuishu.com/*",
+				"*://*.hike-teaching-center.polymas.com/*",
+				"*://*.icve.com.cn/*",
+				"*://*.ai.icve.com.cn/*",
+				"*://*.course.icve.com.cn/*",
+				"*://*.zjy2.icve.com.cn/*",
+				"*://*.zyk.icve.com.cn/*",
+				"*://*.courshare.cn/*",
+				"*://*.webtrn.cn/*",
+				"*://*.yuketang.cn/*",
+				"*://*.xuetangx.com/*",
+				"*://*.gdufemooc.cn/*",
+				"*://*.unipus.cn/*",
+				"*://*.icourse163.org/*",
+				"*://*.yooc.me/*",
+				"*://*.yiban.cn/*",
+				"*://*.chaoxing.com/*",
+				"*://*.edu.cn/*",
+				"*://*.org.cn/*",
+				"*://*.xueyinonline.com/*",
+				"*://*.hnsyu.net/*",
+				"*://*.qutjxjy.cn/*",
+				"*://*.ynny.cn/*",
+				"*://*.hnvist.cn/*",
+				"*://*.fjlecb.cn/*",
+				"*://*.gdhkmooc.com/*",
+				"*://*.cugbonline.cn/*",
+				"*://*.zjelib.cn/*",
+				"*://*.cqrspx.cn/*",
+				"*://*.neauce.com/*",
+				"*://*.zhihui-yun.com/*",
+				"*://*.cqie.cn/*",
+				"*://*.ccqmxx.com/*",
+				"*://*.jxgmxy.com/*",
+				"*://*.jnzyjsxy.cn/*",
+				"*://*.sslibrary.com/*",
+				"*://*.xuexi365.com/*",
+				"*://*.shiep.edu.cn/*",
+				"*://*.fifedu.com/*",
+				"*://*.ow365.cn/*",
+				"*://*.chinahrt.com/*",
+				"*://222.73.57.153/*"
+			],
+			"js": [
+				"content/main-world.js"
+			],
+			"run_at": "document_start",
+			"all_frames": true,
+			"world": "MAIN"
 		}
 	]
 }
