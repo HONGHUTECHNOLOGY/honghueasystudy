@@ -14666,6 +14666,7 @@ ${options.note}`;
               const isExam2 = location.href.includes("doexamination");
               const isWork2 = location.href.includes("dohomework");
               if (!isExam2 && !isWork2) {
+                startedUrl = "";
                 lib.$message.info({ content: "请手动进入作业/考试，如果未开始答题，请尝试刷新页面。", duration: 0 });
                 CommonProject.scripts.render.methods.pin(this);
                 return;
@@ -14739,7 +14740,19 @@ ${options.note}`;
             });
           };
           run();
+          gxkRouteChangeHandler = () => {
+            if (location.href === gxkRouteLastHref)
+              return;
+            gxkRouteLastHref = location.href;
+            run();
+          };
+          if (!gxkRouteWatchTimer) {
+            gxkRouteLastHref = location.href;
+            window.addEventListener("hashchange", () => gxkRouteChangeHandler == null ? void 0 : gxkRouteChangeHandler());
+            gxkRouteWatchTimer = setInterval(() => gxkRouteChangeHandler == null ? void 0 : gxkRouteChangeHandler(), 500);
+          }
           this.on("historychange", () => {
+            gxkRouteLastHref = location.href;
             run();
           });
         }
@@ -16784,6 +16797,9 @@ ${options.note}`;
     }
     return true;
   }
+  let gxkRouteWatchTimer;
+  let gxkRouteLastHref = "";
+  let gxkRouteChangeHandler;
   function gxkWorkAndExam(workInfo, { answererWrappers, period, thread, stopSecondWhenFinish, redundanceWordsText, answerSeparators }) {
     var _a, _b, _c;
     CommonProject.scripts.workResults.methods.init({

@@ -4226,6 +4226,8 @@ export const ZHSProject = Project.create({
 						const isWork = location.href.includes('dohomework');
 
 						if (!isExam && !isWork) {
+							// 回到列表页后释放接管标记：共享课考试打开前要先输入验证码，输入后进入答题页属于同页路由切换
+							startedUrl = '';
 							$message.info({ content: '请手动进入作业/考试，如果未开始答题，请尝试刷新页面。', duration: 0 });
 
 							CommonProject.scripts.render.methods.pin(this);
@@ -4319,9 +4321,24 @@ export const ZHSProject = Project.create({
 				};
 				run();
 				/**
-				 * 当页面从作业考试列表跳转到作业考试页面时，触发的是onhistorychange事件，而不是oncomplete事件。
+				 * 当页面从作业考试列表跳转到作业考试页面时，框架一般会触发 historychange；
+				 * 但共享课考试在列表页点「开始考试」后要先输入验证码，验证通过才切到 doexamination，
+				 * 有时既不走框架的 historychange，也不触发 oncomplete，只能刷新后才检测到。
+				 * 这里额外监听原生 hashchange 并轮询地址变化（兼容 pushState/replaceState），
+				 * 一旦进入答题页路由就立刻接管，无需刷新。
 				 */
+				gxkRouteChangeHandler = () => {
+					if (location.href === gxkRouteLastHref) return;
+					gxkRouteLastHref = location.href;
+					run();
+				};
+				if (!gxkRouteWatchTimer) {
+					gxkRouteLastHref = location.href;
+					window.addEventListener('hashchange', () => gxkRouteChangeHandler?.());
+					gxkRouteWatchTimer = setInterval(() => gxkRouteChangeHandler?.(), 500);
+				}
 				this.on('historychange', () => {
+					gxkRouteLastHref = location.href;
 					run();
 				});
 			}
@@ -6909,6 +6926,11 @@ async function isExamQuestionListBroken(waitMs = 1500): Promise<boolean> {
 /**
  * 共享课的作业和考试
  */
+/** 共享课作业/考试页路由监听（列表页输入验证码后 SPA 进入答题页也自动接管） */
+let gxkRouteWatchTimer: ReturnType<typeof setInterval> | undefined;
+let gxkRouteLastHref = '';
+let gxkRouteChangeHandler: (() => void) | undefined;
+
 function gxkWorkAndExam(
 	workInfo: any,
 	{ answererWrappers, period, thread, stopSecondWhenFinish, redundanceWordsText, answerSeparators }: CommonWorkOptions
