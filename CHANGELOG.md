@@ -1,6 +1,30 @@
 # Changelog
 
 
+## [5.17.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.16.0...v5.17.0) (2026-12-21)
+
+
+### ✨ 新功能
+
+* **ai:** 新增「强制联网搜索」开关，打开后提示词明确要求必须联网搜索查证 ([2dfedea](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/2dfedea5d594150a9e300453d8f3a000ffa7ea8f))
+* **common:** 面板新增「清理题库缓存」按钮 ([bb5213f](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/bb5213f7ac87151519200ca0f72ca606eec93ff1))
+* **zhs:** 新智慧课适配掌握度（熟练度）提升全流程 ([c3c9195](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/c3c91956b86891ca68af65ae05e00e1de6e4a24d))
+* **zhs:** 适配智慧树课程问答自动回答（上限/跳过已答/自动点赞/看门狗与列表刷新） ([f0a987a](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/f0a987afbc855c560cf956ac0251fe1772411317))
+* **zhs:** 问答自动回答支持自动切换全部问题列表并放慢节奏等待页面加载 ([ecbb6b9](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/ecbb6b9123e5aa4a3e2ebdb03bf0f8b131d7767e))
+
+
+### 🐛 问题修复
+
+* **ext:** MAIN world 改为 manifest 静态注入，修复启动后页面板不出现 ([dadbee7](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/dadbee7574dcd10484fbd7773ac0c4113a23e76d))
+* **shou:** 修复思政考试自动交卷弹窗拦截与判断题题库回退 ([02e6c5a](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/02e6c5a2519456b0f10ccc89ca8470144118bb6b))
+* **zhs:** 修复 AI 教学中心考试页 SPA 进入后不自动答题 ([c4b2d7f](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/c4b2d7ff7eda57cd67e09450c7ff95cc4fc88a37))
+* **zhs:** 掌握度重做时把「上次答错误答案」写进 AI 提示词并跳过题库缓存 ([dc5fb5e](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/dc5fb5e0741a98bf2f55d4b3350694b97612c018))
+* **zhs:** 掌握度错题不再从解析文字猜答案，直接交给 AI 重做 ([b565b08](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/b565b084ccbfc9b0d898f74c5ed91685049d56cb))
+* **zhs:** 掌握度错题订正提示合并历轮错误答案，不再只带最近一轮 ([d4084e2](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/d4084e2af884fee0b048a6490266e79a604c243a))
+* **zhs:** 新智慧课解析页从错题解析文字识别正确答案并记录 ([fd0e7bd](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/fd0e7bd074b30331c7510cef69105275b2e71fa1))
+* **zhs:** 智慧课弹窗测验提交后等站点自动关闭，避免关闭图标点击超时 ([c916c64](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/c916c6444a277defe527380f9095c5828a563f96))
+* **zhs:** 答错的题一并从题库缓存中清掉，不再命中错误缓存答案 ([55e388a](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/55e388a8d45797697f20d6fad8446628755f1710))
+
 ## [5.16.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.15.2...v5.16.0) (2026-12-17)
 
 
