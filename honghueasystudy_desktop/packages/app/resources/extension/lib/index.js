@@ -16489,11 +16489,27 @@ ${options.note}`;
           return {
             startWork: async () => {
               var _a;
-              if (hikeHomeworkStarted)
+              if (hikeHomeworkStarted || hikeHomeworkBootstrapping)
                 return;
-              hikeHomeworkStarted = true;
+              hikeHomeworkBootstrapping = true;
               CommonProject.scripts.render.methods.pin(this);
-              await waitForElement(".question-item");
+              const deadline = Date.now() + 30 * 60 * 1e3;
+              let ready = false;
+              while (Date.now() < deadline) {
+                const onAnswerPage = location.pathname.includes("/stu/answer-homework") || location.pathname.includes("/stu-exam/answer-exam");
+                if (onAnswerPage && hasVisibleHikeQuestionItem()) {
+                  ready = true;
+                  break;
+                }
+                await lib.$.sleep(500);
+              }
+              if (!ready) {
+                hikeHomeworkBootstrapping = false;
+                lib.$message.warn({ content: "等待答题页面加载超时，请刷新页面后重试。", duration: 5 });
+                return;
+              }
+              hikeHomeworkStarted = true;
+              hikeHomeworkBootstrapping = false;
               commonWork(this, {
                 workerProvider: (opts) => {
                   var _a2;
@@ -16513,6 +16529,9 @@ ${options.note}`;
         },
         onhistorychanged(type) {
           var _a, _b;
+          if (!location.pathname.includes("/stu/answer-homework") && !location.pathname.includes("/stu-exam/answer-exam")) {
+            hikeHomeworkStarted = false;
+          }
           if (type === "pushed" || type === "replaced") {
             (_b = (_a = this.methods).startWork) == null ? void 0 : _b.call(_a);
           }
@@ -17788,6 +17807,18 @@ ${options.note}`;
     return worker;
   }
   let hikeHomeworkStarted = false;
+  let hikeHomeworkBootstrapping = false;
+  function hasVisibleHikeQuestionItem() {
+    return Array.from(document.querySelectorAll(".question-item")).some((el) => {
+      if (!el.isConnected)
+        return false;
+      const style = window.getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0")
+        return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+  }
   function hikeHomework(remotePage, { answererWrappers, period, thread, answerSeparators }, options = {}) {
     const isExam2 = location.pathname.includes("/stu-exam/answer-exam");
     lib.$message.info({ content: isExam2 ? "开始考试答题" : "开始作业" });
