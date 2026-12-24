@@ -6528,39 +6528,13 @@ export const ZHSProject = Project.create({
 					 * 所以这里也要接一下，否则整场考试不会自动答题。
 					 */
 					startWork: async () => {
-						if (hikeHomeworkStarted || hikeHomeworkBootstrapping) return;
-						hikeHomeworkBootstrapping = true;
+						if (hikeHomeworkStarted) return;
+						hikeHomeworkStarted = true;
 
 						// 置顶当前脚本
 						CommonProject.scripts.render.methods.pin(this);
 
-						/**
-						 * 考试详情页点「开始考试」后可能先弹验证码，输入完才真正进入答题页；
-						 * 这个过程中不一定触发路由回调，而且详情页本身也可能残留隐藏的 .question-item。
-						 * 所以这里自己轮询：必须同时满足「已进入答题页路由」和「题目真实可见」才启动，
-						 * 验证码等待多久都不会丢失启动时机，也不需要在进入考试后再手动刷新一次。
-						 */
-						const deadline = Date.now() + 30 * 60 * 1000;
-						let ready = false;
-						while (Date.now() < deadline) {
-							const onAnswerPage =
-								location.pathname.includes('/stu/answer-homework') ||
-								location.pathname.includes('/stu-exam/answer-exam');
-							if (onAnswerPage && hasVisibleHikeQuestionItem()) {
-								ready = true;
-								break;
-							}
-							await $.sleep(500);
-						}
-
-						if (!ready) {
-							hikeHomeworkBootstrapping = false;
-							$message.warn({ content: '等待答题页面加载超时，请刷新页面后重试。', duration: 5 });
-							return;
-						}
-
-						hikeHomeworkStarted = true;
-						hikeHomeworkBootstrapping = false;
+						await waitForElement('.question-item');
 
 						commonWork(this, {
 							workerProvider: (opts) => {
@@ -6579,13 +6553,6 @@ export const ZHSProject = Project.create({
 				this.methods.startWork();
 			},
 			onhistorychanged(type) {
-				// 离开答题页时复位，便于同一个 SPA 页面里再次进入考试时重新接管
-				if (
-					!location.pathname.includes('/stu/answer-homework') &&
-					!location.pathname.includes('/stu-exam/answer-exam')
-				) {
-					hikeHomeworkStarted = false;
-				}
 				if (type === 'pushed' || type === 'replaced') {
 					this.methods.startWork?.();
 				}
@@ -8275,19 +8242,6 @@ function hikeWork(
 
 /** 本页是否已经进入过 hike-homework 答题流程（oncomplete 与 onhistorychanged 可能先后触发，避免重复启动） */
 let hikeHomeworkStarted = false;
-/** 是否正在等待进入答题页/题目渲染完成（覆盖验证码等待与 SPA 跳转） */
-let hikeHomeworkBootstrapping = false;
-
-/** 判断答题题目是否已经真实渲染可见，排除详情页里残留的隐藏节点 */
-function hasVisibleHikeQuestionItem() {
-	return Array.from(document.querySelectorAll<HTMLElement>('.question-item')).some((el) => {
-		if (!el.isConnected) return false;
-		const style = window.getComputedStyle(el);
-		if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
-		const rect = el.getBoundingClientRect();
-		return rect.width > 0 && rect.height > 0;
-	});
-}
 
 function hikeHomework(
 	remotePage: RemotePage | undefined,
