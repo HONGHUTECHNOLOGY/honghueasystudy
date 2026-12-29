@@ -1,6 +1,15 @@
 # Changelog
 
 
+## [5.17.1](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.17.0...v5.17.1) (2026-12-29)
+
+
+### 🐛 问题修复
+
+* **shou:** 补全近代史题库缺失的84道填空题 ([2837cb8](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/2837cb8385bb8410a229e0f595220aab64705515))
+* **zhs:** 共享课考试输入验证码进入答题页后自动接管，无需刷新 ([d406c21](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/d406c2181204467fe02d4e3fa95581a0cf3e74b4))
+* **zhs:** 智慧树考试输入验证码进入答题页后自动接管，无需刷新 ([8cffad3](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/commit/8cffad3c55d6cd098aa855dd2c3269b3a8677124))
+
 ## [5.17.0](https://github.com/HONGHUTECHNOLOGY/honghueasystudy/compare/v5.16.0...v5.17.0) (2026-12-21)
 
 
